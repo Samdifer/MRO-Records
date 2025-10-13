@@ -1,0 +1,90 @@
+Work History Form Automation System - Elevate MRO Training Center
+Overview
+The Elevate MRO Training Center is an AI-powered work history management system designed for aviation maintenance professionals. Its primary purpose is to automate the creation of KA-310/TR-1005 work history forms by extracting and structuring information from resumes and training documents using OpenAI's GPT-5. The system aims to streamline form completion, enhance data accuracy for regulatory compliance, and provide insights into team capabilities through interactive dashboards and analytics.
+Core Value Proposition:
+Time Savings: Reduces manual data entry through AI extraction.
+Accuracy: Ensures compliance-ready forms with structured data validation.
+Insights: Provides real-time analytics on team skills, experience, and certifications.
+Flexibility: Supports various document uploads for comprehensive profiles.
+User Preferences
+Preferred communication style: Simple, everyday language
+System Architecture
+Frontend
+The application is built with Streamlit, providing a multi-page web interface. UI/UX Design System:
+Navigation: Tabbed navigation.
+Interactivity: Interactive elements, real-time progress indicators.
+Accessibility: WCAG AA compliant color system with tested contrast ratios.
+Custom Styling: Aircraft loading animation (✈), condensed tables, color-coded status badges, Plotly charts.
+Visual Feedback: Status icons (◯ Draft, ✓ Submitted, ⏳ Queued, ⚙ Processing, ✗ Failed), progress bars, step indicators.
+Backend
+Developed in Python 3.x, utilizing direct SQL via SQLAlchemy's text() function. Core Modules:
+database.py: Database operations, authentication, session management.
+app.py: Main entry point, login, routing.
+ai_processor.py: OpenAI GPT-5 integration.
+file_processor.py: Document text extraction.
+batch_resume_processor.py: Multi-resume parallel processing.
+name_matcher.py: Fuzzy name matching.
+pdf_generator.py: ReportLab PDF generation.
+storage_service.py: Replit Object Storage integration.
+background_upload_manager.py: Upload queue management.
+background_upload_processor.py: Async upload processing.
+training_mapper.py: Training document to checklist mapping.
+document_manager_ui.py: Document preview and download.
+color_utils.py: WCAG-compliant color utilities.
+Authentication:
+SHA-256 password hashing.
+HMAC-SHA256 token hashing for session tokens (30-day expiry).
+Cookie-based sessions using extra_streamlit_components.CookieManager.
+Role-based Access Control (RBAC):
+Admin: Full system access, user management, batch uploads, analytics.
+User: Personal data access, form editing, team viewing.
+Enforced at page, feature, and database query levels.
+AI Processing Pipeline:
+Text extraction from documents.
+OpenAI GPT-5 analysis with custom prompts.
+Data extraction and JSON parsing.
+Data mapping to KA-310/TR-1005 form structure.
+Validation and storage as draft forms.
+Hallucination Prevention:
+Explicit prompt instructions for factual extraction.
+Structured JSON output.
+Regex fallback for critical fields.
+Mandatory user review of extracted data.
+Background Upload System:
+In-memory queue for upload tasks.
+Automatic processing with status tracking and real-time progress indicators.
+Data Storage
+Database: PostgreSQL (Supabase-hosted) with direct SQL queries.
+Key Tables (representative examples):
+users: User authentication and profile data.
+user_sessions: Manages user login sessions.
+work_history_forms: Stores extracted form data.
+resume_uploads: Stores details of uploaded resumes.
+training_uploads: Stores details of uploaded training documents.
+checklist_tabs, checklist_sections, checklist_items, user_checklist_completions: Structured data for training checklists and user progress.
+Object Storage: Replit Object Storage (Google Cloud Storage backend) for binary files (e.g., original uploaded documents).
+AI & Machine Learning Features
+OpenAI Integration: Uses GPT-5 for data extraction and analysis from documents, enforcing structured JSON output. Resume Data Extraction: Extracts personal info, employment history, certifications, etc., with customizable prompts and regex fallbacks. Name Matching: Employs difflib.SequenceMatcher for fuzzy matching (85%+ similarity) to identify users, supporting exact, fuzzy, multiple, and no-match scenarios for processing or manual review.
+Security
+Authentication Flow: Secure login with hashed passwords and HMAC-hashed session tokens stored in cookies.
+Session Validation: Robust session validation to ensure active and unexpired sessions.
+Security Features: Parameterized SQL queries, Streamlit auto-escaping for XSS prevention, file upload validation, and environment variables for sensitive data.
+Background Processing System
+Upload Queue: Tasks structured with UUIDs, user IDs, filenames, and status tracking (queued, processing, completed, failed).
+Processing Steps (Resume): Includes text extraction, AI analysis, data mapping, database storage, and object storage upload.
+Batch Processing (Admin): Utilizes ThreadPoolExecutor (5 workers) for parallel processing, user-level locking, automatic processing of high-similarity matches, and a manual review queue for ambiguous cases.
+External Dependencies
+Third-party Services
+OpenAI API: For GPT-5 model access.
+Supabase: PostgreSQL database hosting.
+Replit Object Storage: For binary file storage.
+Python Libraries
+Web Framework: streamlit
+AI/ML: openai
+Database: sqlalchemy, psycopg2-binary
+Document Processing: PyPDF2, python-docx
+PDF Generation: reportlab, fpdf2
+Data Analysis: pandas, plotly
+File Storage: replit-object-storage
+Utilities: extra-streamlit-components, hashlib, secrets, difflib
+
