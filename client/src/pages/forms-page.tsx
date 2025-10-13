@@ -1,0 +1,116 @@
+import { AppHeader } from "@/components/app-header";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { StatusBadge } from "@/components/status-badge";
+import { FileText, Download, Edit, Eye, Plus } from "lucide-react";
+
+export default function FormsPage() {
+  // Placeholder data - will be replaced with real data in backend integration
+  const forms = [];
+
+  return (
+    <div className="min-h-screen bg-background">
+      <AppHeader />
+      
+      <main className="py-8 px-4 md:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto space-y-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-3xl font-medium mb-2">Work History Forms</h1>
+              <p className="text-muted-foreground">
+                View and manage your KA-310/TR-1005 work history forms
+              </p>
+            </div>
+            <Button data-testid="button-create-form">
+              <Plus className="h-4 w-4 mr-2" />
+              New Form
+            </Button>
+          </div>
+
+          {forms.length === 0 ? (
+            <Card>
+              <CardContent className="flex flex-col items-center justify-center py-16">
+                <div className="h-20 w-20 rounded-full bg-muted flex items-center justify-center mb-4">
+                  <FileText className="h-10 w-10 text-muted-foreground" />
+                </div>
+                <h3 className="text-xl font-medium mb-2">No forms yet</h3>
+                <p className="text-muted-foreground text-center max-w-md mb-6">
+                  Upload a resume to automatically create a work history form, or create one manually
+                </p>
+                <div className="flex gap-3">
+                  <Button variant="outline" data-testid="button-upload-resume">
+                    <FileText className="h-4 w-4 mr-2" />
+                    Upload Resume
+                  </Button>
+                  <Button data-testid="button-create-manual">
+                    <Plus className="h-4 w-4 mr-2" />
+                    Create Manually
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-4">
+              {forms.map((form: any) => (
+                <Card key={form.id} className="hover-elevate transition-all">
+                  <CardHeader>
+                    <div className="flex items-start justify-between">
+                      <div className="space-y-1">
+                        <CardTitle className="text-xl">
+                          {form.personalInfo?.fullName || "Untitled Form"}
+                        </CardTitle>
+                        <CardDescription>
+                          Last updated: {new Date(form.updatedAt).toLocaleDateString()}
+                        </CardDescription>
+                      </div>
+                      <StatusBadge status={form.status} />
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex items-center justify-between">
+                      <div className="grid grid-cols-3 gap-4 text-sm flex-1">
+                        <div>
+                          <p className="text-muted-foreground mb-1">Employment</p>
+                          <p className="font-medium">
+                            {form.employmentHistory?.length || 0} positions
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground mb-1">Certifications</p>
+                          <p className="font-medium">
+                            {form.certifications?.length || 0} certs
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground mb-1">Skills</p>
+                          <p className="font-medium">
+                            {form.skills?.length || 0} skills
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 ml-4">
+                        <Button variant="outline" size="sm" data-testid={`button-view-${form.id}`}>
+                          <Eye className="h-4 w-4 mr-2" />
+                          View
+                        </Button>
+                        <Button variant="outline" size="sm" data-testid={`button-edit-${form.id}`}>
+                          <Edit className="h-4 w-4 mr-2" />
+                          Edit
+                        </Button>
+                        {form.pdfUrl && (
+                          <Button variant="outline" size="sm" data-testid={`button-download-${form.id}`}>
+                            <Download className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}

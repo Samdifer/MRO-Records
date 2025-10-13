@@ -3,14 +3,30 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { AuthProvider } from "@/hooks/use-auth";
+import { ProtectedRoute } from "@/lib/protected-route";
+
 import NotFound from "@/pages/not-found";
+import AuthPage from "@/pages/auth-page";
+import HomePage from "@/pages/home-page";
+import UploadPage from "@/pages/upload-page";
+import FormsPage from "@/pages/forms-page";
+import ChecklistsPage from "@/pages/checklists-page";
+import DashboardPage from "@/pages/dashboard-page";
+import TeamPage from "@/pages/team-page";
+import AdminPage from "@/pages/admin-page";
 
 function Router() {
   return (
     <Switch>
-      {/* Add pages below */}
-      {/* <Route path="/" component={Home}/> */}
-      {/* Fallback to 404 */}
+      <Route path="/auth" component={AuthPage} />
+      <ProtectedRoute path="/" component={HomePage} />
+      <ProtectedRoute path="/upload" component={UploadPage} />
+      <ProtectedRoute path="/forms" component={FormsPage} />
+      <ProtectedRoute path="/checklists" component={ChecklistsPage} />
+      <ProtectedRoute path="/dashboard" component={DashboardPage} />
+      <ProtectedRoute path="/team" component={TeamPage} />
+      <ProtectedRoute path="/admin" component={AdminPage} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -20,8 +36,10 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <Toaster />
-        <Router />
+        <AuthProvider>
+          <Toaster />
+          <Router />
+        </AuthProvider>
       </TooltipProvider>
     </QueryClientProvider>
   );

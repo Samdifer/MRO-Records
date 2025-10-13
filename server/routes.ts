@@ -1,15 +1,422 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import { setupAuth, isAuthenticated, isAdmin } from "./auth";
 import { storage } from "./storage";
+import { objectStorage } from "./objectStorage";
+import { extractTextFromPDF, findMatchingUser } from "./documentProcessor";
+import { extractResumeData, mapTrainingDocument } from "./openai";
+import multer from "multer";
+import { z } from "zod";
+
+const upload = multer({ storage: multer.memoryStorage() });
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  // Setup authentication routes
+  setupAuth(app);
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // ===== Work History Form Routes =====
+  
+  app.get("/api/forms", isAuthenticated, async (req, res, next) => {
+    try {
+      const forms = await storage.getWorkHistoryFormsByUser(req.user!.id);
+      res.json(forms);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get("/api/forms/:id", isAuthenticated, async (req, res, next) => {
+    try {
+      const form = await storage.getWorkHistoryForm(req.params.id);
+      if (!form) {
+        return res.status(404).send("Form not found");
+      }
+      if (form.userId !== req.user!.id && req.user!.role !== "admin") {
+        return res.status(403).send("Access denied");
+      }
+      res.json(form);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/forms", isAuthenticated, async (req, res, next) => {
+    try {
+      const form = await storage.createWorkHistoryForm({
+        ...req.body,
+        userId: req.user!.id,
+      });
+      res.status(201).json(form);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.patch("/api/forms/:id", isAuthenticated, async (req, res, next) => {
+    try {
+      const existing = await storage.getWorkHistoryForm(req.params.id);
+      if (!existing) {
+        return res.status(404).send("Form not found");
+      }
+      if (existing.userId !== req.user!.id && req.user!.role !== "admin") {
+        return res.status(403).send("Access denied");
+      }
+      const updated = await storage.updateWorkHistoryForm(req.params.id, req.body);
+      res.json(updated);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.delete("/api/forms/:id", isAuthenticated, async (req, res, next) => {
+    try {
+      const existing = await storage.getWorkHistoryForm(req.params.id);
+      if (!existing) {
+        return res.status(404).send("Form not found");
+      }
+      if (existing.userId !== req.user!.id && req.user!.role !== "admin") {
+        return res.status(403).send("Access denied");
+      }
+      await storage.deleteWorkHistoryForm(req.params.id);
+      res.sendStatus(204);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // ===== Document Upload Routes =====
+
+  app.post("/api/upload/presigned-url", isAuthenticated, async (req, res, next) => {
+    try {
+      const { filename, contentType } = req.body;
+      const { url, objectPath } = await objectStorage.generatePresignedUrl(
+        filename,
+        contentType,
+        true // private upload
+      );
+      res.json({ url, objectPath });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/upload/complete", isAuthenticated, async (req, res, next) => {
+    try {
+      const { objectPath, filename, fileSize, mimeType, documentType } = req.body;
+
+      if (documentType === "resume") {
+        // Create resume upload record
+        const upload = await storage.createResumeUpload({
+          userId: req.user!.id,
+          filename,
+          fileUrl: objectPath,
+          fileSize,
+          mimeType,
+          processingStatus: "queued",
+        });
+
+        // Create processing queue task
+        await storage.createProcessingTask({
+          userId: req.user!.id,
+          documentType: "resume",
+          documentId: upload.id,
+          status: "queued",
+          progress: 0,
+        });
+
+        res.status(201).json(upload);
+      } else if (documentType === "training") {
+        // Create training upload record
+        const upload = await storage.createTrainingUpload({
+          userId: req.user!.id,
+          filename,
+          fileUrl: objectPath,
+          fileSize,
+          mimeType,
+          processingStatus: "queued",
+        });
+
+        // Create processing queue task
+        await storage.createProcessingTask({
+          userId: req.user!.id,
+          documentType: "training",
+          documentId: upload.id,
+          status: "queued",
+          progress: 0,
+        });
+
+        res.status(201).json(upload);
+      } else {
+        res.status(400).send("Invalid document type");
+      }
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // ===== Processing Queue Routes =====
+
+  app.get("/api/processing-queue", isAdmin, async (req, res, next) => {
+    try {
+      const queue = await storage.getProcessingQueue();
+      res.json(queue);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/process/:taskId", isAdmin, async (req, res, next) => {
+    try {
+      const task = await storage.updateProcessingTask(req.params.taskId, {
+        status: "processing",
+        startedAt: new Date(),
+        progress: 10,
+      });
+
+      if (!task) {
+        return res.status(404).send("Task not found");
+      }
+
+      // Process based on document type
+      if (task.documentType === "resume") {
+        const resumeUpload = await storage.getResumeUpload(task.documentId);
+        if (!resumeUpload) {
+          await storage.updateProcessingTask(task.id, {
+            status: "failed",
+            errorMessage: "Resume upload not found",
+          });
+          return res.status(404).send("Resume upload not found");
+        }
+
+        try {
+          // Download file from object storage
+          const buffer = await objectStorage.getFile(resumeUpload.fileUrl);
+          
+          // Extract text
+          await storage.updateProcessingTask(task.id, { progress: 30 });
+          const extractedText = await extractTextFromPDF(buffer);
+          
+          // Update with extracted text
+          await storage.updateResumeUpload(resumeUpload.id, { extractedText });
+
+          // AI extraction
+          await storage.updateProcessingTask(task.id, { progress: 50 });
+          const extractedData = await extractResumeData(extractedText);
+
+          // Find matching user
+          await storage.updateProcessingTask(task.id, { progress: 70 });
+          const allUsers = await storage.getAllUsers();
+          const matchResult = await findMatchingUser(
+            extractedData.personalInfo.fullName,
+            allUsers
+          );
+
+          // Create work history form
+          await storage.updateProcessingTask(task.id, { progress: 85 });
+          const targetUserId = matchResult.matchedUserId || task.userId;
+          
+          const form = await storage.createWorkHistoryForm({
+            userId: targetUserId!,
+            status: "draft",
+            personalInfo: extractedData.personalInfo,
+            employmentHistory: extractedData.employmentHistory,
+            certifications: extractedData.certifications,
+            education: extractedData.education,
+            skills: extractedData.skills,
+            aiExtractedData: extractedData,
+          });
+
+          // Update resume upload
+          await storage.updateResumeUpload(resumeUpload.id, {
+            processingStatus: "completed",
+            matchStatus: matchResult.matchStatus as any,
+            matchScore: matchResult.matchScore,
+            workHistoryFormId: form.id,
+            processedAt: new Date(),
+          });
+
+          // Complete task
+          await storage.updateProcessingTask(task.id, {
+            status: "completed",
+            progress: 100,
+            completedAt: new Date(),
+          });
+
+          res.json({ success: true, formId: form.id });
+        } catch (error: any) {
+          await storage.updateProcessingTask(task.id, {
+            status: "failed",
+            errorMessage: error.message,
+          });
+          await storage.updateResumeUpload(resumeUpload.id, {
+            processingStatus: "failed",
+            errorMessage: error.message,
+          });
+          throw error;
+        }
+      } else if (task.documentType === "training") {
+        const trainingUpload = await storage.getTrainingUpload(task.documentId);
+        if (!trainingUpload) {
+          await storage.updateProcessingTask(task.id, {
+            status: "failed",
+            errorMessage: "Training upload not found",
+          });
+          return res.status(404).send("Training upload not found");
+        }
+
+        try {
+          // Download and extract
+          const buffer = await objectStorage.getFile(trainingUpload.fileUrl);
+          await storage.updateProcessingTask(task.id, { progress: 30 });
+          const extractedText = await extractTextFromPDF(buffer);
+
+          // Get checklist structure
+          const tabs = await storage.getAllChecklistTabs();
+          const structure = [];
+          for (const tab of tabs) {
+            const sections = await storage.getChecklistSectionsByTab(tab.id);
+            for (const section of sections) {
+              const items = await storage.getChecklistItemsBySection(section.id);
+              structure.push({ tab, section, items });
+            }
+          }
+
+          // AI mapping
+          await storage.updateProcessingTask(task.id, { progress: 70 });
+          const mappings = await mapTrainingDocument(extractedText, structure);
+
+          // Update completions
+          if (task.userId) {
+            for (const mapping of mappings) {
+              for (const itemId of mapping.itemIds) {
+                await storage.updateChecklistCompletion(task.userId, itemId, true);
+              }
+            }
+          }
+
+          // Update training upload
+          await storage.updateTrainingUpload(trainingUpload.id, {
+            extractedText,
+            processingStatus: "completed",
+            mappedChecklists: mappings,
+            processedAt: new Date(),
+          });
+
+          // Complete task
+          await storage.updateProcessingTask(task.id, {
+            status: "completed",
+            progress: 100,
+            completedAt: new Date(),
+          });
+
+          res.json({ success: true, mappings });
+        } catch (error: any) {
+          await storage.updateProcessingTask(task.id, {
+            status: "failed",
+            errorMessage: error.message,
+          });
+          await storage.updateTrainingUpload(trainingUpload.id, {
+            processingStatus: "failed",
+            errorMessage: error.message,
+          });
+          throw error;
+        }
+      }
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // ===== Checklist Routes =====
+
+  app.get("/api/checklists", isAuthenticated, async (req, res, next) => {
+    try {
+      const tabs = await storage.getAllChecklistTabs();
+      const completions = await storage.getUserChecklistCompletions(req.user!.id);
+      
+      const result = [];
+      for (const tab of tabs) {
+        const sections = await storage.getChecklistSectionsByTab(tab.id);
+        const sectionsWithItems = [];
+        
+        for (const section of sections) {
+          const items = await storage.getChecklistItemsBySection(section.id);
+          const itemsWithCompletion = items.map(item => {
+            const completion = completions.find(c => c.itemId === item.id);
+            return {
+              ...item,
+              completed: completion?.completed || false,
+              completedAt: completion?.completedAt,
+            };
+          });
+          sectionsWithItems.push({
+            ...section,
+            items: itemsWithCompletion,
+          });
+        }
+        
+        result.push({
+          ...tab,
+          sections: sectionsWithItems,
+        });
+      }
+      
+      res.json(result);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/checklists/complete", isAuthenticated, async (req, res, next) => {
+    try {
+      const { itemId, completed } = req.body;
+      await storage.updateChecklistCompletion(req.user!.id, itemId, completed);
+      res.json({ success: true });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // ===== Admin Routes =====
+
+  app.get("/api/admin/users", isAdmin, async (req, res, next) => {
+    try {
+      const users = await storage.getAllUsers();
+      // Remove passwords
+      const sanitized = users.map(({ password, ...user }) => user);
+      res.json(sanitized);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get("/api/team/stats", isAuthenticated, async (req, res, next) => {
+    try {
+      if (req.user!.role !== "admin") {
+        return res.status(403).send("Access denied");
+      }
+
+      const users = await storage.getAllUsers();
+      const allForms = [];
+      
+      for (const user of users) {
+        const forms = await storage.getWorkHistoryFormsByUser(user.id);
+        allForms.push(...forms);
+      }
+
+      const stats = {
+        totalMembers: users.length,
+        avgCertifications: 0,
+        avgExperience: 0,
+        avgTrainingCompletion: 0,
+      };
+
+      res.json(stats);
+    } catch (error) {
+      next(error);
+    }
+  });
 
   const httpServer = createServer(app);
-
   return httpServer;
 }

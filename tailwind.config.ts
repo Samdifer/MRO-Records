@@ -75,11 +75,20 @@ export default {
           foreground: "hsl(var(--sidebar-accent-foreground) / <alpha-value>)",
           border: "var(--sidebar-accent-border)"
         },
+        success: {
+          DEFAULT: "hsl(var(--success) / <alpha-value>)",
+          foreground: "hsl(var(--success-foreground) / <alpha-value>)",
+        },
+        warning: {
+          DEFAULT: "hsl(var(--warning) / <alpha-value>)",
+          foreground: "hsl(var(--warning-foreground) / <alpha-value>)",
+        },
         status: {
-          online: "rgb(34 197 94)",
-          away: "rgb(245 158 11)",
-          busy: "rgb(239 68 68)",
-          offline: "rgb(156 163 175)",
+          draft: "hsl(var(--status-draft) / <alpha-value>)",
+          submitted: "hsl(var(--status-submitted) / <alpha-value>)",
+          queued: "hsl(var(--status-queued) / <alpha-value>)",
+          processing: "hsl(var(--status-processing) / <alpha-value>)",
+          failed: "hsl(var(--status-failed) / <alpha-value>)",
         },
       },
       fontFamily: {
