@@ -9,7 +9,8 @@ import {
   BarChart3, 
   Users,
   Settings,
-  CheckSquare
+  CheckSquare,
+  Shield
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import {
@@ -115,6 +116,20 @@ export function AppHeader() {
                     </div>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
+                  {user.role === "admin" && (
+                    <>
+                      <Link href="/admin">
+                        <DropdownMenuItem
+                          className="cursor-pointer"
+                          data-testid="menu-item-admin"
+                        >
+                          <Shield className="mr-2 h-4 w-4" />
+                          Admin Panel
+                        </DropdownMenuItem>
+                      </Link>
+                      <DropdownMenuSeparator />
+                    </>
+                  )}
                   <DropdownMenuItem
                     onClick={() => logoutMutation.mutate()}
                     className="text-destructive focus:text-destructive cursor-pointer"

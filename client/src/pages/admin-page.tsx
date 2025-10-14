@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { AppHeader } from "@/components/app-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -76,14 +76,27 @@ export default function AdminPage() {
     role: "user" as "admin" | "user"
   });
 
-  // Redirect non-admin users
-  if (user?.role !== "admin") {
-    setLocation("/");
-    return null;
+  // Redirect non-admin users (using useEffect to avoid React render violations)
+  useEffect(() => {
+    if (user && user.role !== "admin") {
+      setLocation("/");
+    }
+  }, [user, setLocation]);
+
+  // Show loading state while checking permissions
+  if (!user || user.role !== "admin") {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <Shield className="h-12 w-12 mx-auto mb-4 text-muted-foreground opacity-50" />
+          <p className="text-muted-foreground">Checking permissions...</p>
+        </div>
+      </div>
+    );
   }
 
   // Fetch processing queue
-  const { data: processingQueue = [], isLoading: queueLoading } = useQuery({
+  const { data: processingQueue = [], isLoading: queueLoading } = useQuery<any[]>({
     queryKey: ['/api/processing-queue'],
     refetchInterval: 5000, // Auto-refresh every 5 seconds
   });
@@ -234,7 +247,7 @@ export default function AdminPage() {
   };
 
   // Placeholder data for fuzzy matches
-  const fuzzyMatches = [];
+  const fuzzyMatches: any[] = [];
 
   return (
     <div className="min-h-screen bg-background">

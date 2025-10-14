@@ -1,12 +1,13 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { setupAuth, isAuthenticated, isAdmin } from "./auth";
+import { setupAuth, isAuthenticated, isAdmin, hashPassword } from "./auth";
 import { storage } from "./storage";
 import { objectStorage } from "./objectStorage";
 import { extractTextFromPDF, findMatchingUser } from "./documentProcessor";
 import { extractResumeData, mapTrainingDocument } from "./openai";
 import multer from "multer";
 import { z } from "zod";
+import { insertUserSchema } from "@shared/schema";
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -663,7 +664,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/admin/users", isAdmin, async (req, res, next) => {
     try {
-      const user = await storage.createUser(req.body);
+      // Validate request body
+      const validated = insertUserSchema.parse(req.body);
+      // Hash password before storing
+      const user = await storage.createUser({
+        ...validated,
+        password: await hashPassword(validated.password),
+      });
       // Remove password from response
       const { password, ...sanitized } = user;
       res.status(201).json(sanitized);
@@ -674,7 +681,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/admin/users/:id", isAdmin, async (req, res, next) => {
     try {
-      const updated = await storage.updateUser(req.params.id, req.body);
+      // Hash password if it's being updated
+      const updates = { ...req.body };
+      if (updates.password) {
+        updates.password = await hashPassword(updates.password);
+      }
+      const updated = await storage.updateUser(req.params.id, updates);
       if (!updated) {
         return res.status(404).send("User not found");
       }
