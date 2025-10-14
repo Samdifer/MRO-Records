@@ -661,6 +661,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/admin/users", isAdmin, async (req, res, next) => {
+    try {
+      const user = await storage.createUser(req.body);
+      // Remove password from response
+      const { password, ...sanitized } = user;
+      res.status(201).json(sanitized);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.patch("/api/admin/users/:id", isAdmin, async (req, res, next) => {
+    try {
+      const updated = await storage.updateUser(req.params.id, req.body);
+      if (!updated) {
+        return res.status(404).send("User not found");
+      }
+      // Remove password from response
+      const { password, ...sanitized } = updated;
+      res.json(sanitized);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.delete("/api/admin/users/:id", isAdmin, async (req, res, next) => {
+    try {
+      // Prevent admin from deleting themselves
+      if (req.params.id === req.user!.id) {
+        return res.status(400).send("Cannot delete your own account");
+      }
+      await storage.deleteUser(req.params.id);
+      res.sendStatus(204);
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.get("/api/team/stats", isAuthenticated, async (req, res, next) => {
     try {
       if (req.user!.role !== "admin") {

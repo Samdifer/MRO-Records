@@ -1,11 +1,41 @@
+import { useState } from "react";
 import { AppHeader } from "@/components/app-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusBadge } from "@/components/status-badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useAuth } from "@/hooks/use-auth";
 import { 
   Users, 
   Upload, 
@@ -13,11 +43,44 @@ import {
   UserPlus,
   FileSearch,
   AlertTriangle,
-  Play
+  Play,
+  Pencil,
+  Trash2,
+  Shield,
+  User as UserIcon
 } from "lucide-react";
+import { useLocation } from "wouter";
+
+type User = {
+  id: string;
+  fullName: string;
+  email: string;
+  role: "admin" | "user";
+  createdAt: string;
+};
 
 export default function AdminPage() {
+  const { user } = useAuth();
+  const [, setLocation] = useLocation();
   const { toast } = useToast();
+  
+  const [addDialogOpen, setAddDialogOpen] = useState(false);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  
+  const [formData, setFormData] = useState({
+    fullName: "",
+    email: "",
+    password: "",
+    role: "user" as "admin" | "user"
+  });
+
+  // Redirect non-admin users
+  if (user?.role !== "admin") {
+    setLocation("/");
+    return null;
+  }
 
   // Fetch processing queue
   const { data: processingQueue = [], isLoading: queueLoading } = useQuery({
@@ -25,12 +88,15 @@ export default function AdminPage() {
     refetchInterval: 5000, // Auto-refresh every 5 seconds
   });
 
+  // Fetch users
+  const { data: users = [], isLoading: usersLoading } = useQuery<User[]>({
+    queryKey: ["/api/admin/users"],
+  });
+
   // Process task mutation
   const processMutation = useMutation({
     mutationFn: async (taskId: string) => {
-      return apiRequest(`/api/process/${taskId}`, {
-        method: 'POST',
-      });
+      return apiRequest("POST", `/api/process/${taskId}`, undefined);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/processing-queue'] });
@@ -48,8 +114,126 @@ export default function AdminPage() {
     },
   });
 
-  // Placeholder data for other tabs
-  const users = [];
+  const createUserMutation = useMutation({
+    mutationFn: async (data: typeof formData) => {
+      return await apiRequest("POST", "/api/admin/users", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+      setAddDialogOpen(false);
+      setFormData({ fullName: "", email: "", password: "", role: "user" });
+      toast({
+        title: "User created",
+        description: "New user has been added successfully.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateUserMutation = useMutation({
+    mutationFn: async (data: { id: string; updates: Partial<typeof formData> }) => {
+      return await apiRequest("PATCH", `/api/admin/users/${data.id}`, data.updates);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+      setEditDialogOpen(false);
+      setSelectedUser(null);
+      toast({
+        title: "User updated",
+        description: "User information has been updated successfully.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteUserMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("DELETE", `/api/admin/users/${id}`, undefined);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+      setDeleteDialogOpen(false);
+      setSelectedUser(null);
+      toast({
+        title: "User deleted",
+        description: "User has been removed successfully.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleAddUser = () => {
+    setFormData({ fullName: "", email: "", password: "", role: "user" });
+    setAddDialogOpen(true);
+  };
+
+  const handleEditUser = (user: User) => {
+    setSelectedUser(user);
+    setFormData({ 
+      fullName: user.fullName, 
+      email: user.email, 
+      password: "", 
+      role: user.role 
+    });
+    setEditDialogOpen(true);
+  };
+
+  const handleDeleteUser = (user: User) => {
+    setSelectedUser(user);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleCreateSubmit = () => {
+    if (!formData.fullName || !formData.email || !formData.password) {
+      toast({
+        title: "Validation error",
+        description: "Please fill in all required fields",
+        variant: "destructive",
+      });
+      return;
+    }
+    createUserMutation.mutate(formData);
+  };
+
+  const handleEditSubmit = () => {
+    if (!selectedUser || !formData.fullName || !formData.email) {
+      toast({
+        title: "Validation error",
+        description: "Please fill in all required fields",
+        variant: "destructive",
+      });
+      return;
+    }
+    const updates: any = {
+      fullName: formData.fullName,
+      email: formData.email,
+      role: formData.role,
+    };
+    if (formData.password) {
+      updates.password = formData.password;
+    }
+    updateUserMutation.mutate({ id: selectedUser.id, updates });
+  };
+
+  // Placeholder data for fuzzy matches
   const fuzzyMatches = [];
 
   return (
@@ -92,7 +276,7 @@ export default function AdminPage() {
                   <h3 className="text-xl font-medium">User Management</h3>
                   <p className="text-sm text-muted-foreground">Manage system users and permissions</p>
                 </div>
-                <Button data-testid="button-add-user">
+                <Button onClick={handleAddUser} data-testid="button-add-user">
                   <UserPlus className="h-4 w-4 mr-2" />
                   Add User
                 </Button>
@@ -100,7 +284,11 @@ export default function AdminPage() {
 
               <Card>
                 <CardContent className="p-0">
-                  {users.length === 0 ? (
+                  {usersLoading ? (
+                    <div className="text-center py-12 text-muted-foreground">
+                      Loading users...
+                    </div>
+                  ) : users.length === 0 ? (
                     <div className="text-center py-12 text-muted-foreground">
                       <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
                       <p>No users to display</p>
@@ -113,21 +301,51 @@ export default function AdminPage() {
                             <th className="text-left p-4 font-medium">Name</th>
                             <th className="text-left p-4 font-medium">Email</th>
                             <th className="text-left p-4 font-medium">Role</th>
-                            <th className="text-left p-4 font-medium">Actions</th>
+                            <th className="text-left p-4 font-medium">Created</th>
+                            <th className="text-right p-4 font-medium">Actions</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y">
-                          {users.map((user: any) => (
-                            <tr key={user.id} className="hover:bg-muted/30" data-testid={`user-row-${user.id}`}>
-                              <td className="p-4">{user.fullName}</td>
-                              <td className="p-4 text-muted-foreground">{user.email}</td>
+                          {users.map((u: User) => (
+                            <tr key={u.id} className="hover:bg-muted/30" data-testid={`user-row-${u.id}`}>
+                              <td className="p-4 font-medium">{u.fullName}</td>
+                              <td className="p-4 text-muted-foreground">{u.email}</td>
                               <td className="p-4">
-                                <span className="capitalize">{user.role}</span>
+                                <Badge 
+                                  variant={u.role === "admin" ? "default" : "secondary"}
+                                  className="gap-1"
+                                >
+                                  {u.role === "admin" ? (
+                                    <Shield className="h-3 w-3" />
+                                  ) : (
+                                    <UserIcon className="h-3 w-3" />
+                                  )}
+                                  {u.role}
+                                </Badge>
+                              </td>
+                              <td className="p-4 text-sm text-muted-foreground">
+                                {new Date(u.createdAt).toLocaleDateString()}
                               </td>
                               <td className="p-4">
-                                <Button variant="ghost" size="sm" data-testid={`button-edit-user-${user.id}`}>
-                                  Edit
-                                </Button>
+                                <div className="flex justify-end gap-2">
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => handleEditUser(u)}
+                                    data-testid={`button-edit-user-${u.id}`}
+                                  >
+                                    <Pencil className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => handleDeleteUser(u)}
+                                    data-testid={`button-delete-user-${u.id}`}
+                                    disabled={u.id === user?.id}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
                               </td>
                             </tr>
                           ))}
@@ -299,6 +517,181 @@ export default function AdminPage() {
           </Tabs>
         </div>
       </main>
+
+      {/* Add User Dialog */}
+      <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
+        <DialogContent data-testid="dialog-add-user">
+          <DialogHeader>
+            <DialogTitle>Add New User</DialogTitle>
+            <DialogDescription>
+              Create a new user account with email and password.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="add-fullName">Full Name</Label>
+              <Input
+                id="add-fullName"
+                data-testid="input-fullname"
+                value={formData.fullName}
+                onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                placeholder="John Doe"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="add-email">Email</Label>
+              <Input
+                id="add-email"
+                data-testid="input-email"
+                type="email"
+                value={formData.email}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                placeholder="john@example.com"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="add-password">Password</Label>
+              <Input
+                id="add-password"
+                data-testid="input-password"
+                type="password"
+                value={formData.password}
+                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                placeholder="Min 8 characters"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="add-role">Role</Label>
+              <Select
+                value={formData.role}
+                onValueChange={(value: "admin" | "user") => setFormData({ ...formData, role: value })}
+              >
+                <SelectTrigger id="add-role" data-testid="select-role">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="user">User</SelectItem>
+                  <SelectItem value="admin">Admin</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setAddDialogOpen(false)}
+              data-testid="button-cancel-add"
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleCreateSubmit}
+              data-testid="button-submit-add"
+              disabled={createUserMutation.isPending}
+            >
+              {createUserMutation.isPending ? "Creating..." : "Create User"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit User Dialog */}
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent data-testid="dialog-edit-user">
+          <DialogHeader>
+            <DialogTitle>Edit User</DialogTitle>
+            <DialogDescription>
+              Update user information. Leave password blank to keep unchanged.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-fullName">Full Name</Label>
+              <Input
+                id="edit-fullName"
+                data-testid="input-edit-fullname"
+                value={formData.fullName}
+                onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-email">Email</Label>
+              <Input
+                id="edit-email"
+                data-testid="input-edit-email"
+                type="email"
+                value={formData.email}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-password">New Password (optional)</Label>
+              <Input
+                id="edit-password"
+                data-testid="input-edit-password"
+                type="password"
+                value={formData.password}
+                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                placeholder="Leave blank to keep current"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-role">Role</Label>
+              <Select
+                value={formData.role}
+                onValueChange={(value: "admin" | "user") => setFormData({ ...formData, role: value })}
+              >
+                <SelectTrigger id="edit-role" data-testid="select-edit-role">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="user">User</SelectItem>
+                  <SelectItem value="admin">Admin</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setEditDialogOpen(false)}
+              data-testid="button-cancel-edit"
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleEditSubmit}
+              data-testid="button-submit-edit"
+              disabled={updateUserMutation.isPending}
+            >
+              {updateUserMutation.isPending ? "Updating..." : "Update User"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent data-testid="dialog-delete-user">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete User</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete <strong>{selectedUser?.fullName}</strong>? 
+              This action cannot be undone and will remove all associated data.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => selectedUser && deleteUserMutation.mutate(selectedUser.id)}
+              data-testid="button-confirm-delete"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteUserMutation.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
