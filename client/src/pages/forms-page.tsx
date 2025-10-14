@@ -3,15 +3,41 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/status-badge";
 import { FileText, Download, Edit, Eye, Plus } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { useLocation } from "wouter";
 import type { WorkHistoryForm } from "@shared/schema";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
 
 export default function FormsPage() {
   const [, navigate] = useLocation();
+  const { toast } = useToast();
+  const { user } = useAuth();
   const { data: forms = [], isLoading } = useQuery<WorkHistoryForm[]>({
     queryKey: ["/api/forms"],
+  });
+
+  const createFormMutation = useMutation({
+    mutationFn: async (): Promise<WorkHistoryForm> => {
+      const response = await apiRequest("POST", "/api/forms", {
+        userId: user?.id,
+        status: "draft",
+      });
+      return response.json();
+    },
+    onSuccess: (data: WorkHistoryForm) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/forms"] });
+      navigate(`/forms/${data.id}`);
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to create form",
+        variant: "destructive",
+      });
+    },
   });
 
   if (isLoading) {
@@ -40,8 +66,16 @@ export default function FormsPage() {
                 View and manage your KA-310/TR-1005 work history forms
               </p>
             </div>
-            <Button data-testid="button-create-form">
-              <Plus className="h-4 w-4 mr-2" />
+            <Button 
+              onClick={() => createFormMutation.mutate()}
+              disabled={createFormMutation.isPending}
+              data-testid="button-create-form"
+            >
+              {createFormMutation.isPending ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Plus className="h-4 w-4 mr-2" />
+              )}
               New Form
             </Button>
           </div>
@@ -57,12 +91,24 @@ export default function FormsPage() {
                   Upload a resume to automatically create a work history form, or create one manually
                 </p>
                 <div className="flex gap-3">
-                  <Button variant="outline" data-testid="button-upload-resume">
+                  <Button 
+                    variant="outline" 
+                    onClick={() => navigate("/upload")}
+                    data-testid="button-upload-resume"
+                  >
                     <FileText className="h-4 w-4 mr-2" />
                     Upload Resume
                   </Button>
-                  <Button data-testid="button-create-manual">
-                    <Plus className="h-4 w-4 mr-2" />
+                  <Button 
+                    onClick={() => createFormMutation.mutate()}
+                    disabled={createFormMutation.isPending}
+                    data-testid="button-create-manual"
+                  >
+                    {createFormMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <Plus className="h-4 w-4 mr-2" />
+                    )}
                     Create Manually
                   </Button>
                 </div>
@@ -76,7 +122,9 @@ export default function FormsPage() {
                     <div className="flex items-start justify-between">
                       <div className="space-y-1">
                         <CardTitle className="text-xl" data-testid={`text-form-name-${form.id}`}>
-                          {form.personalInfo?.fullName || "Untitled Form"}
+                          {form.firstName && form.lastName 
+                            ? `${form.firstName} ${form.lastName}` 
+                            : form.firstName || form.lastName || "Untitled Form"}
                         </CardTitle>
                         <CardDescription>
                           Created: {new Date(form.createdAt).toLocaleDateString()}
@@ -89,21 +137,21 @@ export default function FormsPage() {
                     <div className="flex items-center justify-between">
                       <div className="grid grid-cols-3 gap-4 text-sm flex-1">
                         <div>
-                          <p className="text-muted-foreground mb-1">Employment</p>
+                          <p className="text-muted-foreground mb-1">Role</p>
                           <p className="font-medium">
-                            {Array.isArray(form.employmentHistory) ? form.employmentHistory.length : 0} positions
+                            {form.roleTitle || "Not specified"}
                           </p>
                         </div>
                         <div>
-                          <p className="text-muted-foreground mb-1">Certifications</p>
+                          <p className="text-muted-foreground mb-1">Certificates</p>
                           <p className="font-medium">
-                            {Array.isArray(form.certifications) ? form.certifications.length : 0} certs
+                            {[form.apCertificateNumber && "A&P", form.iaStatus === "yes" && "IA"].filter(Boolean).join(", ") || "None"}
                           </p>
                         </div>
                         <div>
-                          <p className="text-muted-foreground mb-1">Skills</p>
-                          <p className="font-medium">
-                            {Array.isArray(form.skills) ? form.skills.length : 0} skills
+                          <p className="text-muted-foreground mb-1">Status</p>
+                          <p className="font-medium capitalize">
+                            {form.status}
                           </p>
                         </div>
                       </div>
