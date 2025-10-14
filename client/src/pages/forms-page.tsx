@@ -5,10 +5,12 @@ import { StatusBadge } from "@/components/status-badge";
 import { FileText, Download, Edit, Eye, Plus } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import type { SelectWorkHistoryForm } from "@shared/schema";
+import { useLocation } from "wouter";
+import type { WorkHistoryForm } from "@shared/schema";
 
 export default function FormsPage() {
-  const { data: forms = [], isLoading } = useQuery<SelectWorkHistoryForm[]>({
+  const [, navigate] = useLocation();
+  const { data: forms = [], isLoading } = useQuery<WorkHistoryForm[]>({
     queryKey: ["/api/forms"],
   });
 
@@ -106,11 +108,21 @@ export default function FormsPage() {
                         </div>
                       </div>
                       <div className="flex items-center gap-2 ml-4">
-                        <Button variant="outline" size="sm" data-testid={`button-view-${form.id}`}>
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          onClick={() => navigate(`/forms/${form.id}`)}
+                          data-testid={`button-view-${form.id}`}
+                        >
                           <Eye className="h-4 w-4 mr-2" />
                           View
                         </Button>
-                        <Button variant="outline" size="sm" data-testid={`button-edit-${form.id}`}>
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => navigate(`/forms/${form.id}`)}
+                          data-testid={`button-edit-${form.id}`}
+                        >
                           <Edit className="h-4 w-4 mr-2" />
                           Edit
                         </Button>
