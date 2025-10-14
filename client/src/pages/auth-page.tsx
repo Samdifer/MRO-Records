@@ -1,16 +1,17 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { Redirect, useLocation } from "wouter";
+import { Redirect, useLocation, Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertUserSchema } from "@shared/schema";
 import { z } from "zod";
-import { Plane, Shield, BarChart3, CheckCircle2 } from "lucide-react";
+import { Plane, Shield, BarChart3, CheckCircle2, Mail, AlertCircle } from "lucide-react";
 
 const loginSchema = z.object({
   email: z.string().email("Valid email is required"),
@@ -31,6 +32,7 @@ export default function AuthPage() {
   const { user, loginMutation, registerMutation } = useAuth();
   const [activeTab, setActiveTab] = useState("login");
   const [, setLocation] = useLocation();
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
 
   const loginForm = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
@@ -60,7 +62,17 @@ export default function AuthPage() {
   }
 
   const onLogin = (data: LoginFormData) => {
-    loginMutation.mutate(data);
+    setUnverifiedEmail(null); // Clear any previous unverified email state
+    loginMutation.mutate(data, {
+      onError: (error: Error) => {
+        // Check if the error is about unverified email
+        if (error.message.toLowerCase().includes("email") && 
+            (error.message.toLowerCase().includes("not verified") || 
+             error.message.toLowerCase().includes("verify"))) {
+          setUnverifiedEmail(data.email);
+        }
+      },
+    });
   };
 
   const onRegister = (data: RegisterFormData) => {
@@ -106,6 +118,22 @@ export default function AuthPage() {
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={loginForm.handleSubmit(onLogin)} className="space-y-4">
+                    {unverifiedEmail && (
+                      <Alert className="border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950">
+                        <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                        <AlertDescription className="text-amber-800 dark:text-amber-200">
+                          Your email address is not verified yet.{" "}
+                          <Link 
+                            href={`/verify-email?email=${encodeURIComponent(unverifiedEmail)}`}
+                            className="font-medium underline hover:no-underline"
+                            data-testid="link-verify-from-error"
+                          >
+                            Click here to verify your email
+                          </Link>
+                        </AlertDescription>
+                      </Alert>
+                    )}
+                    
                     <div className="space-y-2">
                       <Label htmlFor="login-email">Email</Label>
                       <Input
@@ -141,6 +169,19 @@ export default function AuthPage() {
                       {loginMutation.isPending ? "Signing in..." : "Sign in"}
                     </Button>
                   </form>
+
+                  <div className="mt-4 text-center">
+                    <p className="text-sm text-muted-foreground">
+                      Need to verify your email?{" "}
+                      <Link 
+                        href="/verify-email"
+                        className="font-medium text-primary hover:underline"
+                        data-testid="link-verify-email"
+                      >
+                        Complete verification
+                      </Link>
+                    </p>
+                  </div>
                 </CardContent>
               </Card>
             </TabsContent>
