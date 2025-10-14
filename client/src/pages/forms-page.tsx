@@ -852,9 +852,22 @@ export default function FormsPage() {
     mutationFn: async (data: Partial<WorkHistoryForm>) => {
       return await apiRequest("PATCH", `/api/forms/${formId}`, data);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/forms", formId] });
-      setLocalFormData({});
+    onSuccess: (_, variables) => {
+      // Fix query key to match the fetch query
+      queryClient.invalidateQueries({ queryKey: ["/api/forms"] });
+      // Only clear fields whose local value matches what was just saved
+      // This prevents losing newer edits when saves overlap
+      setLocalFormData((prev) => {
+        const next = { ...prev };
+        Object.keys(variables).forEach(key => {
+          const typedKey = key as keyof WorkHistoryForm;
+          // Only clear if local value matches what we just saved
+          if (prev[typedKey] === variables[typedKey]) {
+            delete next[typedKey];
+          }
+        });
+        return next;
+      });
       setSaveStatus("saved");
       setTimeout(() => setSaveStatus("idle"), 2000);
     },
