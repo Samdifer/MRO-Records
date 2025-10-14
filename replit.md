@@ -54,6 +54,10 @@ Aviation maintenance work history management system with AI-powered document pro
   - Users can resend verification codes
   - Admin-created users automatically verified (emailVerified: true)
   - Unverified users blocked from login
+  - **Resume Verification**: Users who close browser can complete verification via:
+    - "Need to verify your email?" link on login page
+    - Amber alert with verification link shown on unverified login attempts
+    - Direct access to /verify-email page anytime
 - Admin role must be set via SQL UPDATE after registration
 
 ### Database Schema (PostgreSQL)
@@ -234,10 +238,15 @@ npm run db:studio       # View data in Drizzle Studio
     - SendGrid integration: Automated verification emails with 6-digit codes (15-minute expiration)
     - API endpoints: POST /api/verify-email, POST /api/resend-verification
     - UI: Created /verify-email page with code input, resend functionality, and success states
-    - Registration flow: Redirects to verification page, blocks unverified logins
+    - Registration flow: Redirects to verification page, blocks unverified logins (NO auto-login)
     - Admin bypass: Admin-created users auto-verified (emailVerified: true)
     - Background worker: Cleans up expired verification codes every 10 minutes
-    - E2E Testing: Verified complete registration, verification, and login flow
+    - **Resume Verification Feature**: Users can complete interrupted registrations
+      - "Need to verify your email?" link on login page
+      - Unverified login attempts show amber alert with verification link
+      - Updated messaging on verify page for interrupted registrations
+      - Security fix: Registration no longer auto-logs in unverified users
+    - E2E Testing: Verified complete registration, verification, login, and resume flows
   - **Admin User Management** - Full CRUD operations for user accounts
     - View all users with role badges (Admin/User)
     - Add new users with password hashing (scrypt)
