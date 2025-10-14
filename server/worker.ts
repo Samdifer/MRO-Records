@@ -34,7 +34,6 @@ async function processNextTask() {
   try {
     await storage.updateProcessingTask(queuedTask.id, {
       status: "processing",
-      startedAt: new Date(),
       progress: 10,
     });
 
@@ -81,20 +80,95 @@ async function processResumeTask(task: any) {
       allUsers
     );
 
-    // Create work history form
+    // Create work history form with new detailed fields
     await storage.updateProcessingTask(task.id, { progress: 85 });
     const targetUserId = matchResult.matchedUserId || task.userId;
     
     const form = await storage.createWorkHistoryForm({
       userId: targetUserId!,
       status: "draft",
-      personalInfo: extractedData.personalInfo,
+      personalInfo: {
+        ...extractedData.personalInfo,
+        email: extractedData.personalInfo.email || "",
+      },
       employmentHistory: extractedData.employmentHistory,
       certifications: extractedData.certifications,
       education: extractedData.education,
       skills: extractedData.skills,
       aiExtractedData: extractedData,
+      apCertificateNumber: extractedData.apCertificate,
+      iaStatus: extractedData.iaAuthorization === true ? "yes" : extractedData.iaAuthorization === false ? "no" : undefined,
+      employmentScope: extractedData.employmentScope,
     });
+
+    // Create employment entries from extracted data
+    for (let i = 0; i < extractedData.employmentHistory.length; i++) {
+      const emp = extractedData.employmentHistory[i];
+      await storage.createEmploymentEntry({
+        formId: form.id,
+        entryNumber: i + 1,
+        companyName: emp.company,
+        positionTitle: emp.position,
+        startDate: emp.startDate,
+        endDate: emp.endDate,
+        responsibilities: emp.responsibilities,
+        operationCategory: emp.operationCategory,
+        workAddress: emp.workAddress,
+        isFullTime: emp.isFullTime,
+      });
+    }
+
+    // Create aircraft experience entries from extracted data
+    if (extractedData.aircraftExperience) {
+      const airframeEntries = extractedData.aircraftExperience.filter(exp => exp.type === 'airframe');
+      const powerplantEntries = extractedData.aircraftExperience.filter(exp => exp.type === 'powerplant');
+      const avionicsEntries = extractedData.aircraftExperience.filter(exp => exp.type === 'avionics');
+
+      for (let i = 0; i < airframeEntries.length; i++) {
+        const exp = airframeEntries[i];
+        await storage.createAirframeExperience({
+          formId: form.id,
+          entryNumber: i + 1,
+          aircraftMake: exp.make,
+          aircraftModel: exp.model,
+          yearsExperience: exp.yearsExperience,
+          monthsExperience: exp.monthsExperience,
+          maintenanceTypes: exp.maintenanceTypes,
+          hasDocumentedTraining: exp.hasDocumentedTraining,
+          hasFactoryTraining: exp.hasFactoryTraining,
+        });
+      }
+
+      for (let i = 0; i < powerplantEntries.length; i++) {
+        const exp = powerplantEntries[i];
+        await storage.createPowerplantExperience({
+          formId: form.id,
+          entryNumber: i + 1,
+          powerplantMake: exp.make,
+          powerplantModel: exp.model,
+          yearsExperience: exp.yearsExperience,
+          monthsExperience: exp.monthsExperience,
+          maintenanceTypes: exp.maintenanceTypes,
+          hasDocumentedTraining: exp.hasDocumentedTraining,
+          hasFactoryTraining: exp.hasFactoryTraining,
+        });
+      }
+
+      for (let i = 0; i < avionicsEntries.length; i++) {
+        const exp = avionicsEntries[i];
+        await storage.createAvionicsExperience({
+          formId: form.id,
+          entryNumber: i + 1,
+          avionicsMake: exp.make,
+          avionicsModel: exp.model,
+          yearsExperience: exp.yearsExperience,
+          monthsExperience: exp.monthsExperience,
+          maintenanceTypes: exp.maintenanceTypes,
+          hasDocumentedTraining: exp.hasDocumentedTraining,
+          hasFactoryTraining: exp.hasFactoryTraining,
+        });
+      }
+    }
 
     // Update resume upload
     await storage.updateResumeUpload(resumeUpload.id, {
@@ -102,17 +176,15 @@ async function processResumeTask(task: any) {
       matchStatus: matchResult.matchStatus as any,
       matchScore: matchResult.matchScore,
       workHistoryFormId: form.id,
-      processedAt: new Date(),
     });
 
     // Complete task
     await storage.updateProcessingTask(task.id, {
       status: "completed",
       progress: 100,
-      completedAt: new Date(),
     });
 
-    console.log(`Resume task ${task.id} completed successfully`);
+    console.log(`Resume task ${task.id} completed successfully with ${extractedData.employmentHistory.length} employment entries and ${extractedData.aircraftExperience?.length || 0} aircraft experience entries`);
   } catch (error: any) {
     await storage.updateResumeUpload(resumeUpload.id, {
       processingStatus: "failed",
@@ -165,14 +237,12 @@ async function processTrainingTask(task: any) {
     await storage.updateTrainingUpload(trainingUpload.id, {
       processingStatus: "completed",
       mappedChecklists: mappings,
-      processedAt: new Date(),
     });
 
     // Complete task
     await storage.updateProcessingTask(task.id, {
       status: "completed",
       progress: 100,
-      completedAt: new Date(),
     });
 
     console.log(`Training task ${task.id} completed successfully`);

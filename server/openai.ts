@@ -17,6 +17,20 @@ interface ExtractedEmployment {
   startDate: string;
   endDate?: string;
   responsibilities: string;
+  operationCategory?: "part_145_repair_station" | "part_135_air_carrier" | "part_121_air_carrier" | "general_aviation" | "corporate_aviation" | "military_aviation" | "other";
+  workAddress?: string;
+  isFullTime?: boolean;
+}
+
+interface ExtractedAircraftExperience {
+  type: "airframe" | "powerplant" | "avionics";
+  make: string;
+  model: string;
+  yearsExperience?: number;
+  monthsExperience?: number;
+  maintenanceTypes?: string[];
+  hasDocumentedTraining?: boolean;
+  hasFactoryTraining?: boolean;
 }
 
 interface ExtractedCertification {
@@ -37,21 +51,28 @@ interface ExtractedEducation {
 interface ResumeExtractionResult {
   personalInfo: ExtractedPersonalInfo;
   employmentHistory: ExtractedEmployment[];
+  aircraftExperience: ExtractedAircraftExperience[];
   certifications: ExtractedCertification[];
   education: ExtractedEducation[];
   skills: string[];
+  apCertificate?: string;
+  iaAuthorization?: boolean;
+  employmentScope?: string;
 }
 
 export async function extractResumeData(text: string): Promise<ResumeExtractionResult> {
-  const prompt = `You are a professional resume parser specializing in aviation maintenance technician resumes. 
+  const prompt = `You are a professional resume parser specializing in aviation maintenance technician resumes (KA-310/TR-1005 forms).
 Extract structured data from the following resume text. Only extract factual information that is explicitly stated in the text.
 
 IMPORTANT: 
 - Do not make assumptions or add information not present in the text
 - If a field is not found, omit it from the response
 - Dates should be in YYYY-MM-DD format or YYYY-MM if only month/year is available
-- For employment history, extract ALL positions mentioned
-- For skills, extract technical skills related to aviation maintenance
+- For employment history, extract ALL positions mentioned with complete details
+- Extract aircraft experience (airframe/powerplant/avionics) separately from employment
+- For operation category, classify as: part_145_repair_station, part_135_air_carrier, part_121_air_carrier, general_aviation, corporate_aviation, military_aviation, or other
+- For aircraft experience type, use: airframe, powerplant, or avionics
+- For maintenance types, use: Inspection, Repair, Overhaul, Modification, Preventive Maintenance, Troubleshooting
 
 Resume text:
 ${text}
@@ -64,13 +85,31 @@ Respond with a JSON object in this exact format:
     "phone": "string (optional)",
     "address": "string (optional)"
   },
+  "apCertificate": "string (A&P certificate number, optional)",
+  "iaAuthorization": "boolean (IA authorization status, optional)",
+  "employmentScope": "string (employment scope description, optional)",
   "employmentHistory": [
     {
       "company": "string",
       "position": "string",
       "startDate": "string",
       "endDate": "string (optional)",
-      "responsibilities": "string"
+      "responsibilities": "string",
+      "operationCategory": "string (optional)",
+      "workAddress": "string (optional)",
+      "isFullTime": "boolean (optional)"
+    }
+  ],
+  "aircraftExperience": [
+    {
+      "type": "airframe|powerplant|avionics",
+      "make": "string",
+      "model": "string",
+      "yearsExperience": "number (optional)",
+      "monthsExperience": "number (optional)",
+      "maintenanceTypes": ["array of maintenance types (optional)"],
+      "hasDocumentedTraining": "boolean (optional)",
+      "hasFactoryTraining": "boolean (optional)"
     }
   ],
   "certifications": [
