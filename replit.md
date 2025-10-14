@@ -204,14 +204,15 @@ npm run db:studio       # View data in Drizzle Studio
 
 ## Recent Changes
 - **2025-10-14:**
+  - **Form Input Fix** - Resolved critical flickering/data loss issue with form fields by fixing query key mismatch and implementing proper concurrency handling for overlapping auto-saves
   - **OJT Training Log Tab** - Added second tab with Citation aircraft models (CJ1-4, M2, Latitude, etc.), skill levels (Observer/Assisted/Supervised/Independent), trainer info, duration tracking (numeric decimal), and auto-save
   - **Employee Number Field** - Added to Section 1 (Personal Information) of Work History Form with auto-save
   - **Comprehensive Work History Forms** - Implemented complete KA-310/TR-1005 structure
   - **Database Schema Extended** - Added employment_entries, airframe/powerplant/avionics_experience, ojt_training_entries tables
-  - **Auto-Save System** - 300ms debounce with optimistic updates for all sections
+  - **Auto-Save System** - 300ms debounce with optimistic updates and race condition protection for all sections
   - **Enhanced AI Extraction** - Detailed employment history and aircraft experience parsing
-  - **Bug Fixes** - Corrected apiRequest parameter order, removed PII logging, fixed numeric duration field validation
-  - **E2E Testing** - Verified form creation, auto-save, persistence across all sections including OJT and employee number
+  - **Bug Fixes** - Corrected apiRequest parameter order, removed PII logging, fixed numeric duration field validation, fixed form field input handling
+  - **E2E Testing** - Verified form creation, auto-save, persistence, and fast typing across all sections including OJT and employee number
 - **2025-10-13:** 
   - Fixed pdf-parse module import (dynamic import for CommonJS)
   - Implemented background processing worker
