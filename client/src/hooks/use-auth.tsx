@@ -18,7 +18,7 @@ type AuthContextType = {
   registerMutation: UseMutationResult<User, Error, InsertUser>;
 };
 
-type LoginData = Pick<InsertUser, "username" | "password">;
+type LoginData = { email: string; password: string };
 
 export const AuthContext = createContext<AuthContextType | null>(null);
 

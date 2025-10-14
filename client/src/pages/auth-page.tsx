@@ -13,7 +13,7 @@ import { z } from "zod";
 import { Plane, Shield, BarChart3, CheckCircle2 } from "lucide-react";
 
 const loginSchema = z.object({
-  username: z.string().min(1, "Username is required"),
+  email: z.string().email("Valid email is required"),
   password: z.string().min(1, "Password is required"),
 });
 
@@ -26,13 +26,12 @@ export default function AuthPage() {
 
   const loginForm = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { username: "", password: "" },
+    defaultValues: { email: "", password: "" },
   });
 
   const registerForm = useForm<RegisterFormData>({
     resolver: zodResolver(insertUserSchema),
     defaultValues: {
-      username: "",
       password: "",
       fullName: "",
       email: "",
@@ -91,15 +90,16 @@ export default function AuthPage() {
                 <CardContent>
                   <form onSubmit={loginForm.handleSubmit(onLogin)} className="space-y-4">
                     <div className="space-y-2">
-                      <Label htmlFor="login-username">Username</Label>
+                      <Label htmlFor="login-email">Email</Label>
                       <Input
-                        id="login-username"
-                        {...loginForm.register("username")}
-                        placeholder="Enter username"
-                        data-testid="input-login-username"
+                        id="login-email"
+                        type="email"
+                        {...loginForm.register("email")}
+                        placeholder="john@example.com"
+                        data-testid="input-login-email"
                       />
-                      {loginForm.formState.errors.username && (
-                        <p className="text-sm text-destructive">{loginForm.formState.errors.username.message}</p>
+                      {loginForm.formState.errors.email && (
+                        <p className="text-sm text-destructive">{loginForm.formState.errors.email.message}</p>
                       )}
                     </div>
                     <div className="space-y-2">
@@ -159,18 +159,6 @@ export default function AuthPage() {
                       />
                       {registerForm.formState.errors.email && (
                         <p className="text-sm text-destructive">{registerForm.formState.errors.email.message}</p>
-                      )}
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="register-username">Username</Label>
-                      <Input
-                        id="register-username"
-                        {...registerForm.register("username")}
-                        placeholder="johndoe"
-                        data-testid="input-register-username"
-                      />
-                      {registerForm.formState.errors.username && (
-                        <p className="text-sm text-destructive">{registerForm.formState.errors.username.message}</p>
                       )}
                     </div>
                     <div className="space-y-2">

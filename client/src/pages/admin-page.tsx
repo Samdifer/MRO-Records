@@ -112,7 +112,6 @@ export default function AdminPage() {
                           <tr>
                             <th className="text-left p-4 font-medium">Name</th>
                             <th className="text-left p-4 font-medium">Email</th>
-                            <th className="text-left p-4 font-medium">Username</th>
                             <th className="text-left p-4 font-medium">Role</th>
                             <th className="text-left p-4 font-medium">Actions</th>
                           </tr>
@@ -122,7 +121,6 @@ export default function AdminPage() {
                             <tr key={user.id} className="hover:bg-muted/30" data-testid={`user-row-${user.id}`}>
                               <td className="p-4">{user.fullName}</td>
                               <td className="p-4 text-muted-foreground">{user.email}</td>
-                              <td className="p-4 text-muted-foreground">{user.username}</td>
                               <td className="p-4">
                                 <span className="capitalize">{user.role}</span>
                               </td>
