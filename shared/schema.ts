@@ -44,6 +44,26 @@ export const operationCategoryEnum = pgEnum("operation_category", [
   "military_aviation",
   "other"
 ]);
+export const skillLevelEnum = pgEnum("skill_level", [
+  "observer",
+  "assisted",
+  "performed_under_supervision",
+  "independent"
+]);
+export const citationModelEnum = pgEnum("citation_model", [
+  "citation_m2",
+  "citation_cj1",
+  "citation_cj2",
+  "citation_cj3",
+  "citation_cj4",
+  "citation_latitude",
+  "citation_longitude",
+  "citation_sovereign",
+  "citation_x",
+  "citation_excel",
+  "citation_xls",
+  "other"
+]);
 
 // Users table with role-based access
 export const users = pgTable("users", {
@@ -167,6 +187,24 @@ export const avionicsExperience = pgTable("avionics_experience", {
   maintenanceTypes: text("maintenance_types").array(),
   hasDocumentedTraining: boolean("has_documented_training").default(false),
   hasFactoryTraining: boolean("has_factory_training").default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// OJT Training entries
+export const ojtTrainingEntries = pgTable("ojt_training_entries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  formId: varchar("form_id").notNull().references(() => workHistoryForms.id, { onDelete: "cascade" }),
+  entryNumber: integer("entry_number").notNull(),
+  trainingDate: text("training_date"),
+  citationModel: citationModelEnum("citation_model"),
+  taskProcedure: text("task_procedure"),
+  durationHours: integer("duration_hours").default(0),
+  trainerName: text("trainer_name"),
+  trainerCertificate: text("trainer_certificate"),
+  skillLevel: skillLevelEnum("skill_level"),
+  isSignedOff: boolean("is_signed_off").default(false),
+  notes: text("notes"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -341,6 +379,12 @@ export const insertAvionicsExperienceSchema = createInsertSchema(avionicsExperie
   updatedAt: true,
 });
 
+export const insertOjtTrainingEntrySchema = createInsertSchema(ojtTrainingEntries).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 // Select types
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -380,3 +424,6 @@ export type InsertPowerplantExperience = z.infer<typeof insertPowerplantExperien
 
 export type AvionicsExperience = typeof avionicsExperience.$inferSelect;
 export type InsertAvionicsExperience = z.infer<typeof insertAvionicsExperienceSchema>;
+
+export type OjtTrainingEntry = typeof ojtTrainingEntries.$inferSelect;
+export type InsertOjtTrainingEntry = z.infer<typeof insertOjtTrainingEntrySchema>;
