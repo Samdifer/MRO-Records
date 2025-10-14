@@ -788,6 +788,7 @@ export default function FormsPage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
+  const [localFormData, setLocalFormData] = useState<Partial<WorkHistoryForm>>({});
 
   // Fetch or create the user's work history form
   const { data: forms = [], isLoading: formsLoading } = useQuery<WorkHistoryForm[]>({
@@ -796,6 +797,7 @@ export default function FormsPage() {
 
   const form = forms[0]; // Get the first form (user only has one)
   const formId = form?.id;
+  const effectiveForm = form ? { ...form, ...localFormData } : null;
 
   // Create form if it doesn't exist
   const createFormMutation = useMutation({
@@ -852,6 +854,7 @@ export default function FormsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/forms", formId] });
+      setLocalFormData({});
       setSaveStatus("saved");
       setTimeout(() => setSaveStatus("idle"), 2000);
     },
@@ -869,6 +872,8 @@ export default function FormsPage() {
     (() => {
       let timeout: NodeJS.Timeout;
       return (data: Partial<WorkHistoryForm>) => {
+        // Optimistic update - set local state immediately
+        setLocalFormData((prev) => ({ ...prev, ...data }));
         if (timeout) clearTimeout(timeout);
         setSaveStatus("saving");
         timeout = setTimeout(() => {
@@ -948,7 +953,7 @@ export default function FormsPage() {
                           <Label htmlFor="firstName">First Name</Label>
                           <Input
                             id="firstName"
-                            value={form?.firstName || ""}
+                            value={effectiveForm?.firstName || ""}
                             onChange={(e) => debouncedSave({ firstName: e.target.value })}
                             placeholder="Enter first name"
                             data-testid="input-first-name"
@@ -959,7 +964,7 @@ export default function FormsPage() {
                           <Label htmlFor="lastName">Last Name</Label>
                           <Input
                             id="lastName"
-                            value={form?.lastName || ""}
+                            value={effectiveForm?.lastName || ""}
                             onChange={(e) => debouncedSave({ lastName: e.target.value })}
                             placeholder="Enter last name"
                             data-testid="input-last-name"
@@ -971,7 +976,7 @@ export default function FormsPage() {
                           <Input
                             id="email"
                             type="email"
-                            value={form?.email || ""}
+                            value={effectiveForm?.email || ""}
                             onChange={(e) => debouncedSave({ email: e.target.value })}
                             placeholder="Enter email"
                             data-testid="input-email"
@@ -982,7 +987,7 @@ export default function FormsPage() {
                           <Label htmlFor="roleTitle">Role/Title</Label>
                           <Input
                             id="roleTitle"
-                            value={form?.roleTitle || ""}
+                            value={effectiveForm?.roleTitle || ""}
                             onChange={(e) => debouncedSave({ roleTitle: e.target.value })}
                             placeholder="Enter your role/title"
                             data-testid="input-role-title"
@@ -993,7 +998,7 @@ export default function FormsPage() {
                           <Label htmlFor="employeeNumber">Employee Number</Label>
                           <Input
                             id="employeeNumber"
-                            value={form?.employeeNumber || ""}
+                            value={effectiveForm?.employeeNumber || ""}
                             onChange={(e) => debouncedSave({ employeeNumber: e.target.value })}
                             placeholder="Enter employee number"
                             data-testid="input-employee-number"
@@ -1005,7 +1010,7 @@ export default function FormsPage() {
                           <Input
                             id="dateOfHire"
                             type="date"
-                            value={form?.dateOfHire || ""}
+                            value={effectiveForm?.dateOfHire || ""}
                             onChange={(e) => debouncedSave({ dateOfHire: e.target.value })}
                             data-testid="input-date-of-hire"
                           />
@@ -1015,7 +1020,7 @@ export default function FormsPage() {
                           <Label htmlFor="apCertificate">A&P Certificate Number</Label>
                           <Input
                             id="apCertificate"
-                            value={form?.apCertificateNumber || ""}
+                            value={effectiveForm?.apCertificateNumber || ""}
                             onChange={(e) => debouncedSave({ apCertificateNumber: e.target.value })}
                             placeholder="Enter A&P certificate number"
                             data-testid="input-ap-certificate"
@@ -1025,7 +1030,7 @@ export default function FormsPage() {
                         <div className="space-y-2">
                           <Label htmlFor="iaStatus">IA Authorization</Label>
                           <Select
-                            value={form?.iaStatus || undefined}
+                            value={effectiveForm?.iaStatus || undefined}
                             onValueChange={(value) => debouncedSave({ iaStatus: value as any })}
                           >
                             <SelectTrigger id="iaStatus" data-testid="select-ia-status">
@@ -1043,7 +1048,7 @@ export default function FormsPage() {
                           <Label htmlFor="employmentScope">Employment Scope</Label>
                           <Input
                             id="employmentScope"
-                            value={form?.employmentScope || ""}
+                            value={effectiveForm?.employmentScope || ""}
                             onChange={(e) => debouncedSave({ employmentScope: e.target.value })}
                             placeholder="e.g., Full-time, Part-time"
                             data-testid="input-employment-scope"
@@ -1055,7 +1060,7 @@ export default function FormsPage() {
                         <Label htmlFor="additionalDuties">Additional Duties</Label>
                         <Textarea
                           id="additionalDuties"
-                          value={form?.additionalDuties || ""}
+                          value={effectiveForm?.additionalDuties || ""}
                           onChange={(e) => debouncedSave({ additionalDuties: e.target.value })}
                           placeholder="Describe any additional duties or responsibilities"
                           rows={4}
