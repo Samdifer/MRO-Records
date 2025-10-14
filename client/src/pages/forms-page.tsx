@@ -473,8 +473,8 @@ function OjtTrainingSection({ formId, entries }: { formId: string; entries: OjtT
                     type="number"
                     min="0"
                     step="0.5"
-                    value={effectiveEntry.durationHours || 0}
-                    onChange={(e) => debouncedSave(entry.id, { durationHours: parseFloat(e.target.value) || 0 })}
+                    value={effectiveEntry.durationHours || ""}
+                    onChange={(e) => debouncedSave(entry.id, { durationHours: e.target.value || null })}
                     data-testid={`input-duration-${entry.id}`}
                   />
                 </div>

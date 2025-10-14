@@ -7,7 +7,8 @@ import {
   boolean, 
   integer,
   jsonb,
-  pgEnum
+  pgEnum,
+  numeric
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -199,7 +200,7 @@ export const ojtTrainingEntries = pgTable("ojt_training_entries", {
   trainingDate: text("training_date"),
   citationModel: citationModelEnum("citation_model"),
   taskProcedure: text("task_procedure"),
-  durationHours: integer("duration_hours").default(0),
+  durationHours: numeric("duration_hours", { precision: 5, scale: 2 }),
   trainerName: text("trainer_name"),
   trainerCertificate: text("trainer_certificate"),
   skillLevel: skillLevelEnum("skill_level"),
@@ -383,6 +384,11 @@ export const insertOjtTrainingEntrySchema = createInsertSchema(ojtTrainingEntrie
   id: true,
   createdAt: true,
   updatedAt: true,
+}).extend({
+  durationHours: z.union([
+    z.string().regex(/^\d+(\.\d{1,2})?$/, "Must be a valid decimal number"),
+    z.null()
+  ]).optional(),
 });
 
 // Select types
