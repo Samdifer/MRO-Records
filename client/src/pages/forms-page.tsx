@@ -990,6 +990,17 @@ export default function FormsPage() {
                         </div>
 
                         <div className="space-y-2">
+                          <Label htmlFor="employeeNumber">Employee Number</Label>
+                          <Input
+                            id="employeeNumber"
+                            value={form?.employeeNumber || ""}
+                            onChange={(e) => debouncedSave({ employeeNumber: e.target.value })}
+                            placeholder="Enter employee number"
+                            data-testid="input-employee-number"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
                           <Label htmlFor="dateOfHire">Date of Hire</Label>
                           <Input
                             id="dateOfHire"

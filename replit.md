@@ -9,12 +9,18 @@ Aviation maintenance work history management system with AI-powered document pro
 ## Core Features
 1. ✅ Authentication system (scrypt password hashing, role-based access)
 2. ✅ Unified upload center with document type selection (Resume/Training)
-3. ✅ **Comprehensive KA-310/TR-1005 work history forms** with detailed sections:
-   - Personal Information (A&P certificates, IA authorization, employment scope)
-   - Employment History (8+ entries with company, position, dates, duration)
-   - Airframe Experience (15 slots: aircraft make/model, years/months, training, maintenance types)
-   - Powerplant Experience (15 slots: same detailed tracking)
-   - Avionics Experience (15 slots: same detailed tracking)
+3. ✅ **Tab-based form templates:**
+   - **KA-310/TR-1005 Work History Form** with detailed sections:
+     - Personal Information (A&P certificates, IA authorization, employee number, employment scope)
+     - Employment History (8+ entries with company, position, dates, duration)
+     - Airframe Experience (15 slots: aircraft make/model, years/months, training, maintenance types)
+     - Powerplant Experience (15 slots: same detailed tracking)
+     - Avionics Experience (15 slots: same detailed tracking)
+   - **OJT Training Log** for Part 145 repair stations:
+     - Citation aircraft models (CJ1, CJ2, CJ3, CJ4, M2, Latitude, Longitude, Sovereign, X, XLS)
+     - Training date, task/procedure, trainer info, duration (decimal hours)
+     - Skill levels: Observer, Assisted, Performed Under Supervision, Independent
+     - Certification number, notes, sign-off status
 4. ✅ Background processing worker for automatic document processing
 5. ✅ Personal and team dashboards
 6. ✅ Hierarchical training checklists
@@ -198,12 +204,14 @@ npm run db:studio       # View data in Drizzle Studio
 
 ## Recent Changes
 - **2025-10-14:**
+  - **OJT Training Log Tab** - Added second tab with Citation aircraft models (CJ1-4, M2, Latitude, etc.), skill levels (Observer/Assisted/Supervised/Independent), trainer info, duration tracking (numeric decimal), and auto-save
+  - **Employee Number Field** - Added to Section 1 (Personal Information) of Work History Form with auto-save
   - **Comprehensive Work History Forms** - Implemented complete KA-310/TR-1005 structure
-  - **Database Schema Extended** - Added employment_entries, airframe/powerplant/avionics_experience tables
+  - **Database Schema Extended** - Added employment_entries, airframe/powerplant/avionics_experience, ojt_training_entries tables
   - **Auto-Save System** - 300ms debounce with optimistic updates for all sections
   - **Enhanced AI Extraction** - Detailed employment history and aircraft experience parsing
-  - **Bug Fixes** - Corrected apiRequest parameter order, removed PII logging
-  - **E2E Testing** - Verified form creation, auto-save, persistence across all sections
+  - **Bug Fixes** - Corrected apiRequest parameter order, removed PII logging, fixed numeric duration field validation
+  - **E2E Testing** - Verified form creation, auto-save, persistence across all sections including OJT and employee number
 - **2025-10-13:** 
   - Fixed pdf-parse module import (dynamic import for CommonJS)
   - Implemented background processing worker

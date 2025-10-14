@@ -87,6 +87,7 @@ export const workHistoryForms = pgTable("work_history_forms", {
   lastName: text("last_name"),
   email: text("email"),
   roleTitle: text("role_title"),
+  employeeNumber: text("employee_number"),
   dateOfHire: text("date_of_hire"),
   apCertificateNumber: text("ap_certificate_number"),
   iaStatus: iaStatusEnum("ia_status"),
