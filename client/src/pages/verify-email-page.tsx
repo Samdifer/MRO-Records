@@ -150,7 +150,7 @@ export default function VerifyEmailPage() {
           </div>
           <CardTitle className="text-2xl">Verify Your Email</CardTitle>
           <CardDescription>
-            We've sent a 6-digit verification code to your email address. Please enter it below to activate your account.
+            Enter your email and the 6-digit verification code we sent you. If you closed the browser after registering, you can complete verification here.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -182,7 +182,7 @@ export default function VerifyEmailPage() {
                 className="text-center text-2xl tracking-widest font-mono"
               />
               <p className="text-sm text-muted-foreground">
-                Check your email inbox for the verification code. It expires in 15 minutes.
+                Check your email inbox for the verification code. Codes expire in 15 minutes. If you didn't receive it, you can request a new one below.
               </p>
             </div>
 
