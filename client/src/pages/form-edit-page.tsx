@@ -574,9 +574,9 @@ export default function FormEditPage() {
         <main className="py-8 px-4 md:px-6 lg:px-8">
           <div className="max-w-5xl mx-auto text-center py-12">
             <h2 className="text-2xl font-medium mb-4">Form not found</h2>
-            <Button onClick={() => navigate("/forms")} data-testid="button-back">
+            <Button onClick={() => navigate("/")} data-testid="button-back">
               <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Forms
+              Back
             </Button>
           </div>
         </main>

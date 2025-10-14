@@ -38,7 +38,7 @@ export function AppHeader() {
   const navItems = [
     { path: "/", icon: Home, label: "Home" },
     { path: "/upload", icon: Upload, label: "Upload" },
-    { path: "/forms", icon: FileText, label: "Forms" },
+    { path: "/forms", icon: FileText, label: "Work History" },
     { path: "/checklists", icon: CheckSquare, label: "Checklists" },
     { path: "/dashboard", icon: BarChart3, label: "Dashboard" },
     ...(user?.role === "admin" ? [{ path: "/team", icon: Users, label: "Team" }] : []),
