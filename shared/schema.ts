@@ -30,6 +30,20 @@ export const matchStatusEnum = pgEnum("match_status", [
   "no_match",
   "manual_review"
 ]);
+export const iaStatusEnum = pgEnum("ia_status", [
+  "yes",
+  "no",
+  "past_not_current"
+]);
+export const operationCategoryEnum = pgEnum("operation_category", [
+  "part_145_repair_station",
+  "part_135_air_carrier",
+  "part_121_air_carrier",
+  "general_aviation",
+  "corporate_aviation",
+  "military_aviation",
+  "other"
+]);
 
 // Users table with role-based access
 export const users = pgTable("users", {
@@ -46,6 +60,19 @@ export const workHistoryForms = pgTable("work_history_forms", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   status: processingStatusEnum("status").notNull().default("draft"),
+  
+  // Personal Information
+  firstName: text("first_name"),
+  lastName: text("last_name"),
+  email: text("email"),
+  roleTitle: text("role_title"),
+  dateOfHire: text("date_of_hire"),
+  apCertificateNumber: text("ap_certificate_number"),
+  iaStatus: iaStatusEnum("ia_status"),
+  employmentScope: text("employment_scope"),
+  additionalDuties: text("additional_duties"),
+  
+  // Legacy fields for backwards compatibility
   personalInfo: jsonb("personal_info").$type<{
     fullName: string;
     email: string;
@@ -75,6 +102,71 @@ export const workHistoryForms = pgTable("work_history_forms", {
   skills: text("skills").array(),
   aiExtractedData: jsonb("ai_extracted_data"),
   pdfUrl: text("pdf_url"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Employment entries (linked to work history forms)
+export const employmentEntries = pgTable("employment_entries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  formId: varchar("form_id").notNull().references(() => workHistoryForms.id, { onDelete: "cascade" }),
+  entryNumber: integer("entry_number").notNull(),
+  companyName: text("company_name"),
+  positionTitle: text("position_title"),
+  operationCategory: operationCategoryEnum("operation_category"),
+  workAddress: text("work_address"),
+  startDate: text("start_date"),
+  endDate: text("end_date"),
+  responsibilities: text("responsibilities"),
+  isFullTime: boolean("is_full_time").default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Airframe experience entries
+export const airframeExperience = pgTable("airframe_experience", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  formId: varchar("form_id").notNull().references(() => workHistoryForms.id, { onDelete: "cascade" }),
+  entryNumber: integer("entry_number").notNull(),
+  aircraftMake: text("aircraft_make"),
+  aircraftModel: text("aircraft_model"),
+  yearsExperience: integer("years_experience").default(0),
+  monthsExperience: integer("months_experience").default(0),
+  maintenanceTypes: text("maintenance_types").array(),
+  hasDocumentedTraining: boolean("has_documented_training").default(false),
+  hasFactoryTraining: boolean("has_factory_training").default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Powerplant experience entries
+export const powerplantExperience = pgTable("powerplant_experience", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  formId: varchar("form_id").notNull().references(() => workHistoryForms.id, { onDelete: "cascade" }),
+  entryNumber: integer("entry_number").notNull(),
+  powerplantMake: text("powerplant_make"),
+  powerplantModel: text("powerplant_model"),
+  yearsExperience: integer("years_experience").default(0),
+  monthsExperience: integer("months_experience").default(0),
+  maintenanceTypes: text("maintenance_types").array(),
+  hasDocumentedTraining: boolean("has_documented_training").default(false),
+  hasFactoryTraining: boolean("has_factory_training").default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Avionics experience entries
+export const avionicsExperience = pgTable("avionics_experience", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  formId: varchar("form_id").notNull().references(() => workHistoryForms.id, { onDelete: "cascade" }),
+  entryNumber: integer("entry_number").notNull(),
+  avionicsMake: text("avionics_make"),
+  avionicsModel: text("avionics_model"),
+  yearsExperience: integer("years_experience").default(0),
+  monthsExperience: integer("months_experience").default(0),
+  maintenanceTypes: text("maintenance_types").array(),
+  hasDocumentedTraining: boolean("has_documented_training").default(false),
+  hasFactoryTraining: boolean("has_factory_training").default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -225,6 +317,30 @@ export const insertProcessingQueueSchema = createInsertSchema(processingQueue).o
   completedAt: true,
 });
 
+export const insertEmploymentEntrySchema = createInsertSchema(employmentEntries).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertAirframeExperienceSchema = createInsertSchema(airframeExperience).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertPowerplantExperienceSchema = createInsertSchema(powerplantExperience).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertAvionicsExperienceSchema = createInsertSchema(avionicsExperience).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 // Select types
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -252,3 +368,15 @@ export type InsertUserChecklistCompletion = z.infer<typeof insertUserChecklistCo
 
 export type ProcessingQueue = typeof processingQueue.$inferSelect;
 export type InsertProcessingQueue = z.infer<typeof insertProcessingQueueSchema>;
+
+export type EmploymentEntry = typeof employmentEntries.$inferSelect;
+export type InsertEmploymentEntry = z.infer<typeof insertEmploymentEntrySchema>;
+
+export type AirframeExperience = typeof airframeExperience.$inferSelect;
+export type InsertAirframeExperience = z.infer<typeof insertAirframeExperienceSchema>;
+
+export type PowerplantExperience = typeof powerplantExperience.$inferSelect;
+export type InsertPowerplantExperience = z.infer<typeof insertPowerplantExperienceSchema>;
+
+export type AvionicsExperience = typeof avionicsExperience.$inferSelect;
+export type InsertAvionicsExperience = z.infer<typeof insertAvionicsExperienceSchema>;

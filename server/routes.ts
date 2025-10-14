@@ -84,6 +84,277 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ===== Employment Entry Routes =====
+
+  app.get("/api/employment-entries/:formId", isAuthenticated, async (req, res, next) => {
+    try {
+      const form = await storage.getWorkHistoryForm(req.params.formId);
+      if (!form) {
+        return res.status(404).send("Form not found");
+      }
+      if (form.userId !== req.user!.id && req.user!.role !== "admin") {
+        return res.status(403).send("Access denied");
+      }
+      const entries = await storage.getEmploymentEntriesByForm(req.params.formId);
+      res.json(entries);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/employment-entries", isAuthenticated, async (req, res, next) => {
+    try {
+      const form = await storage.getWorkHistoryForm(req.body.formId);
+      if (!form) {
+        return res.status(404).send("Form not found");
+      }
+      if (form.userId !== req.user!.id && req.user!.role !== "admin") {
+        return res.status(403).send("Access denied");
+      }
+      const entry = await storage.createEmploymentEntry(req.body);
+      res.status(201).json(entry);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.patch("/api/employment-entries/:id", isAuthenticated, async (req, res, next) => {
+    try {
+      const entries = await storage.getEmploymentEntriesByForm(req.body.formId);
+      const entry = entries.find(e => e.id === req.params.id);
+      if (!entry) {
+        return res.status(404).send("Entry not found");
+      }
+      const form = await storage.getWorkHistoryForm(entry.formId);
+      if (!form || (form.userId !== req.user!.id && req.user!.role !== "admin")) {
+        return res.status(403).send("Access denied");
+      }
+      const updated = await storage.updateEmploymentEntry(req.params.id, req.body);
+      res.json(updated);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.delete("/api/employment-entries/:id", isAuthenticated, async (req, res, next) => {
+    try {
+      const allForms = await storage.getWorkHistoryFormsByUser(req.user!.id);
+      let entryForm = null;
+      for (const form of allForms) {
+        const entries = await storage.getEmploymentEntriesByForm(form.id);
+        if (entries.some(e => e.id === req.params.id)) {
+          entryForm = form;
+          break;
+        }
+      }
+      
+      // Allow admin to delete any entry
+      if (!entryForm && req.user!.role === "admin") {
+        await storage.deleteEmploymentEntry(req.params.id);
+        return res.sendStatus(204);
+      }
+      
+      if (!entryForm) {
+        return res.status(404).send("Entry not found or access denied");
+      }
+      
+      await storage.deleteEmploymentEntry(req.params.id);
+      res.sendStatus(204);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // ===== Aircraft Experience Routes =====
+
+  // Airframe
+  app.get("/api/airframe-experience/:formId", isAuthenticated, async (req, res, next) => {
+    try {
+      const form = await storage.getWorkHistoryForm(req.params.formId);
+      if (!form) {
+        return res.status(404).send("Form not found");
+      }
+      if (form.userId !== req.user!.id && req.user!.role !== "admin") {
+        return res.status(403).send("Access denied");
+      }
+      const entries = await storage.getAirframeExperienceByForm(req.params.formId);
+      res.json(entries);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/airframe-experience", isAuthenticated, async (req, res, next) => {
+    try {
+      const form = await storage.getWorkHistoryForm(req.body.formId);
+      if (!form) {
+        return res.status(404).send("Form not found");
+      }
+      if (form.userId !== req.user!.id && req.user!.role !== "admin") {
+        return res.status(403).send("Access denied");
+      }
+      const entry = await storage.createAirframeExperience(req.body);
+      res.status(201).json(entry);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.patch("/api/airframe-experience/:id", isAuthenticated, async (req, res, next) => {
+    try {
+      // Get all entries to find the one being updated and verify its formId
+      const userForms = await storage.getWorkHistoryFormsByUser(req.user!.id);
+      let existingEntry = null;
+      for (const form of userForms) {
+        const entries = await storage.getAirframeExperienceByForm(form.id);
+        const found = entries.find(e => e.id === req.params.id);
+        if (found) {
+          existingEntry = found;
+          break;
+        }
+      }
+      
+      // Allow admin to update any entry
+      if (!existingEntry && req.user!.role === "admin") {
+        const updated = await storage.updateAirframeExperience(req.params.id, req.body);
+        return res.json(updated);
+      }
+      
+      if (!existingEntry) {
+        return res.status(404).send("Entry not found or access denied");
+      }
+      
+      const updated = await storage.updateAirframeExperience(req.params.id, req.body);
+      res.json(updated);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Powerplant
+  app.get("/api/powerplant-experience/:formId", isAuthenticated, async (req, res, next) => {
+    try {
+      const form = await storage.getWorkHistoryForm(req.params.formId);
+      if (!form) {
+        return res.status(404).send("Form not found");
+      }
+      if (form.userId !== req.user!.id && req.user!.role !== "admin") {
+        return res.status(403).send("Access denied");
+      }
+      const entries = await storage.getPowerplantExperienceByForm(req.params.formId);
+      res.json(entries);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/powerplant-experience", isAuthenticated, async (req, res, next) => {
+    try {
+      const form = await storage.getWorkHistoryForm(req.body.formId);
+      if (!form) {
+        return res.status(404).send("Form not found");
+      }
+      if (form.userId !== req.user!.id && req.user!.role !== "admin") {
+        return res.status(403).send("Access denied");
+      }
+      const entry = await storage.createPowerplantExperience(req.body);
+      res.status(201).json(entry);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.patch("/api/powerplant-experience/:id", isAuthenticated, async (req, res, next) => {
+    try {
+      const userForms = await storage.getWorkHistoryFormsByUser(req.user!.id);
+      let existingEntry = null;
+      for (const form of userForms) {
+        const entries = await storage.getPowerplantExperienceByForm(form.id);
+        const found = entries.find(e => e.id === req.params.id);
+        if (found) {
+          existingEntry = found;
+          break;
+        }
+      }
+      
+      if (!existingEntry && req.user!.role === "admin") {
+        const updated = await storage.updatePowerplantExperience(req.params.id, req.body);
+        return res.json(updated);
+      }
+      
+      if (!existingEntry) {
+        return res.status(404).send("Entry not found or access denied");
+      }
+      
+      const updated = await storage.updatePowerplantExperience(req.params.id, req.body);
+      res.json(updated);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Avionics
+  app.get("/api/avionics-experience/:formId", isAuthenticated, async (req, res, next) => {
+    try {
+      const form = await storage.getWorkHistoryForm(req.params.formId);
+      if (!form) {
+        return res.status(404).send("Form not found");
+      }
+      if (form.userId !== req.user!.id && req.user!.role !== "admin") {
+        return res.status(403).send("Access denied");
+      }
+      const entries = await storage.getAvionicsExperienceByForm(req.params.formId);
+      res.json(entries);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/avionics-experience", isAuthenticated, async (req, res, next) => {
+    try {
+      const form = await storage.getWorkHistoryForm(req.body.formId);
+      if (!form) {
+        return res.status(404).send("Form not found");
+      }
+      if (form.userId !== req.user!.id && req.user!.role !== "admin") {
+        return res.status(403).send("Access denied");
+      }
+      const entry = await storage.createAvionicsExperience(req.body);
+      res.status(201).json(entry);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.patch("/api/avionics-experience/:id", isAuthenticated, async (req, res, next) => {
+    try {
+      const userForms = await storage.getWorkHistoryFormsByUser(req.user!.id);
+      let existingEntry = null;
+      for (const form of userForms) {
+        const entries = await storage.getAvionicsExperienceByForm(form.id);
+        const found = entries.find(e => e.id === req.params.id);
+        if (found) {
+          existingEntry = found;
+          break;
+        }
+      }
+      
+      if (!existingEntry && req.user!.role === "admin") {
+        const updated = await storage.updateAvionicsExperience(req.params.id, req.body);
+        return res.json(updated);
+      }
+      
+      if (!existingEntry) {
+        return res.status(404).send("Entry not found or access denied");
+      }
+      
+      const updated = await storage.updateAvionicsExperience(req.params.id, req.body);
+      res.json(updated);
+    } catch (error) {
+      next(error);
+    }
+  });
+
   // ===== Document Upload Routes =====
 
   app.post("/api/upload/presigned-url", isAuthenticated, async (req, res, next) => {

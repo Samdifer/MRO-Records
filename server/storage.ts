@@ -4,6 +4,14 @@ import {
   type InsertUser,
   type WorkHistoryForm,
   type InsertWorkHistoryForm,
+  type EmploymentEntry,
+  type InsertEmploymentEntry,
+  type AirframeExperience,
+  type InsertAirframeExperience,
+  type PowerplantExperience,
+  type InsertPowerplantExperience,
+  type AvionicsExperience,
+  type InsertAvionicsExperience,
   type ResumeUpload,
   type InsertResumeUpload,
   type TrainingUpload,
@@ -24,7 +32,11 @@ import createMemoryStore from "memorystore";
 import { db } from "./db";
 import { 
   users, 
-  workHistoryForms, 
+  workHistoryForms,
+  employmentEntries,
+  airframeExperience,
+  powerplantExperience,
+  avionicsExperience,
   resumeUploads, 
   trainingUploads,
   checklistTabs,
@@ -50,6 +62,25 @@ export interface IStorage {
   createWorkHistoryForm(form: InsertWorkHistoryForm): Promise<WorkHistoryForm>;
   updateWorkHistoryForm(id: string, form: Partial<InsertWorkHistoryForm>): Promise<WorkHistoryForm | undefined>;
   deleteWorkHistoryForm(id: string): Promise<void>;
+
+  // Employment Entry operations
+  getEmploymentEntriesByForm(formId: string): Promise<EmploymentEntry[]>;
+  createEmploymentEntry(entry: InsertEmploymentEntry): Promise<EmploymentEntry>;
+  updateEmploymentEntry(id: string, entry: Partial<InsertEmploymentEntry>): Promise<EmploymentEntry | undefined>;
+  deleteEmploymentEntry(id: string): Promise<void>;
+
+  // Aircraft Experience operations
+  getAirframeExperienceByForm(formId: string): Promise<AirframeExperience[]>;
+  createAirframeExperience(entry: InsertAirframeExperience): Promise<AirframeExperience>;
+  updateAirframeExperience(id: string, entry: Partial<InsertAirframeExperience>): Promise<AirframeExperience | undefined>;
+
+  getPowerplantExperienceByForm(formId: string): Promise<PowerplantExperience[]>;
+  createPowerplantExperience(entry: InsertPowerplantExperience): Promise<PowerplantExperience>;
+  updatePowerplantExperience(id: string, entry: Partial<InsertPowerplantExperience>): Promise<PowerplantExperience | undefined>;
+
+  getAvionicsExperienceByForm(formId: string): Promise<AvionicsExperience[]>;
+  createAvionicsExperience(entry: InsertAvionicsExperience): Promise<AvionicsExperience>;
+  updateAvionicsExperience(id: string, entry: Partial<InsertAvionicsExperience>): Promise<AvionicsExperience | undefined>;
 
   // Resume Upload operations
   getResumeUpload(id: string): Promise<ResumeUpload | undefined>;
@@ -135,6 +166,90 @@ export class DatabaseStorage implements IStorage {
 
   async deleteWorkHistoryForm(id: string): Promise<void> {
     await db.delete(workHistoryForms).where(eq(workHistoryForms.id, id));
+  }
+
+  // Employment Entry operations
+  async getEmploymentEntriesByForm(formId: string): Promise<EmploymentEntry[]> {
+    return await db.select().from(employmentEntries)
+      .where(eq(employmentEntries.formId, formId))
+      .orderBy(employmentEntries.entryNumber);
+  }
+
+  async createEmploymentEntry(entry: InsertEmploymentEntry): Promise<EmploymentEntry> {
+    const [created] = await db.insert(employmentEntries).values(entry).returning();
+    return created;
+  }
+
+  async updateEmploymentEntry(id: string, entry: Partial<InsertEmploymentEntry>): Promise<EmploymentEntry | undefined> {
+    const [updated] = await db.update(employmentEntries)
+      .set({ ...entry, updatedAt: new Date() })
+      .where(eq(employmentEntries.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteEmploymentEntry(id: string): Promise<void> {
+    await db.delete(employmentEntries).where(eq(employmentEntries.id, id));
+  }
+
+  // Airframe Experience operations
+  async getAirframeExperienceByForm(formId: string): Promise<AirframeExperience[]> {
+    return await db.select().from(airframeExperience)
+      .where(eq(airframeExperience.formId, formId))
+      .orderBy(airframeExperience.entryNumber);
+  }
+
+  async createAirframeExperience(entry: InsertAirframeExperience): Promise<AirframeExperience> {
+    const [created] = await db.insert(airframeExperience).values(entry).returning();
+    return created;
+  }
+
+  async updateAirframeExperience(id: string, entry: Partial<InsertAirframeExperience>): Promise<AirframeExperience | undefined> {
+    const [updated] = await db.update(airframeExperience)
+      .set({ ...entry, updatedAt: new Date() })
+      .where(eq(airframeExperience.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Powerplant Experience operations
+  async getPowerplantExperienceByForm(formId: string): Promise<PowerplantExperience[]> {
+    return await db.select().from(powerplantExperience)
+      .where(eq(powerplantExperience.formId, formId))
+      .orderBy(powerplantExperience.entryNumber);
+  }
+
+  async createPowerplantExperience(entry: InsertPowerplantExperience): Promise<PowerplantExperience> {
+    const [created] = await db.insert(powerplantExperience).values(entry).returning();
+    return created;
+  }
+
+  async updatePowerplantExperience(id: string, entry: Partial<InsertPowerplantExperience>): Promise<PowerplantExperience | undefined> {
+    const [updated] = await db.update(powerplantExperience)
+      .set({ ...entry, updatedAt: new Date() })
+      .where(eq(powerplantExperience.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Avionics Experience operations
+  async getAvionicsExperienceByForm(formId: string): Promise<AvionicsExperience[]> {
+    return await db.select().from(avionicsExperience)
+      .where(eq(avionicsExperience.formId, formId))
+      .orderBy(avionicsExperience.entryNumber);
+  }
+
+  async createAvionicsExperience(entry: InsertAvionicsExperience): Promise<AvionicsExperience> {
+    const [created] = await db.insert(avionicsExperience).values(entry).returning();
+    return created;
+  }
+
+  async updateAvionicsExperience(id: string, entry: Partial<InsertAvionicsExperience>): Promise<AvionicsExperience | undefined> {
+    const [updated] = await db.update(avionicsExperience)
+      .set({ ...entry, updatedAt: new Date() })
+      .where(eq(avionicsExperience.id, id))
+      .returning();
+    return updated;
   }
 
   // Resume Upload operations
