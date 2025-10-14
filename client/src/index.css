@@ -304,19 +304,6 @@
     input, textarea, select {
       font-size: 16px !important;
     }
-    
-    /* Lock viewport height to prevent jumping when keyboard opens */
-    html, body {
-      height: 100%;
-      overflow: hidden;
-    }
-    
-    /* Make main content scrollable instead */
-    main {
-      height: 100%;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-    }
   }
 
   /* .no-default-hover-elevate/no-default-active-elevate is an escape hatch so consumers of
