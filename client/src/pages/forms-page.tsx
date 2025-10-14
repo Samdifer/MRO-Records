@@ -3,10 +3,27 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/status-badge";
 import { FileText, Download, Edit, Eye, Plus } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Loader2 } from "lucide-react";
+import type { SelectWorkHistoryForm } from "@shared/schema";
 
 export default function FormsPage() {
-  // Placeholder data - will be replaced with real data in backend integration
-  const forms = [];
+  const { data: forms = [], isLoading } = useQuery<SelectWorkHistoryForm[]>({
+    queryKey: ["/api/forms"],
+  });
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <AppHeader />
+        <main className="py-8 px-4 md:px-6 lg:px-8">
+          <div className="max-w-7xl mx-auto flex items-center justify-center py-12">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" data-testid="loading-forms" />
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -51,16 +68,16 @@ export default function FormsPage() {
             </Card>
           ) : (
             <div className="space-y-4">
-              {forms.map((form: any) => (
-                <Card key={form.id} className="hover-elevate transition-all">
+              {forms.map((form) => (
+                <Card key={form.id} className="hover-elevate transition-all" data-testid={`form-card-${form.id}`}>
                   <CardHeader>
                     <div className="flex items-start justify-between">
                       <div className="space-y-1">
-                        <CardTitle className="text-xl">
+                        <CardTitle className="text-xl" data-testid={`text-form-name-${form.id}`}>
                           {form.personalInfo?.fullName || "Untitled Form"}
                         </CardTitle>
                         <CardDescription>
-                          Last updated: {new Date(form.updatedAt).toLocaleDateString()}
+                          Created: {new Date(form.createdAt).toLocaleDateString()}
                         </CardDescription>
                       </div>
                       <StatusBadge status={form.status} />
@@ -72,19 +89,19 @@ export default function FormsPage() {
                         <div>
                           <p className="text-muted-foreground mb-1">Employment</p>
                           <p className="font-medium">
-                            {form.employmentHistory?.length || 0} positions
+                            {Array.isArray(form.employmentHistory) ? form.employmentHistory.length : 0} positions
                           </p>
                         </div>
                         <div>
                           <p className="text-muted-foreground mb-1">Certifications</p>
                           <p className="font-medium">
-                            {form.certifications?.length || 0} certs
+                            {Array.isArray(form.certifications) ? form.certifications.length : 0} certs
                           </p>
                         </div>
                         <div>
                           <p className="text-muted-foreground mb-1">Skills</p>
                           <p className="font-medium">
-                            {form.skills?.length || 0} skills
+                            {Array.isArray(form.skills) ? form.skills.length : 0} skills
                           </p>
                         </div>
                       </div>
