@@ -74,6 +74,9 @@ function AIPromptsSettings() {
   const { toast } = useToast();
   const [resumeContent, setResumeContent] = useState("");
   const [trainingContent, setTrainingContent] = useState("");
+  const [originalResumeContent, setOriginalResumeContent] = useState("");
+  const [originalTrainingContent, setOriginalTrainingContent] = useState("");
+  const [isInitialized, setIsInitialized] = useState(false);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [resetType, setResetType] = useState<"resume" | "training" | null>(null);
 
@@ -82,13 +85,22 @@ function AIPromptsSettings() {
     queryKey: ["/api/admin/ai-prompts"],
   });
 
-  // Set initial content when prompts load
+  // Set initial content when prompts load - store original values only once
   useEffect(() => {
-    const resumePrompt = prompts.find(p => p.promptType === "resume");
-    const trainingPrompt = prompts.find(p => p.promptType === "training");
-    if (resumePrompt) setResumeContent(resumePrompt.promptContent);
-    if (trainingPrompt) setTrainingContent(trainingPrompt.promptContent);
-  }, [prompts]);
+    if (prompts.length > 0 && !isInitialized) {
+      const resumePrompt = prompts.find(p => p.promptType === "resume");
+      const trainingPrompt = prompts.find(p => p.promptType === "training");
+      if (resumePrompt) {
+        setResumeContent(resumePrompt.promptContent);
+        setOriginalResumeContent(resumePrompt.promptContent);
+      }
+      if (trainingPrompt) {
+        setTrainingContent(trainingPrompt.promptContent);
+        setOriginalTrainingContent(trainingPrompt.promptContent);
+      }
+      setIsInitialized(true);
+    }
+  }, [prompts, isInitialized]);
 
   // Update mutation
   const updatePromptMutation = useMutation({
@@ -119,18 +131,15 @@ function AIPromptsSettings() {
   };
 
   const handleReset = (type: "resume" | "training") => {
-    const originalPrompt = prompts.find(p => p.promptType === type);
-    if (originalPrompt) {
-      if (type === "resume") {
-        setResumeContent(originalPrompt.promptContent);
-      } else {
-        setTrainingContent(originalPrompt.promptContent);
-      }
-      toast({
-        title: "Reset",
-        description: `${type === "resume" ? "Resume" : "Training"} prompt reset to saved version`,
-      });
+    if (type === "resume") {
+      setResumeContent(originalResumeContent);
+    } else {
+      setTrainingContent(originalTrainingContent);
     }
+    toast({
+      title: "Reset",
+      description: `${type === "resume" ? "Resume" : "Training"} prompt reset to saved version`,
+    });
   };
 
   const resumePrompt = prompts.find(p => p.promptType === "resume");
