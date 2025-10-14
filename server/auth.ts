@@ -125,6 +125,43 @@ export function setupAuth(app: Express) {
     }
   });
 
+  // Test user registration endpoint (development only)
+  app.post("/api/register-test-user", async (req, res, next) => {
+    try {
+      // Block in production
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(403).json({
+          error: "Test user registration is not available in production",
+          message: "This endpoint is only available in development mode for testing purposes."
+        });
+      }
+
+      const existingEmail = await storage.getUserByEmail(req.body.email);
+      if (existingEmail) {
+        return res.status(400).send("Email already exists");
+      }
+
+      // Create pre-verified test user
+      const user = await storage.createUser({
+        fullName: req.body.fullName,
+        email: req.body.email,
+        password: await hashPassword(req.body.password),
+        role: req.body.role || "user", // Support optional role parameter
+        emailVerified: true,
+        verifiedAt: new Date(),
+      } as any);
+
+      // Return user info without logging in
+      const { password: _, ...userWithoutPassword } = user;
+      res.status(201).json({
+        ...userWithoutPassword,
+        message: "Test user created successfully (pre-verified, development only)"
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.post("/api/login", passport.authenticate("local"), async (req, res) => {
     // Check if email is verified
     const user = req.user as User;
