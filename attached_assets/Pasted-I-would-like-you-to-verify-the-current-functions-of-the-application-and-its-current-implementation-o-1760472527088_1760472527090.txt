@@ -1,0 +1,34 @@
+I would like you to verify the current functions of the application and its current implementation of the AI workflow to cross-fill into the work employment form. This is a prompt that holds more information of how that system should work. Please identify its current state and then refer to this prompt for how the end state should look. 
+
+The user will upload their resume in PDF DOC or DOCX or Plain Text format
+
+This upload will then get transferred via API to OpenAI ChatGPT.
+
+The user's data from their resume will automatically be scraped, organized, and placed into a Structure that is in the same organization and type of data as the work history form KA-310/TR-1005 using a ChatGPT prompt that accomplishes this task. 
+
+Then the results will be processed in an automated workflow that takes this information and updates a pre-filled version of a the work history form With all the relevant information that the AI agent could find placed into the form.  This automated workflow will provide an area to the admin user where they can adjust the prompts that are being sent to the AI in a text field that can be saved and is persistent between sessions and applies to all users after the admin updates it with the proper information. 
+
+This unique Pre-filled form, which you have already created as the Work History form, is then able to be edited by each field by the user to Review the pre-filled form and do human-in-the-loop editing. They will add any additional information or correct information that they find is incorrect which is the function of the currently built work history form.
+
+In addition to creating the plan for this application in an automated workflow, I would like you to also create a new tab in the admin area to manage the ChatGPT prompts that will be used to tell open AI api how to process the resume information and then separately a similar area for the training documentation interpretation. This area will be expanded in the future for mor automations and AI api calls. In the first area, please create the necessary prompt to convert a resume from its format into one that is acceptable and works for uploading and creating a mapping the information found into the work history form. Analyze that process. So as you create your step-by-step plan and then create the prompt that I would use in the workflow to open AI ChatGPT. 
+
+ Here is a prompt that i have used before for context: “You are an expert at extracting work history information from resumes. 
+                
+Extract the following information from the resume and format it as JSON. Only include information that is explicitly stated in the resume. If information is not clearly present, leave the field empty or null.
+
+Required fields:
+- personal_info: {first_name, last_name, email, phone, address}
+- certifications: [{cert_name, cert_number, issue_date, expiry_date}]
+- employment_history: [{company_name, position_title, operation_category, work_address, start_date, end_date, responsibilities}]
+  Note: operation_category should be one of: "Part 145 repair station", "Part 135 Air Carrier", "Part 121 Air Carrier", "General Aviation", "Corporate Aviation", "Military Aviation", "Other", or leave blank if not mentioned. work_address should contain the physical address of the workplace if mentioned.
+- education: [{institution, degree, graduation_date, gpa}]
+
+IMPORTANT: 
+1. Do not hallucinate or infer information not explicitly stated
+2. Leave fields blank/null if information is unclear or missing
+3. Format dates as YYYY-MM-DD if possible, otherwise as provided
+4. Respond only with valid JSON
+5. Focus on aviation and maintenance industry experience if present
+
+Please extract this information from the following resume:
+“
