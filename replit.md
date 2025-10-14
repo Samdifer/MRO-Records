@@ -18,7 +18,13 @@ Aviation maintenance work history management system with AI-powered document pro
 4. ✅ Background processing worker for automatic document processing
 5. ✅ Personal and team dashboards
 6. ✅ Hierarchical training checklists
-7. ✅ Admin panel with processing queue management
+7. ✅ **Admin panel with full user management**
+   - View all system users with role badges
+   - Add new users (name, email, password, role)
+   - Edit existing users (update info, optional password change)
+   - Delete users (with self-delete protection)
+   - Processing queue monitoring
+   - Tabbed interface (Users, Processing Queue, Fuzzy Matches, Settings)
 8. ✅ Object storage integration for documents
 9. ✅ **Enhanced AI extraction** - detailed employment & aircraft experience data
 10. ✅ **Auto-save system** - 300ms debounce with optimistic updates across all sections
@@ -95,6 +101,10 @@ Aviation maintenance work history management system with AI-powered document pro
 - `POST /api/upload/complete` - Complete upload and queue processing
 
 ### Admin (requires admin role)
+- `GET /api/admin/users` - Get all users (passwords removed)
+- `POST /api/admin/users` - Create new user (validates with Zod, hashes password)
+- `PATCH /api/admin/users/:id` - Update user (hashes password if provided)
+- `DELETE /api/admin/users/:id` - Delete user (prevents self-deletion)
 - `GET /api/processing-queue` - View processing queue
 - `POST /api/process/:taskId` - Manually trigger processing
 
@@ -190,14 +200,33 @@ npm run db:studio       # View data in Drizzle Studio
 
 ### Admin User
 1. Login as admin (role must be set via SQL)
-2. View processing queue (auto-refreshes every 5s)
-3. Monitor document processing status
-4. Manually trigger processing if needed
-5. Review fuzzy matches requiring manual resolution
-6. View team analytics
+2. Access Admin Panel via user dropdown or navigation menu
+3. **Users Tab**: View all system users, add/edit/delete users with role management
+4. **Processing Queue Tab**: Monitor document processing (auto-refreshes every 5s)
+5. Manually trigger processing if needed
+6. **Fuzzy Matches Tab**: Review fuzzy matches requiring manual resolution
+7. **Settings Tab**: System-wide configuration (coming soon)
+8. View team analytics on Team page
 
 ## Recent Changes
-- **2025-10-14:**
+- **2025-10-14 (Latest):**
+  - **Admin User Management** - Full CRUD operations for user accounts
+    - View all users with role badges (Admin/User)
+    - Add new users with password hashing (scrypt)
+    - Edit users with optional password updates
+    - Delete users with self-deletion protection
+    - Admin-only API routes with proper middleware protection
+    - Added "Admin Panel" link to user dropdown menu
+  - **Security Enhancements:**
+    - Exported hashPassword from auth.ts for reuse
+    - POST /api/admin/users validates with Zod and hashes passwords
+    - PATCH /api/admin/users/:id hashes password only if provided
+    - All passwords properly hashed before storage
+  - **Bug Fixes:**
+    - Fixed AdminPage redirect to use useEffect (prevents React render violations)
+    - AdminPage now always returns valid React element (no null returns)
+  - **E2E Testing** - Verified complete admin user management workflow
+- **2025-10-14 (Earlier):**
   - **Comprehensive Work History Forms** - Implemented complete KA-310/TR-1005 structure
   - **Database Schema Extended** - Added employment_entries, airframe/powerplant/avionics_experience tables
   - **Auto-Save System** - 300ms debounce with optimistic updates for all sections
@@ -219,8 +248,9 @@ npm run db:studio       # View data in Drizzle Studio
 ## Next Steps (Future Enhancements)
 1. Add integration tests for processing workflows
 2. Refactor duplicate resume/training processing code into shared helpers
-3. Implement user management UI (add/edit users in admin panel)
-4. Add analytics visualizations to team dashboard
-5. Implement checklist item editing for admins
-6. Add file type validation beyond PDF
-7. Implement webhook notifications for processing completion
+3. Add analytics visualizations to team dashboard
+4. Implement checklist item editing for admins
+5. Add file type validation beyond PDF
+6. Implement webhook notifications for processing completion
+7. Add bulk user import/export functionality
+8. Implement audit logging for admin actions
