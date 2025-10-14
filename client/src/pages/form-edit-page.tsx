@@ -56,12 +56,9 @@ function AircraftExperienceSection({
 
   const createEntryMutation = useMutation({
     mutationFn: async () => {
-      return await apiRequest(apiEndpoint, {
-        method: "POST",
-        body: JSON.stringify({
-          formId,
-          entryNumber: entries.length + 1,
-        }),
+      return await apiRequest("POST", apiEndpoint, {
+        formId,
+        entryNumber: entries.length + 1,
       });
     },
     onSuccess: () => {
@@ -75,10 +72,7 @@ function AircraftExperienceSection({
 
   const updateEntryMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<AircraftExperienceEntry> }) => {
-      return await apiRequest(`${apiEndpoint}/${id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ ...data, formId }),
-      });
+      return await apiRequest("PATCH", `${apiEndpoint}/${id}`, { ...data, formId });
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: [apiEndpoint, formId] });
@@ -259,12 +253,9 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
 
   const createEntryMutation = useMutation({
     mutationFn: async () => {
-      return await apiRequest("/api/employment-entries", {
-        method: "POST",
-        body: JSON.stringify({
-          formId,
-          entryNumber: entries.length + 1,
-        }),
+      return await apiRequest("POST", "/api/employment-entries", {
+        formId,
+        entryNumber: entries.length + 1,
       });
     },
     onSuccess: () => {
@@ -278,10 +269,7 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
 
   const updateEntryMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<EmploymentEntry> }) => {
-      return await apiRequest(`/api/employment-entries/${id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ ...data, formId }),
-      });
+      return await apiRequest("PATCH", `/api/employment-entries/${id}`, { ...data, formId });
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/employment-entries", formId] });
@@ -299,9 +287,7 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
 
   const deleteEntryMutation = useMutation({
     mutationFn: async (id: string) => {
-      return await apiRequest(`/api/employment-entries/${id}`, {
-        method: "DELETE",
-      });
+      return await apiRequest("DELETE", `/api/employment-entries/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/employment-entries", formId] });
@@ -533,10 +519,7 @@ export default function FormEditPage() {
 
   const updateFormMutation = useMutation({
     mutationFn: async (data: Partial<WorkHistoryForm>) => {
-      return await apiRequest(`/api/forms/${id}`, {
-        method: "PATCH",
-        body: JSON.stringify(data),
-      });
+      return await apiRequest("PATCH", `/api/forms/${id}`, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/forms", id] });
