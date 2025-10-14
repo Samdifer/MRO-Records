@@ -1,24 +1,528 @@
 import { AppHeader } from "@/components/app-header";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { StatusBadge } from "@/components/status-badge";
-import { FileText, Download, Edit, Eye, Plus } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { Loader2, Save, Plus, Trash2 } from "lucide-react";
+import { useState, useCallback, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
-import { useLocation } from "wouter";
-import type { WorkHistoryForm } from "@shared/schema";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
+import type { 
+  WorkHistoryForm, 
+  EmploymentEntry,
+  AirframeExperience,
+  PowerplantExperience,
+  AvionicsExperience
+} from "@shared/schema";
 
-export default function FormsPage() {
-  const [, navigate] = useLocation();
+type AircraftExperienceEntry = AirframeExperience | PowerplantExperience | AvionicsExperience;
+
+const MAINTENANCE_TYPES = [
+  "Inspection",
+  "Repair",
+  "Overhaul",
+  "Modification",
+  "Preventive Maintenance",
+  "Troubleshooting"
+];
+
+// Aircraft Experience Section Component
+function AircraftExperienceSection({ 
+  formId, 
+  entries, 
+  type,
+  apiEndpoint 
+}: { 
+  formId: string; 
+  entries: AircraftExperienceEntry[];
+  type: "airframe" | "powerplant" | "avionics";
+  apiEndpoint: string;
+}) {
   const { toast } = useToast();
+  const [saveStatus, setSaveStatus] = useState<Record<string, "idle" | "saving" | "saved">>({});
+  const [localEntries, setLocalEntries] = useState<Record<string, Partial<AircraftExperienceEntry>>>({});
+
+  const fieldNames = {
+    airframe: { make: "aircraftMake", model: "aircraftModel" },
+    powerplant: { make: "powerplantMake", model: "powerplantModel" },
+    avionics: { make: "avionicsMake", model: "avionicsModel" },
+  };
+
+  const fields = fieldNames[type];
+
+  const createEntryMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", apiEndpoint, {
+        formId,
+        entryNumber: entries.length + 1,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [apiEndpoint, formId] });
+      toast({
+        title: "Success",
+        description: `${type.charAt(0).toUpperCase() + type.slice(1)} entry created`,
+      });
+    },
+  });
+
+  const updateEntryMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<AircraftExperienceEntry> }) => {
+      return await apiRequest("PATCH", `${apiEndpoint}/${id}`, { ...data, formId });
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: [apiEndpoint, formId] });
+      setLocalEntries((prev) => {
+        const next = { ...prev };
+        delete next[variables.id];
+        return next;
+      });
+      setSaveStatus((prev) => ({ ...prev, [variables.id]: "saved" }));
+      setTimeout(() => {
+        setSaveStatus((prev) => ({ ...prev, [variables.id]: "idle" }));
+      }, 2000);
+    },
+  });
+
+  const deleteEntryMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("DELETE", `${apiEndpoint}/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [apiEndpoint, formId] });
+      toast({
+        title: "Success",
+        description: "Entry deleted",
+      });
+    },
+  });
+
+  const debouncedSave = useCallback(
+    (() => {
+      const timeouts: Record<string, NodeJS.Timeout> = {};
+      return (id: string, data: Partial<AircraftExperienceEntry>) => {
+        setLocalEntries((prev) => ({ ...prev, [id]: { ...prev[id], ...data } }));
+        if (timeouts[id]) clearTimeout(timeouts[id]);
+        setSaveStatus((prev) => ({ ...prev, [id]: "saving" }));
+        timeouts[id] = setTimeout(() => {
+          updateEntryMutation.mutate({ id, data });
+        }, 300);
+      };
+    })(),
+    [updateEntryMutation]
+  );
+
+  const toggleMaintenanceType = (entryId: string, currentTypes: string[] | null, typeToToggle: string) => {
+    const localEntry = localEntries[entryId];
+    const effectiveTypes = localEntry?.maintenanceTypes ?? currentTypes ?? [];
+    const newTypes = effectiveTypes.includes(typeToToggle)
+      ? effectiveTypes.filter(t => t !== typeToToggle)
+      : [...effectiveTypes, typeToToggle];
+    debouncedSave(entryId, { maintenanceTypes: newTypes } as any);
+  };
+
+  const getEffectiveEntry = (entry: AircraftExperienceEntry) => {
+    const local = localEntries[entry.id];
+    return local ? { ...entry, ...local } : entry;
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-muted-foreground">
+          Track up to 15 {type} experience entries
+        </p>
+        <Button
+          onClick={() => createEntryMutation.mutate()}
+          disabled={createEntryMutation.isPending || entries.length >= 15}
+          size="sm"
+          data-testid={`button-add-${type}`}
+        >
+          <Plus className="h-4 w-4 mr-2" />
+          Add Entry
+        </Button>
+      </div>
+
+      {entries.length === 0 ? (
+        <div className="text-center py-8 text-muted-foreground">
+          No {type} experience entries yet. Click "Add Entry" to begin.
+        </div>
+      ) : (
+        entries.map((entry) => {
+          const effectiveEntry = getEffectiveEntry(entry);
+          return (
+            <div key={entry.id} className="border rounded-md p-6 space-y-4">
+              <div className="flex items-center justify-between mb-4">
+                <h4 className="font-medium">Entry #{entry.entryNumber}</h4>
+                <div className="flex items-center gap-3">
+                  {saveStatus[entry.id] === "saving" && (
+                    <span className="text-xs text-muted-foreground flex items-center gap-1">
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                      Saving...
+                    </span>
+                  )}
+                  {saveStatus[entry.id] === "saved" && (
+                    <span className="text-xs text-green-600 dark:text-green-400 flex items-center gap-1">
+                      <Save className="h-3 w-3" />
+                      Saved
+                    </span>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => deleteEntryMutation.mutate(entry.id)}
+                    data-testid={`button-delete-${entry.id}`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Make</Label>
+                  <Input
+                    value={(effectiveEntry as any)[fields.make] || ""}
+                    onChange={(e) => debouncedSave(entry.id, { [fields.make]: e.target.value } as any)}
+                    placeholder={`Enter ${type} make`}
+                    data-testid={`input-make-${entry.id}`}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Model</Label>
+                  <Input
+                    value={(effectiveEntry as any)[fields.model] || ""}
+                    onChange={(e) => debouncedSave(entry.id, { [fields.model]: e.target.value } as any)}
+                    placeholder={`Enter ${type} model`}
+                    data-testid={`input-model-${entry.id}`}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Years Experience</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    value={effectiveEntry.yearsExperience || 0}
+                    onChange={(e) => debouncedSave(entry.id, { yearsExperience: parseInt(e.target.value) || 0 } as any)}
+                    data-testid={`input-years-${entry.id}`}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Months Experience</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    max="11"
+                    value={effectiveEntry.monthsExperience || 0}
+                    onChange={(e) => debouncedSave(entry.id, { monthsExperience: parseInt(e.target.value) || 0 } as any)}
+                    data-testid={`input-months-${entry.id}`}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Maintenance Types</Label>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                  {MAINTENANCE_TYPES.map((maintenanceType) => {
+                    const isChecked = (effectiveEntry.maintenanceTypes ?? []).includes(maintenanceType);
+                    return (
+                      <div key={maintenanceType} className="flex items-center space-x-2">
+                        <Checkbox
+                          id={`${entry.id}-${maintenanceType}`}
+                          checked={isChecked}
+                          onCheckedChange={() => toggleMaintenanceType(entry.id, entry.maintenanceTypes, maintenanceType)}
+                          data-testid={`checkbox-maintenance-${entry.id}-${maintenanceType}`}
+                        />
+                        <label
+                          htmlFor={`${entry.id}-${maintenanceType}`}
+                          className="text-sm font-normal leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                        >
+                          {maintenanceType}
+                        </label>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id={`${entry.id}-training`}
+                  checked={effectiveEntry.hasReceivedTraining ?? false}
+                  onCheckedChange={(checked) => debouncedSave(entry.id, { hasReceivedTraining: checked as boolean } as any)}
+                  data-testid={`checkbox-training-${entry.id}`}
+                />
+                <label
+                  htmlFor={`${entry.id}-training`}
+                  className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                >
+                  Received formal training on this {type}
+                </label>
+              </div>
+            </div>
+          );
+        })
+      )}
+    </div>
+  );
+}
+
+// Employment History Section Component
+function EmploymentHistorySection({ formId, entries }: { formId: string; entries: EmploymentEntry[] }) {
+  const { toast } = useToast();
+  const [saveStatus, setSaveStatus] = useState<Record<string, "idle" | "saving" | "saved">>({});
+  const [localEntries, setLocalEntries] = useState<Record<string, Partial<EmploymentEntry>>>({});
+
+  const createEntryMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", "/api/employment-entries", {
+        formId,
+        entryNumber: entries.length + 1,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/employment-entries", formId] });
+      toast({
+        title: "Success",
+        description: "Employment entry created",
+      });
+    },
+  });
+
+  const updateEntryMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<EmploymentEntry> }) => {
+      return await apiRequest("PATCH", `/api/employment-entries/${id}`, { ...data, formId });
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/employment-entries", formId] });
+      setLocalEntries((prev) => {
+        const next = { ...prev };
+        delete next[variables.id];
+        return next;
+      });
+      setSaveStatus((prev) => ({ ...prev, [variables.id]: "saved" }));
+      setTimeout(() => {
+        setSaveStatus((prev) => ({ ...prev, [variables.id]: "idle" }));
+      }, 2000);
+    },
+  });
+
+  const deleteEntryMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("DELETE", `/api/employment-entries/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/employment-entries", formId] });
+      toast({
+        title: "Success",
+        description: "Entry deleted",
+      });
+    },
+  });
+
+  const debouncedSave = useCallback(
+    (() => {
+      const timeouts: Record<string, NodeJS.Timeout> = {};
+      return (id: string, data: Partial<EmploymentEntry>) => {
+        setLocalEntries((prev) => ({ ...prev, [id]: { ...prev[id], ...data } }));
+        if (timeouts[id]) clearTimeout(timeouts[id]);
+        setSaveStatus((prev) => ({ ...prev, [id]: "saving" }));
+        timeouts[id] = setTimeout(() => {
+          updateEntryMutation.mutate({ id, data });
+        }, 300);
+      };
+    })(),
+    [updateEntryMutation]
+  );
+
+  const getEffectiveEntry = (entry: EmploymentEntry) => {
+    const local = localEntries[entry.id];
+    return local ? { ...entry, ...local } : entry;
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-muted-foreground">
+          Track employment history (minimum 8 positions recommended)
+        </p>
+        <Button
+          onClick={() => createEntryMutation.mutate()}
+          disabled={createEntryMutation.isPending}
+          size="sm"
+          data-testid="button-add-employment"
+        >
+          <Plus className="h-4 w-4 mr-2" />
+          Add Employment Entry
+        </Button>
+      </div>
+
+      {entries.length === 0 ? (
+        <div className="text-center py-8 text-muted-foreground">
+          No employment entries yet. Click "Add Employment Entry" to begin.
+        </div>
+      ) : (
+        entries.map((entry) => {
+          const effectiveEntry = getEffectiveEntry(entry);
+          return (
+            <div key={entry.id} className="border rounded-md p-6 space-y-4">
+              <div className="flex items-center justify-between mb-4">
+                <h4 className="font-medium">Position #{entry.entryNumber}</h4>
+                <div className="flex items-center gap-3">
+                  {saveStatus[entry.id] === "saving" && (
+                    <span className="text-xs text-muted-foreground flex items-center gap-1">
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                      Saving...
+                    </span>
+                  )}
+                  {saveStatus[entry.id] === "saved" && (
+                    <span className="text-xs text-green-600 dark:text-green-400 flex items-center gap-1">
+                      <Save className="h-3 w-3" />
+                      Saved
+                    </span>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => deleteEntryMutation.mutate(entry.id)}
+                    data-testid={`button-delete-${entry.id}`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Company Name</Label>
+                  <Input
+                    value={effectiveEntry.companyName || ""}
+                    onChange={(e) => debouncedSave(entry.id, { companyName: e.target.value })}
+                    placeholder="Enter company name"
+                    data-testid={`input-company-${entry.id}`}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Position Title</Label>
+                  <Input
+                    value={effectiveEntry.positionTitle || ""}
+                    onChange={(e) => debouncedSave(entry.id, { positionTitle: e.target.value })}
+                    placeholder="Enter position title"
+                    data-testid={`input-position-${entry.id}`}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Operation Category</Label>
+                  <Select
+                    value={effectiveEntry.operationCategory || undefined}
+                    onValueChange={(value) => debouncedSave(entry.id, { operationCategory: value as any })}
+                  >
+                    <SelectTrigger data-testid={`select-category-${entry.id}`}>
+                      <SelectValue placeholder="Select category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="part_145_repair_station">Part 145 Repair Station</SelectItem>
+                      <SelectItem value="part_135_air_carrier">Part 135 Air Carrier</SelectItem>
+                      <SelectItem value="part_121_air_carrier">Part 121 Air Carrier</SelectItem>
+                      <SelectItem value="general_aviation">General Aviation</SelectItem>
+                      <SelectItem value="corporate_aviation">Corporate Aviation</SelectItem>
+                      <SelectItem value="military_aviation">Military Aviation</SelectItem>
+                      <SelectItem value="other">Other</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Work Address</Label>
+                  <Input
+                    value={effectiveEntry.workAddress || ""}
+                    onChange={(e) => debouncedSave(entry.id, { workAddress: e.target.value })}
+                    placeholder="Enter work address"
+                    data-testid={`input-address-${entry.id}`}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Start Date</Label>
+                  <Input
+                    type="date"
+                    value={effectiveEntry.startDate || ""}
+                    onChange={(e) => debouncedSave(entry.id, { startDate: e.target.value })}
+                    data-testid={`input-start-date-${entry.id}`}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>End Date</Label>
+                  <Input
+                    type="date"
+                    value={effectiveEntry.endDate || ""}
+                    onChange={(e) => debouncedSave(entry.id, { endDate: e.target.value })}
+                    data-testid={`input-end-date-${entry.id}`}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Responsibilities</Label>
+                <Textarea
+                  value={effectiveEntry.responsibilities || ""}
+                  onChange={(e) => debouncedSave(entry.id, { responsibilities: e.target.value })}
+                  placeholder="Describe your responsibilities"
+                  rows={3}
+                  data-testid={`textarea-responsibilities-${entry.id}`}
+                />
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id={`${entry.id}-fulltime`}
+                  checked={effectiveEntry.isFullTime ?? false}
+                  onCheckedChange={(checked) => debouncedSave(entry.id, { isFullTime: checked as boolean })}
+                  data-testid={`checkbox-fulltime-${entry.id}`}
+                />
+                <label
+                  htmlFor={`${entry.id}-fulltime`}
+                  className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                >
+                  Full-time position
+                </label>
+              </div>
+            </div>
+          );
+        })
+      )}
+    </div>
+  );
+}
+
+// Main Forms Page Component
+export default function FormsPage() {
   const { user } = useAuth();
-  const { data: forms = [], isLoading } = useQuery<WorkHistoryForm[]>({
+  const { toast } = useToast();
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
+
+  // Fetch or create the user's work history form
+  const { data: forms = [], isLoading: formsLoading } = useQuery<WorkHistoryForm[]>({
     queryKey: ["/api/forms"],
   });
 
+  const form = forms[0]; // Get the first form (user only has one)
+  const formId = form?.id;
+
+  // Create form if it doesn't exist
   const createFormMutation = useMutation({
     mutationFn: async (): Promise<WorkHistoryForm> => {
       const response = await apiRequest("POST", "/api/forms", {
@@ -27,20 +531,75 @@ export default function FormsPage() {
       });
       return response.json();
     },
-    onSuccess: (data: WorkHistoryForm) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/forms"] });
-      navigate(`/forms/${data.id}`);
+    },
+  });
+
+  // Auto-create form if user doesn't have one
+  useEffect(() => {
+    if (!formsLoading && forms.length === 0 && user && !createFormMutation.isPending) {
+      createFormMutation.mutate();
+    }
+  }, [formsLoading, forms.length, user, createFormMutation]);
+
+  // Fetch employment entries
+  const { data: employmentEntries = [] } = useQuery<EmploymentEntry[]>({
+    queryKey: ["/api/employment-entries", formId],
+    enabled: !!formId,
+  });
+
+  // Fetch aircraft experience entries
+  const { data: airframeEntries = [] } = useQuery<AirframeExperience[]>({
+    queryKey: ["/api/airframe-experience", formId],
+    enabled: !!formId,
+  });
+
+  const { data: powerplantEntries = [] } = useQuery<PowerplantExperience[]>({
+    queryKey: ["/api/powerplant-experience", formId],
+    enabled: !!formId,
+  });
+
+  const { data: avionicsEntries = [] } = useQuery<AvionicsExperience[]>({
+    queryKey: ["/api/avionics-experience", formId],
+    enabled: !!formId,
+  });
+
+  // Update form mutation
+  const updateFormMutation = useMutation({
+    mutationFn: async (data: Partial<WorkHistoryForm>) => {
+      return await apiRequest("PATCH", `/api/forms/${formId}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/forms", formId] });
+      setSaveStatus("saved");
+      setTimeout(() => setSaveStatus("idle"), 2000);
     },
     onError: () => {
       toast({
         title: "Error",
-        description: "Failed to create form",
+        description: "Failed to save changes",
         variant: "destructive",
       });
+      setSaveStatus("idle");
     },
   });
 
-  if (isLoading) {
+  const debouncedSave = useCallback(
+    (() => {
+      let timeout: NodeJS.Timeout;
+      return (data: Partial<WorkHistoryForm>) => {
+        if (timeout) clearTimeout(timeout);
+        setSaveStatus("saving");
+        timeout = setTimeout(() => {
+          updateFormMutation.mutate(data);
+        }, 300);
+      };
+    })(),
+    [updateFormMutation]
+  );
+
+  if (formsLoading || !formId) {
     return (
       <div className="min-h-screen bg-background">
         <AppHeader />
@@ -61,131 +620,231 @@ export default function FormsPage() {
         <div className="max-w-7xl mx-auto space-y-6">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-3xl font-medium mb-2">Work History Forms</h1>
+              <h1 className="text-3xl font-medium mb-2">Forms</h1>
               <p className="text-muted-foreground">
-                View and manage your KA-310/TR-1005 work history forms
+                Select a form type below to fill out or update
               </p>
             </div>
-            <Button 
-              onClick={() => createFormMutation.mutate()}
-              disabled={createFormMutation.isPending}
-              data-testid="button-create-form"
-            >
-              {createFormMutation.isPending ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-              ) : (
-                <Plus className="h-4 w-4 mr-2" />
+            <div className="flex items-center gap-2">
+              {saveStatus === "saving" && (
+                <span className="text-sm text-muted-foreground flex items-center gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Saving...
+                </span>
               )}
-              New Form
-            </Button>
+              {saveStatus === "saved" && (
+                <span className="text-sm text-green-600 dark:text-green-400 flex items-center gap-2">
+                  <Save className="h-4 w-4" />
+                  Saved
+                </span>
+              )}
+            </div>
           </div>
 
-          {forms.length === 0 ? (
-            <Card>
-              <CardContent className="flex flex-col items-center justify-center py-16">
-                <div className="h-20 w-20 rounded-full bg-muted flex items-center justify-center mb-4">
-                  <FileText className="h-10 w-10 text-muted-foreground" />
-                </div>
-                <h3 className="text-xl font-medium mb-2">No forms yet</h3>
-                <p className="text-muted-foreground text-center max-w-md mb-6">
-                  Upload a resume to automatically create a work history form, or create one manually
-                </p>
-                <div className="flex gap-3">
-                  <Button 
-                    variant="outline" 
-                    onClick={() => navigate("/upload")}
-                    data-testid="button-upload-resume"
-                  >
-                    <FileText className="h-4 w-4 mr-2" />
-                    Upload Resume
-                  </Button>
-                  <Button 
-                    onClick={() => createFormMutation.mutate()}
-                    disabled={createFormMutation.isPending}
-                    data-testid="button-create-manual"
-                  >
-                    {createFormMutation.isPending ? (
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    ) : (
-                      <Plus className="h-4 w-4 mr-2" />
-                    )}
-                    Create Manually
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="space-y-4">
-              {forms.map((form) => (
-                <Card key={form.id} className="hover-elevate transition-all" data-testid={`form-card-${form.id}`}>
-                  <CardHeader>
-                    <div className="flex items-start justify-between">
-                      <div className="space-y-1">
-                        <CardTitle className="text-xl" data-testid={`text-form-name-${form.id}`}>
-                          {form.firstName && form.lastName 
-                            ? `${form.firstName} ${form.lastName}` 
-                            : form.firstName || form.lastName || "Untitled Form"}
-                        </CardTitle>
-                        <CardDescription>
-                          Created: {new Date(form.createdAt).toLocaleDateString()}
-                        </CardDescription>
-                      </div>
-                      <StatusBadge status={form.status} />
+          <Tabs defaultValue="work-history" className="w-full" data-testid="forms-tabs">
+            <TabsList className="grid w-full grid-cols-1 md:w-auto md:inline-grid" data-testid="forms-tabs-list">
+              <TabsTrigger value="work-history" data-testid="tab-work-history">
+                KA-310 / TR-1005 Work History Form
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="work-history" className="space-y-6 mt-6" data-testid="tab-content-work-history">
+              <Accordion type="multiple" className="w-full space-y-4">
+                {/* Section 1: Personal Information */}
+                <AccordionItem value="personal-info" className="border rounded-md px-6">
+                  <AccordionTrigger className="hover:no-underline" data-testid="accordion-personal-info">
+                    <div className="flex items-center gap-3">
+                      <Badge variant="outline">1</Badge>
+                      <span className="font-medium">Personal Information</span>
                     </div>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="flex items-center justify-between">
-                      <div className="grid grid-cols-3 gap-4 text-sm flex-1">
-                        <div>
-                          <p className="text-muted-foreground mb-1">Role</p>
-                          <p className="font-medium">
-                            {form.roleTitle || "Not specified"}
-                          </p>
+                  </AccordionTrigger>
+                  <AccordionContent className="pt-6 pb-4">
+                    <div className="space-y-6">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="firstName">First Name</Label>
+                          <Input
+                            id="firstName"
+                            value={form?.firstName || ""}
+                            onChange={(e) => debouncedSave({ firstName: e.target.value })}
+                            placeholder="Enter first name"
+                            data-testid="input-first-name"
+                          />
                         </div>
-                        <div>
-                          <p className="text-muted-foreground mb-1">Certificates</p>
-                          <p className="font-medium">
-                            {[form.apCertificateNumber && "A&P", form.iaStatus === "yes" && "IA"].filter(Boolean).join(", ") || "None"}
-                          </p>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="lastName">Last Name</Label>
+                          <Input
+                            id="lastName"
+                            value={form?.lastName || ""}
+                            onChange={(e) => debouncedSave({ lastName: e.target.value })}
+                            placeholder="Enter last name"
+                            data-testid="input-last-name"
+                          />
                         </div>
-                        <div>
-                          <p className="text-muted-foreground mb-1">Status</p>
-                          <p className="font-medium capitalize">
-                            {form.status}
-                          </p>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="email">Email</Label>
+                          <Input
+                            id="email"
+                            type="email"
+                            value={form?.email || ""}
+                            onChange={(e) => debouncedSave({ email: e.target.value })}
+                            placeholder="Enter email"
+                            data-testid="input-email"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="roleTitle">Role/Title</Label>
+                          <Input
+                            id="roleTitle"
+                            value={form?.roleTitle || ""}
+                            onChange={(e) => debouncedSave({ roleTitle: e.target.value })}
+                            placeholder="Enter your role/title"
+                            data-testid="input-role-title"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="dateOfHire">Date of Hire</Label>
+                          <Input
+                            id="dateOfHire"
+                            type="date"
+                            value={form?.dateOfHire || ""}
+                            onChange={(e) => debouncedSave({ dateOfHire: e.target.value })}
+                            data-testid="input-date-of-hire"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="apCertificate">A&P Certificate Number</Label>
+                          <Input
+                            id="apCertificate"
+                            value={form?.apCertificateNumber || ""}
+                            onChange={(e) => debouncedSave({ apCertificateNumber: e.target.value })}
+                            placeholder="Enter A&P certificate number"
+                            data-testid="input-ap-certificate"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="iaStatus">IA Authorization</Label>
+                          <Select
+                            value={form?.iaStatus || undefined}
+                            onValueChange={(value) => debouncedSave({ iaStatus: value as any })}
+                          >
+                            <SelectTrigger id="iaStatus" data-testid="select-ia-status">
+                              <SelectValue placeholder="Select IA status" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="yes">Yes</SelectItem>
+                              <SelectItem value="no">No</SelectItem>
+                              <SelectItem value="past_not_current">Past (Not Current)</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="employmentScope">Employment Scope</Label>
+                          <Input
+                            id="employmentScope"
+                            value={form?.employmentScope || ""}
+                            onChange={(e) => debouncedSave({ employmentScope: e.target.value })}
+                            placeholder="e.g., Full-time, Part-time"
+                            data-testid="input-employment-scope"
+                          />
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 ml-4">
-                        <Button 
-                          variant="outline" 
-                          size="sm" 
-                          onClick={() => navigate(`/forms/${form.id}`)}
-                          data-testid={`button-view-${form.id}`}
-                        >
-                          <Eye className="h-4 w-4 mr-2" />
-                          View
-                        </Button>
-                        <Button 
-                          variant="outline" 
-                          size="sm"
-                          onClick={() => navigate(`/forms/${form.id}`)}
-                          data-testid={`button-edit-${form.id}`}
-                        >
-                          <Edit className="h-4 w-4 mr-2" />
-                          Edit
-                        </Button>
-                        {form.pdfUrl && (
-                          <Button variant="outline" size="sm" data-testid={`button-download-${form.id}`}>
-                            <Download className="h-4 w-4" />
-                          </Button>
-                        )}
+
+                      <div className="space-y-2">
+                        <Label htmlFor="additionalDuties">Additional Duties</Label>
+                        <Textarea
+                          id="additionalDuties"
+                          value={form?.additionalDuties || ""}
+                          onChange={(e) => debouncedSave({ additionalDuties: e.target.value })}
+                          placeholder="Describe any additional duties or responsibilities"
+                          rows={4}
+                          data-testid="textarea-additional-duties"
+                        />
                       </div>
                     </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
+                  </AccordionContent>
+                </AccordionItem>
+
+                {/* Section 2: Employment History */}
+                <AccordionItem value="employment-history" className="border rounded-md px-6">
+                  <AccordionTrigger className="hover:no-underline" data-testid="accordion-employment-history">
+                    <div className="flex items-center gap-3">
+                      <Badge variant="outline">2</Badge>
+                      <span className="font-medium">Employment History</span>
+                      <Badge variant="secondary">{employmentEntries.length} entries</Badge>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="pt-6 pb-4">
+                    <EmploymentHistorySection formId={formId} entries={employmentEntries} />
+                  </AccordionContent>
+                </AccordionItem>
+
+                {/* Section 3: Airframe Experience */}
+                <AccordionItem value="airframe-experience" className="border rounded-md px-6">
+                  <AccordionTrigger className="hover:no-underline" data-testid="accordion-airframe">
+                    <div className="flex items-center gap-3">
+                      <Badge variant="outline">3</Badge>
+                      <span className="font-medium">Airframe Experience</span>
+                      <Badge variant="secondary">{airframeEntries.length} / 15</Badge>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="pt-6 pb-4">
+                    <AircraftExperienceSection 
+                      formId={formId} 
+                      entries={airframeEntries} 
+                      type="airframe"
+                      apiEndpoint="/api/airframe-experience"
+                    />
+                  </AccordionContent>
+                </AccordionItem>
+
+                {/* Section 4: Powerplant Experience */}
+                <AccordionItem value="powerplant-experience" className="border rounded-md px-6">
+                  <AccordionTrigger className="hover:no-underline" data-testid="accordion-powerplant">
+                    <div className="flex items-center gap-3">
+                      <Badge variant="outline">4</Badge>
+                      <span className="font-medium">Powerplant Experience</span>
+                      <Badge variant="secondary">{powerplantEntries.length} / 15</Badge>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="pt-6 pb-4">
+                    <AircraftExperienceSection 
+                      formId={formId} 
+                      entries={powerplantEntries} 
+                      type="powerplant"
+                      apiEndpoint="/api/powerplant-experience"
+                    />
+                  </AccordionContent>
+                </AccordionItem>
+
+                {/* Section 5: Avionics Experience */}
+                <AccordionItem value="avionics-experience" className="border rounded-md px-6">
+                  <AccordionTrigger className="hover:no-underline" data-testid="accordion-avionics">
+                    <div className="flex items-center gap-3">
+                      <Badge variant="outline">5</Badge>
+                      <span className="font-medium">Avionics Experience</span>
+                      <Badge variant="secondary">{avionicsEntries.length} / 15</Badge>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="pt-6 pb-4">
+                    <AircraftExperienceSection 
+                      formId={formId} 
+                      entries={avionicsEntries} 
+                      type="avionics"
+                      apiEndpoint="/api/avionics-experience"
+                    />
+                  </AccordionContent>
+                </AccordionItem>
+              </Accordion>
+            </TabsContent>
+          </Tabs>
         </div>
       </main>
     </div>
