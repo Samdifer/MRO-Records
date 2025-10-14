@@ -11,6 +11,7 @@ import AuthPage from "@/pages/auth-page";
 import HomePage from "@/pages/home-page";
 import UploadPage from "@/pages/upload-page";
 import FormsPage from "@/pages/forms-page";
+import FormEditPage from "@/pages/form-edit-page";
 import ChecklistsPage from "@/pages/checklists-page";
 import DashboardPage from "@/pages/dashboard-page";
 import TeamPage from "@/pages/team-page";
@@ -23,6 +24,7 @@ function Router() {
       <ProtectedRoute path="/" component={HomePage} />
       <ProtectedRoute path="/upload" component={UploadPage} />
       <ProtectedRoute path="/forms" component={FormsPage} />
+      <ProtectedRoute path="/forms/:id" component={FormEditPage} />
       <ProtectedRoute path="/checklists" component={ChecklistsPage} />
       <ProtectedRoute path="/dashboard" component={DashboardPage} />
       <ProtectedRoute path="/team" component={TeamPage} />
