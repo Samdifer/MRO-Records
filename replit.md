@@ -204,7 +204,7 @@ npm run db:studio       # View data in Drizzle Studio
 
 ## Recent Changes
 - **2025-10-14:**
-  - **Form Input Fix** - Resolved critical flickering/data loss issue with form fields by fixing query key mismatch and implementing proper concurrency handling for overlapping auto-saves
+  - **Form Input Fix (CRITICAL)** - Resolved debounce failure causing typing issues. Root cause: mutation objects as useCallback dependencies caused function recreation on every render, breaking the 300ms debounce. Solution: Used useRef for timeouts and removed mutation dependencies from all debounced save functions
   - **OJT Training Log Tab** - Added second tab with Citation aircraft models (CJ1-4, M2, Latitude, etc.), skill levels (Observer/Assisted/Supervised/Independent), trainer info, duration tracking (numeric decimal), and auto-save
   - **Employee Number Field** - Added to Section 1 (Personal Information) of Work History Form with auto-save
   - **Comprehensive Work History Forms** - Implemented complete KA-310/TR-1005 structure

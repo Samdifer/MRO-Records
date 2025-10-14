@@ -9,7 +9,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Save, Plus, Trash2 } from "lucide-react";
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -127,19 +127,19 @@ function AircraftExperienceSection({
     },
   });
 
+  // Use ref to store timeouts - persists across renders
+  const timeoutsRef = useRef<Record<string, NodeJS.Timeout>>({});
+  
   const debouncedSave = useCallback(
-    (() => {
-      const timeouts: Record<string, NodeJS.Timeout> = {};
-      return (id: string, data: Partial<AircraftExperienceEntry>) => {
-        setLocalEntries((prev) => ({ ...prev, [id]: { ...prev[id], ...data } }));
-        if (timeouts[id]) clearTimeout(timeouts[id]);
-        setSaveStatus((prev) => ({ ...prev, [id]: "saving" }));
-        timeouts[id] = setTimeout(() => {
-          updateEntryMutation.mutate({ id, data });
-        }, 300);
-      };
-    })(),
-    [updateEntryMutation]
+    (id: string, data: Partial<AircraftExperienceEntry>) => {
+      setLocalEntries((prev) => ({ ...prev, [id]: { ...prev[id], ...data } }));
+      if (timeoutsRef.current[id]) clearTimeout(timeoutsRef.current[id]);
+      setSaveStatus((prev) => ({ ...prev, [id]: "saving" }));
+      timeoutsRef.current[id] = setTimeout(() => {
+        updateEntryMutation.mutate({ id, data });
+      }, 300);
+    },
+    [] // No dependencies - mutation.mutate is stable
   );
 
   const toggleMaintenanceType = (entryId: string, currentTypes: string[] | null, typeToToggle: string) => {
@@ -353,19 +353,19 @@ function OjtTrainingSection({ formId, entries }: { formId: string; entries: OjtT
     },
   });
 
+  // Use ref to store timeouts - persists across renders
+  const timeoutsRef = useRef<Record<string, NodeJS.Timeout>>({});
+  
   const debouncedSave = useCallback(
-    (() => {
-      const timeouts: Record<string, NodeJS.Timeout> = {};
-      return (id: string, data: Partial<OjtTrainingEntry>) => {
-        setLocalEntries((prev) => ({ ...prev, [id]: { ...prev[id], ...data } }));
-        if (timeouts[id]) clearTimeout(timeouts[id]);
-        setSaveStatus((prev) => ({ ...prev, [id]: "saving" }));
-        timeouts[id] = setTimeout(() => {
-          updateEntryMutation.mutate({ id, data });
-        }, 300);
-      };
-    })(),
-    [updateEntryMutation]
+    (id: string, data: Partial<OjtTrainingEntry>) => {
+      setLocalEntries((prev) => ({ ...prev, [id]: { ...prev[id], ...data } }));
+      if (timeoutsRef.current[id]) clearTimeout(timeoutsRef.current[id]);
+      setSaveStatus((prev) => ({ ...prev, [id]: "saving" }));
+      timeoutsRef.current[id] = setTimeout(() => {
+        updateEntryMutation.mutate({ id, data });
+      }, 300);
+    },
+    [] // No dependencies - mutation.mutate is stable
   );
 
   return (
@@ -605,19 +605,19 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
     },
   });
 
+  // Use ref to store timeouts - persists across renders
+  const timeoutsRef = useRef<Record<string, NodeJS.Timeout>>({});
+  
   const debouncedSave = useCallback(
-    (() => {
-      const timeouts: Record<string, NodeJS.Timeout> = {};
-      return (id: string, data: Partial<EmploymentEntry>) => {
-        setLocalEntries((prev) => ({ ...prev, [id]: { ...prev[id], ...data } }));
-        if (timeouts[id]) clearTimeout(timeouts[id]);
-        setSaveStatus((prev) => ({ ...prev, [id]: "saving" }));
-        timeouts[id] = setTimeout(() => {
-          updateEntryMutation.mutate({ id, data });
-        }, 300);
-      };
-    })(),
-    [updateEntryMutation]
+    (id: string, data: Partial<EmploymentEntry>) => {
+      setLocalEntries((prev) => ({ ...prev, [id]: { ...prev[id], ...data } }));
+      if (timeoutsRef.current[id]) clearTimeout(timeoutsRef.current[id]);
+      setSaveStatus((prev) => ({ ...prev, [id]: "saving" }));
+      timeoutsRef.current[id] = setTimeout(() => {
+        updateEntryMutation.mutate({ id, data });
+      }, 300);
+    },
+    [] // No dependencies - mutation.mutate is stable
   );
 
   const getEffectiveEntry = (entry: EmploymentEntry) => {
@@ -847,6 +847,9 @@ export default function FormsPage() {
     enabled: !!formId,
   });
 
+  // Ref to store debounce timeout - persists across renders
+  const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
   // Update form mutation
   const updateFormMutation = useMutation({
     mutationFn: async (data: Partial<WorkHistoryForm>) => {
@@ -881,20 +884,25 @@ export default function FormsPage() {
     },
   });
 
+  // Stable debounced save function using ref for timeout
   const debouncedSave = useCallback(
-    (() => {
-      let timeout: NodeJS.Timeout;
-      return (data: Partial<WorkHistoryForm>) => {
-        // Optimistic update - set local state immediately
-        setLocalFormData((prev) => ({ ...prev, ...data }));
-        if (timeout) clearTimeout(timeout);
-        setSaveStatus("saving");
-        timeout = setTimeout(() => {
-          updateFormMutation.mutate(data);
-        }, 300);
-      };
-    })(),
-    [updateFormMutation]
+    (data: Partial<WorkHistoryForm>) => {
+      // Optimistic update - set local state immediately
+      setLocalFormData((prev) => ({ ...prev, ...data }));
+      
+      // Clear existing timeout
+      if (debounceTimeoutRef.current) {
+        clearTimeout(debounceTimeoutRef.current);
+      }
+      
+      setSaveStatus("saving");
+      
+      // Set new timeout
+      debounceTimeoutRef.current = setTimeout(() => {
+        updateFormMutation.mutate(data);
+      }, 300);
+    },
+    [] // No dependencies - mutation.mutate is stable
   );
 
   if (formsLoading || !formId) {
