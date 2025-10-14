@@ -52,6 +52,18 @@ export const users = pgTable("users", {
   fullName: text("full_name").notNull(),
   email: text("email").notNull().unique(),
   role: userRoleEnum("role").notNull().default("user"),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  verifiedAt: timestamp("verified_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// Email verifications table
+export const emailVerifications = pgTable("email_verifications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: text("email").notNull(),
+  code: text("code").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  verified: boolean("verified").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -268,9 +280,16 @@ export const processingQueue = pgTable("processing_queue", {
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
   createdAt: true,
+  emailVerified: true,
+  verifiedAt: true,
 }).extend({
   password: z.string().min(8, "Password must be at least 8 characters"),
   email: z.string().email("Invalid email address"),
+});
+
+export const insertEmailVerificationSchema = createInsertSchema(emailVerifications).omit({
+  id: true,
+  createdAt: true,
 });
 
 export const insertWorkHistoryFormSchema = createInsertSchema(workHistoryForms).omit({
@@ -380,3 +399,6 @@ export type InsertPowerplantExperience = z.infer<typeof insertPowerplantExperien
 
 export type AvionicsExperience = typeof avionicsExperience.$inferSelect;
 export type InsertAvionicsExperience = z.infer<typeof insertAvionicsExperienceSchema>;
+
+export type EmailVerification = typeof emailVerifications.$inferSelect;
+export type InsertEmailVerification = z.infer<typeof insertEmailVerificationSchema>;
