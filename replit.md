@@ -77,6 +77,22 @@ This endpoint is ideal for automated testing, QA workflows, and development scen
 
 ## Recent Updates (2025-10-14)
 
+### AI Prompt Management System ✨ NEW
+- **Admin-Customizable AI Prompts:** Admins can now customize the AI prompts used for resume and training document processing
+- **Database Schema:** New `ai_prompts` table with `prompt_type` enum (resume/training), content storage, and audit fields
+- **Admin UI:** Dedicated Settings tab in Admin Panel with:
+  - Separate editors for Resume and Training prompts
+  - Monospace textarea with syntax highlighting
+  - Save/Reset functionality with persistence
+  - Last updated timestamp display
+  - Toast notifications for all actions
+- **Dynamic Integration:** OpenAI extraction functions (`extractResumeData`, `mapTrainingDocument`) fetch prompts from database at runtime
+- **Automatic Seeding:** Default prompts auto-seed on first server start
+- **Global Application:** Prompt changes apply to all users and all future document processing
+- **API Endpoints:**
+  - `GET /api/admin/ai-prompts` - Fetch all prompts (admin only)
+  - `PATCH /api/admin/ai-prompts/:type` - Update prompt by type (admin only)
+
 ### Test User Registration Endpoint
 - Added `POST /api/register-test-user` for development-only pre-verified user creation
 - Production-safe with automatic blocking via NODE_ENV check
