@@ -4,11 +4,13 @@ import { extractTextFromPDF, findMatchingUser } from "./documentProcessor";
 import { extractResumeData, mapTrainingDocument } from "./openai";
 
 const POLL_INTERVAL = 10000; // 10 seconds
+const CLEANUP_INTERVAL = 600000; // 10 minutes
 let isProcessing = false;
 
 export async function startProcessingWorker() {
   console.log("Background processing worker started");
   
+  // Main processing loop
   setInterval(async () => {
     if (isProcessing) return;
     
@@ -21,6 +23,16 @@ export async function startProcessingWorker() {
       isProcessing = false;
     }
   }, POLL_INTERVAL);
+
+  // Cleanup expired verification codes every 10 minutes
+  setInterval(async () => {
+    try {
+      await storage.cleanupExpiredVerifications();
+      console.log("Cleaned up expired verification codes");
+    } catch (error) {
+      console.error("Verification cleanup error:", error);
+    }
+  }, CLEANUP_INTERVAL);
 }
 
 async function processNextTask() {
