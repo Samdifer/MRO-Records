@@ -19,7 +19,8 @@ import type {
   EmploymentEntry,
   AirframeExperience,
   PowerplantExperience,
-  AvionicsExperience
+  AvionicsExperience,
+  OjtTrainingEntry
 } from "@shared/schema";
 
 type AircraftExperienceEntry = AirframeExperience | PowerplantExperience | AvionicsExperience;
@@ -31,6 +32,28 @@ const MAINTENANCE_TYPES = [
   "Modification",
   "Preventive Maintenance",
   "Troubleshooting"
+];
+
+const CITATION_MODELS = [
+  { value: "citation_m2", label: "Citation M2" },
+  { value: "citation_cj1", label: "Citation CJ1" },
+  { value: "citation_cj2", label: "Citation CJ2" },
+  { value: "citation_cj3", label: "Citation CJ3" },
+  { value: "citation_cj4", label: "Citation CJ4" },
+  { value: "citation_latitude", label: "Citation Latitude" },
+  { value: "citation_longitude", label: "Citation Longitude" },
+  { value: "citation_sovereign", label: "Citation Sovereign" },
+  { value: "citation_x", label: "Citation X" },
+  { value: "citation_excel", label: "Citation Excel" },
+  { value: "citation_xls", label: "Citation XLS" },
+  { value: "other", label: "Other" },
+];
+
+const SKILL_LEVELS = [
+  { value: "observer", label: "Observer" },
+  { value: "assisted", label: "Assisted" },
+  { value: "performed_under_supervision", label: "Performed Under Supervision" },
+  { value: "independent", label: "Independent" },
 ];
 
 // Aircraft Experience Section Component
@@ -267,6 +290,258 @@ function AircraftExperienceSection({
                   className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
                 >
                   Has documented training on this {type}
+                </label>
+              </div>
+            </div>
+          );
+        })
+      )}
+    </div>
+  );
+}
+
+// OJT Training Section Component
+function OjtTrainingSection({ formId, entries }: { formId: string; entries: OjtTrainingEntry[] }) {
+  const { toast } = useToast();
+  const [saveStatus, setSaveStatus] = useState<Record<string, "idle" | "saving" | "saved">>({});
+  const [localEntries, setLocalEntries] = useState<Record<string, Partial<OjtTrainingEntry>>>({});
+
+  const createEntryMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", "/api/ojt-training", {
+        formId,
+        entryNumber: entries.length + 1,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/ojt-training", formId] });
+      toast({
+        title: "Success",
+        description: "Training entry created",
+      });
+    },
+  });
+
+  const updateEntryMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<OjtTrainingEntry> }) => {
+      return await apiRequest("PATCH", `/api/ojt-training/${id}`, { ...data, formId });
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/ojt-training", formId] });
+      setLocalEntries((prev) => {
+        const next = { ...prev };
+        delete next[variables.id];
+        return next;
+      });
+      setSaveStatus((prev) => ({ ...prev, [variables.id]: "saved" }));
+      setTimeout(() => {
+        setSaveStatus((prev) => ({ ...prev, [variables.id]: "idle" }));
+      }, 2000);
+    },
+  });
+
+  const deleteEntryMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("DELETE", `/api/ojt-training/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/ojt-training", formId] });
+      toast({
+        title: "Success",
+        description: "Training entry deleted",
+      });
+    },
+  });
+
+  const debouncedSave = useCallback(
+    (() => {
+      const timeouts: Record<string, NodeJS.Timeout> = {};
+      return (id: string, data: Partial<OjtTrainingEntry>) => {
+        setLocalEntries((prev) => ({ ...prev, [id]: { ...prev[id], ...data } }));
+        if (timeouts[id]) clearTimeout(timeouts[id]);
+        setSaveStatus((prev) => ({ ...prev, [id]: "saving" }));
+        timeouts[id] = setTimeout(() => {
+          updateEntryMutation.mutate({ id, data });
+        }, 300);
+      };
+    })(),
+    [updateEntryMutation]
+  );
+
+  return (
+    <div className="space-y-4">
+      <Button
+        onClick={() => createEntryMutation.mutate()}
+        disabled={createEntryMutation.isPending}
+        size="sm"
+        data-testid="button-add-ojt-entry"
+      >
+        {createEntryMutation.isPending ? (
+          <>
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            Adding...
+          </>
+        ) : (
+          <>
+            <Plus className="mr-2 h-4 w-4" />
+            Add Training Entry
+          </>
+        )}
+      </Button>
+
+      {entries.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No training entries yet. Click "Add Training Entry" to create your first entry.</p>
+      ) : (
+        entries.map((entry) => {
+          const localEntry = localEntries[entry.id];
+          const effectiveEntry = { ...entry, ...localEntry };
+          const status = saveStatus[entry.id] || "idle";
+
+          return (
+            <div key={entry.id} className="border rounded-lg p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h4 className="font-medium">Entry #{entry.entryNumber}</h4>
+                <div className="flex items-center gap-2">
+                  {status === "saving" && (
+                    <span className="text-sm text-muted-foreground flex items-center gap-2">
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                      Saving...
+                    </span>
+                  )}
+                  {status === "saved" && (
+                    <span className="text-sm text-green-600 dark:text-green-400 flex items-center gap-2">
+                      <Save className="h-3 w-3" />
+                      Saved
+                    </span>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => deleteEntryMutation.mutate(entry.id)}
+                    disabled={deleteEntryMutation.isPending}
+                    data-testid={`button-delete-ojt-${entry.id}`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Training Date</Label>
+                  <Input
+                    type="date"
+                    value={effectiveEntry.trainingDate || ""}
+                    onChange={(e) => debouncedSave(entry.id, { trainingDate: e.target.value })}
+                    data-testid={`input-date-${entry.id}`}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Aircraft Model</Label>
+                  <Select
+                    value={effectiveEntry.citationModel || ""}
+                    onValueChange={(value) => debouncedSave(entry.id, { citationModel: value as any })}
+                  >
+                    <SelectTrigger data-testid={`select-model-${entry.id}`}>
+                      <SelectValue placeholder="Select aircraft model" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CITATION_MODELS.map((model) => (
+                        <SelectItem key={model.value} value={model.value}>
+                          {model.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2 md:col-span-2">
+                  <Label>Task/Procedure</Label>
+                  <Textarea
+                    value={effectiveEntry.taskProcedure || ""}
+                    onChange={(e) => debouncedSave(entry.id, { taskProcedure: e.target.value })}
+                    placeholder="Describe the maintenance task or procedure performed"
+                    data-testid={`textarea-task-${entry.id}`}
+                    rows={3}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Duration (Hours)</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={effectiveEntry.durationHours || 0}
+                    onChange={(e) => debouncedSave(entry.id, { durationHours: parseFloat(e.target.value) || 0 })}
+                    data-testid={`input-duration-${entry.id}`}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Skill Level</Label>
+                  <Select
+                    value={effectiveEntry.skillLevel || ""}
+                    onValueChange={(value) => debouncedSave(entry.id, { skillLevel: value as any })}
+                  >
+                    <SelectTrigger data-testid={`select-skill-${entry.id}`}>
+                      <SelectValue placeholder="Select skill level" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {SKILL_LEVELS.map((level) => (
+                        <SelectItem key={level.value} value={level.value}>
+                          {level.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Trainer Name</Label>
+                  <Input
+                    value={effectiveEntry.trainerName || ""}
+                    onChange={(e) => debouncedSave(entry.id, { trainerName: e.target.value })}
+                    placeholder="Name of supervising technician"
+                    data-testid={`input-trainer-name-${entry.id}`}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Trainer Certificate</Label>
+                  <Input
+                    value={effectiveEntry.trainerCertificate || ""}
+                    onChange={(e) => debouncedSave(entry.id, { trainerCertificate: e.target.value })}
+                    placeholder="A&P certificate number"
+                    data-testid={`input-trainer-cert-${entry.id}`}
+                  />
+                </div>
+
+                <div className="space-y-2 md:col-span-2">
+                  <Label>Notes</Label>
+                  <Textarea
+                    value={effectiveEntry.notes || ""}
+                    onChange={(e) => debouncedSave(entry.id, { notes: e.target.value })}
+                    placeholder="Additional notes or observations"
+                    data-testid={`textarea-notes-${entry.id}`}
+                    rows={2}
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id={`${entry.id}-signoff`}
+                  checked={effectiveEntry.isSignedOff ?? false}
+                  onCheckedChange={(checked) => debouncedSave(entry.id, { isSignedOff: checked as boolean })}
+                  data-testid={`checkbox-signoff-${entry.id}`}
+                />
+                <label
+                  htmlFor={`${entry.id}-signoff`}
+                  className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                >
+                  Signed off by trainer
                 </label>
               </div>
             </div>
@@ -565,6 +840,11 @@ export default function FormsPage() {
     enabled: !!formId,
   });
 
+  const { data: ojtEntries = [] } = useQuery<OjtTrainingEntry[]>({
+    queryKey: ["/api/ojt-training", formId],
+    enabled: !!formId,
+  });
+
   // Update form mutation
   const updateFormMutation = useMutation({
     mutationFn: async (data: Partial<WorkHistoryForm>) => {
@@ -642,9 +922,12 @@ export default function FormsPage() {
           </div>
 
           <Tabs defaultValue="work-history" className="w-full" data-testid="forms-tabs">
-            <TabsList className="grid w-full grid-cols-1 md:w-auto md:inline-grid" data-testid="forms-tabs-list">
+            <TabsList className="grid w-full grid-cols-2 md:w-auto md:inline-grid" data-testid="forms-tabs-list">
               <TabsTrigger value="work-history" data-testid="tab-work-history">
                 KA-310 / TR-1005 Work History Form
+              </TabsTrigger>
+              <TabsTrigger value="ojt-training" data-testid="tab-ojt-training">
+                OJT Training Log
               </TabsTrigger>
             </TabsList>
 
@@ -843,6 +1126,22 @@ export default function FormsPage() {
                   </AccordionContent>
                 </AccordionItem>
               </Accordion>
+            </TabsContent>
+
+            <TabsContent value="ojt-training" className="space-y-6 mt-6" data-testid="tab-content-ojt-training">
+              <div className="space-y-4">
+                <div>
+                  <h3 className="text-lg font-semibold">On-the-Job Training Log</h3>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Document training sessions for Citation aircraft maintenance in accordance with Part 145 requirements
+                  </p>
+                </div>
+                
+                <OjtTrainingSection 
+                  formId={formId} 
+                  entries={ojtEntries}
+                />
+              </div>
             </TabsContent>
           </Tabs>
         </div>
