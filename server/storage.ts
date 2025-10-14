@@ -26,6 +26,8 @@ import {
   type InsertUserChecklistCompletion,
   type ProcessingQueue,
   type InsertProcessingQueue,
+  type EmailVerification,
+  type InsertEmailVerification,
 } from "@shared/schema";
 import session from "express-session";
 import createMemoryStore from "memorystore";
@@ -43,7 +45,8 @@ import {
   checklistSections,
   checklistItems,
   userChecklistCompletions,
-  processingQueue
+  processingQueue,
+  emailVerifications
 } from "@shared/schema";
 import { eq, desc, and } from "drizzle-orm";
 
@@ -107,6 +110,12 @@ export interface IStorage {
   getProcessingQueue(): Promise<ProcessingQueue[]>;
   createProcessingTask(task: InsertProcessingQueue): Promise<ProcessingQueue>;
   updateProcessingTask(id: string, task: Partial<InsertProcessingQueue>): Promise<ProcessingQueue | undefined>;
+
+  // Email Verification operations
+  createEmailVerification(verification: InsertEmailVerification): Promise<EmailVerification>;
+  getEmailVerification(email: string, code: string): Promise<EmailVerification | undefined>;
+  markEmailAsVerified(userId: string): Promise<void>;
+  cleanupExpiredVerifications(): Promise<void>;
 
   sessionStore: session.SessionStore;
 }
@@ -383,6 +392,42 @@ export class DatabaseStorage implements IStorage {
       .where(eq(processingQueue.id, id))
       .returning();
     return updated;
+  }
+
+  // Email Verification operations
+  async createEmailVerification(verification: InsertEmailVerification): Promise<EmailVerification> {
+    const [created] = await db.insert(emailVerifications).values(verification).returning();
+    return created;
+  }
+
+  async getEmailVerification(email: string, code: string): Promise<EmailVerification | undefined> {
+    const [verification] = await db.select().from(emailVerifications)
+      .where(
+        and(
+          eq(emailVerifications.email, email),
+          eq(emailVerifications.code, code),
+          eq(emailVerifications.verified, false)
+        )
+      );
+    return verification;
+  }
+
+  async markEmailAsVerified(userId: string): Promise<void> {
+    await db.update(users)
+      .set({ 
+        emailVerified: true, 
+        verifiedAt: new Date() 
+      })
+      .where(eq(users.id, userId));
+  }
+
+  async cleanupExpiredVerifications(): Promise<void> {
+    // Delete expired and unverified codes
+    await db.execute(db.sql`
+      DELETE FROM ${emailVerifications}
+      WHERE ${emailVerifications.verified} = false
+      AND ${emailVerifications.expiresAt} < NOW()
+    `);
   }
 }
 
