@@ -258,15 +258,15 @@ function AircraftExperienceSection({
               <div className="flex items-center space-x-2">
                 <Checkbox
                   id={`${entry.id}-training`}
-                  checked={effectiveEntry.hasReceivedTraining ?? false}
-                  onCheckedChange={(checked) => debouncedSave(entry.id, { hasReceivedTraining: checked as boolean } as any)}
+                  checked={effectiveEntry.hasDocumentedTraining ?? false}
+                  onCheckedChange={(checked) => debouncedSave(entry.id, { hasDocumentedTraining: checked as boolean } as any)}
                   data-testid={`checkbox-training-${entry.id}`}
                 />
                 <label
                   htmlFor={`${entry.id}-training`}
                   className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
                 >
-                  Received formal training on this {type}
+                  Has documented training on this {type}
                 </label>
               </div>
             </div>
