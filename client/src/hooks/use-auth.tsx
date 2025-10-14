@@ -55,8 +55,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const res = await apiRequest("POST", "/api/register", credentials);
       return await res.json();
     },
-    onSuccess: (user: User) => {
-      queryClient.setQueryData(["/api/user"], user);
+    onSuccess: () => {
+      // Don't auto-login after registration - user must verify email first
+      // The auth page will redirect to /verify-email
     },
     onError: (error: Error) => {
       toast({
