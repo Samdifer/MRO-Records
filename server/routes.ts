@@ -444,7 +444,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         status: "processing",
         startedAt: new Date(),
         progress: 10,
-      });
+      } as any);
 
       if (!task) {
         return res.status(404).send("Task not found");
@@ -491,7 +491,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const form = await storage.createWorkHistoryForm({
             userId: targetUserId!,
             status: "draft",
-            personalInfo: extractedData.personalInfo,
+            personalInfo: {
+              ...extractedData.personalInfo,
+              email: extractedData.personalInfo.email || "",
+            },
             employmentHistory: extractedData.employmentHistory,
             certifications: extractedData.certifications,
             education: extractedData.education,
@@ -506,14 +509,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
             matchScore: matchResult.matchScore,
             workHistoryFormId: form.id,
             processedAt: new Date(),
-          });
+          } as any);
 
           // Complete task
           await storage.updateProcessingTask(task.id, {
             status: "completed",
             progress: 100,
             completedAt: new Date(),
-          });
+          } as any);
 
           res.json({ success: true, formId: form.id });
         } catch (error: any) {
@@ -573,14 +576,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
             processingStatus: "completed",
             mappedChecklists: mappings,
             processedAt: new Date(),
-          });
+          } as any);
 
           // Complete task
           await storage.updateProcessingTask(task.id, {
             status: "completed",
             progress: 100,
             completedAt: new Date(),
-          });
+          } as any);
 
           res.json({ success: true, mappings });
         } catch (error: any) {
@@ -673,7 +676,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         password: await hashPassword(validated.password),
         emailVerified: true,
         verifiedAt: new Date(),
-      });
+      } as any);
       // Remove password from response
       const { password, ...sanitized } = user;
       res.status(201).json(sanitized);
@@ -709,6 +712,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       await storage.deleteUser(req.params.id);
       res.sendStatus(204);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // AI Prompts Management Routes
+  app.get("/api/admin/ai-prompts", isAdmin, async (req, res, next) => {
+    try {
+      const prompts = await storage.getAllAiPrompts();
+      res.json(prompts);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get("/api/admin/ai-prompts/:type", isAdmin, async (req, res, next) => {
+    try {
+      const promptType = req.params.type as "resume" | "training";
+      if (promptType !== "resume" && promptType !== "training") {
+        return res.status(400).send("Invalid prompt type");
+      }
+      const prompt = await storage.getAiPrompt(promptType);
+      if (!prompt) {
+        return res.status(404).send("Prompt not found");
+      }
+      res.json(prompt);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.patch("/api/admin/ai-prompts/:type", isAdmin, async (req, res, next) => {
+    try {
+      const promptType = req.params.type as "resume" | "training";
+      if (promptType !== "resume" && promptType !== "training") {
+        return res.status(400).send("Invalid prompt type");
+      }
+      const { promptContent } = req.body;
+      if (!promptContent) {
+        return res.status(400).send("Prompt content is required");
+      }
+      const updated = await storage.updateAiPrompt(promptType, {
+        promptContent,
+        createdBy: req.user!.id,
+      });
+      if (!updated) {
+        return res.status(404).send("Prompt not found");
+      }
+      res.json(updated);
     } catch (error) {
       next(error);
     }

@@ -28,6 +28,8 @@ import {
   type InsertProcessingQueue,
   type EmailVerification,
   type InsertEmailVerification,
+  type AiPrompt,
+  type InsertAiPrompt,
 } from "@shared/schema";
 import session from "express-session";
 import createMemoryStore from "memorystore";
@@ -46,7 +48,8 @@ import {
   checklistItems,
   userChecklistCompletions,
   processingQueue,
-  emailVerifications
+  emailVerifications,
+  aiPrompts
 } from "@shared/schema";
 import { eq, desc, and } from "drizzle-orm";
 
@@ -58,7 +61,7 @@ export interface IStorage {
   getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   getAllUsers(): Promise<User[]>;
-  updateUser(id: string, user: Partial<InsertUser>): Promise<User | undefined>;
+  updateUser(id: string, user: Partial<InsertUser> & { emailVerified?: boolean; verifiedAt?: Date }): Promise<User | undefined>;
   deleteUser(id: string): Promise<void>;
 
   // Work History Form operations
@@ -91,13 +94,13 @@ export interface IStorage {
   getResumeUpload(id: string): Promise<ResumeUpload | undefined>;
   getResumeUploadsByUser(userId: string): Promise<ResumeUpload[]>;
   createResumeUpload(upload: InsertResumeUpload): Promise<ResumeUpload>;
-  updateResumeUpload(id: string, upload: Partial<InsertResumeUpload>): Promise<ResumeUpload | undefined>;
+  updateResumeUpload(id: string, upload: Partial<InsertResumeUpload> & { processedAt?: Date }): Promise<ResumeUpload | undefined>;
 
   // Training Upload operations
   getTrainingUpload(id: string): Promise<TrainingUpload | undefined>;
   getTrainingUploadsByUser(userId: string): Promise<TrainingUpload[]>;
   createTrainingUpload(upload: InsertTrainingUpload): Promise<TrainingUpload>;
-  updateTrainingUpload(id: string, upload: Partial<InsertTrainingUpload>): Promise<TrainingUpload | undefined>;
+  updateTrainingUpload(id: string, upload: Partial<InsertTrainingUpload> & { processedAt?: Date }): Promise<TrainingUpload | undefined>;
 
   // Checklist operations
   getAllChecklistTabs(): Promise<ChecklistTab[]>;
@@ -109,13 +112,19 @@ export interface IStorage {
   // Processing Queue operations
   getProcessingQueue(): Promise<ProcessingQueue[]>;
   createProcessingTask(task: InsertProcessingQueue): Promise<ProcessingQueue>;
-  updateProcessingTask(id: string, task: Partial<InsertProcessingQueue>): Promise<ProcessingQueue | undefined>;
+  updateProcessingTask(id: string, task: Partial<InsertProcessingQueue> & { startedAt?: Date; completedAt?: Date }): Promise<ProcessingQueue | undefined>;
 
   // Email Verification operations
   createEmailVerification(verification: InsertEmailVerification): Promise<EmailVerification>;
   getEmailVerification(email: string, code: string): Promise<EmailVerification | undefined>;
   markEmailAsVerified(userId: string): Promise<void>;
   cleanupExpiredVerifications(): Promise<void>;
+
+  // AI Prompt operations
+  getAiPrompt(promptType: "resume" | "training"): Promise<AiPrompt | undefined>;
+  getAllAiPrompts(): Promise<AiPrompt[]>;
+  createAiPrompt(prompt: InsertAiPrompt): Promise<AiPrompt>;
+  updateAiPrompt(promptType: "resume" | "training", prompt: Partial<AiPrompt>): Promise<AiPrompt | undefined>;
 
   sessionStore: session.SessionStore;
 }
@@ -428,6 +437,30 @@ export class DatabaseStorage implements IStorage {
       WHERE ${emailVerifications.verified} = false
       AND ${emailVerifications.expiresAt} < NOW()
     `);
+  }
+
+  // AI Prompt operations
+  async getAiPrompt(promptType: "resume" | "training"): Promise<AiPrompt | undefined> {
+    const [prompt] = await db.select().from(aiPrompts)
+      .where(eq(aiPrompts.promptType, promptType));
+    return prompt;
+  }
+
+  async getAllAiPrompts(): Promise<AiPrompt[]> {
+    return await db.select().from(aiPrompts);
+  }
+
+  async createAiPrompt(prompt: InsertAiPrompt): Promise<AiPrompt> {
+    const [created] = await db.insert(aiPrompts).values(prompt).returning();
+    return created;
+  }
+
+  async updateAiPrompt(promptType: "resume" | "training", prompt: Partial<AiPrompt>): Promise<AiPrompt | undefined> {
+    const [updated] = await db.update(aiPrompts)
+      .set({ ...prompt, updatedAt: new Date() })
+      .where(eq(aiPrompts.promptType, promptType))
+      .returning();
+    return updated;
   }
 }
 

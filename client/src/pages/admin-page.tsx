@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -58,6 +59,195 @@ type User = {
   role: "admin" | "user";
   createdAt: string;
 };
+
+type AiPrompt = {
+  id: string;
+  promptType: "resume" | "training";
+  promptContent: string;
+  isActive: boolean;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+function AIPromptsSettings() {
+  const { toast } = useToast();
+  const [resumeContent, setResumeContent] = useState("");
+  const [trainingContent, setTrainingContent] = useState("");
+  const [resetDialogOpen, setResetDialogOpen] = useState(false);
+  const [resetType, setResetType] = useState<"resume" | "training" | null>(null);
+
+  // Fetch all prompts
+  const { data: prompts = [], isLoading } = useQuery<AiPrompt[]>({
+    queryKey: ["/api/admin/ai-prompts"],
+  });
+
+  // Set initial content when prompts load
+  useEffect(() => {
+    const resumePrompt = prompts.find(p => p.promptType === "resume");
+    const trainingPrompt = prompts.find(p => p.promptType === "training");
+    if (resumePrompt) setResumeContent(resumePrompt.promptContent);
+    if (trainingPrompt) setTrainingContent(trainingPrompt.promptContent);
+  }, [prompts]);
+
+  // Update mutation
+  const updatePromptMutation = useMutation({
+    mutationFn: async ({ type, content }: { type: "resume" | "training"; content: string }) => {
+      return await apiRequest("PATCH", `/api/admin/ai-prompts/${type}`, {
+        promptContent: content,
+      });
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/ai-prompts"] });
+      toast({
+        title: "Success",
+        description: `${variables.type === "resume" ? "Resume" : "Training"} prompt updated successfully`,
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update prompt",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSave = (type: "resume" | "training") => {
+    const content = type === "resume" ? resumeContent : trainingContent;
+    updatePromptMutation.mutate({ type, content });
+  };
+
+  const handleReset = (type: "resume" | "training") => {
+    const originalPrompt = prompts.find(p => p.promptType === type);
+    if (originalPrompt) {
+      if (type === "resume") {
+        setResumeContent(originalPrompt.promptContent);
+      } else {
+        setTrainingContent(originalPrompt.promptContent);
+      }
+      toast({
+        title: "Reset",
+        description: `${type === "resume" ? "Resume" : "Training"} prompt reset to saved version`,
+      });
+    }
+  };
+
+  const resumePrompt = prompts.find(p => p.promptType === "resume");
+  const trainingPrompt = prompts.find(p => p.promptType === "training");
+
+  if (isLoading) {
+    return (
+      <Card>
+        <CardContent className="py-12">
+          <div className="text-center text-muted-foreground">Loading prompts...</div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle>AI Prompts Management</CardTitle>
+          <CardDescription>
+            Configure AI prompts used for resume and training document processing
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {/* Resume Prompt Section */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-medium">Resume Processing Prompt</h3>
+                <p className="text-sm text-muted-foreground">
+                  Prompt used to extract data from aviation maintenance technician resumes
+                </p>
+              </div>
+              {resumePrompt && (
+                <p className="text-xs text-muted-foreground">
+                  Last updated: {new Date(resumePrompt.updatedAt).toLocaleDateString()}
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="resume-prompt">Prompt Content</Label>
+              <Textarea
+                id="resume-prompt"
+                value={resumeContent}
+                onChange={(e) => setResumeContent(e.target.value)}
+                className="min-h-[200px] font-mono text-sm"
+                data-testid="textarea-resume-prompt"
+              />
+            </div>
+            <div className="flex gap-2">
+              <Button
+                onClick={() => handleSave("resume")}
+                disabled={updatePromptMutation.isPending}
+                data-testid="button-save-resume-prompt"
+              >
+                {updatePromptMutation.isPending ? "Saving..." : "Save Changes"}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => handleReset("resume")}
+                data-testid="button-reset-resume-prompt"
+              >
+                Reset
+              </Button>
+            </div>
+          </div>
+
+          <div className="border-t pt-6" />
+
+          {/* Training Prompt Section */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-medium">Training Document Processing Prompt</h3>
+                <p className="text-sm text-muted-foreground">
+                  Prompt used to analyze and map training documentation to checklists
+                </p>
+              </div>
+              {trainingPrompt && (
+                <p className="text-xs text-muted-foreground">
+                  Last updated: {new Date(trainingPrompt.updatedAt).toLocaleDateString()}
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="training-prompt">Prompt Content</Label>
+              <Textarea
+                id="training-prompt"
+                value={trainingContent}
+                onChange={(e) => setTrainingContent(e.target.value)}
+                className="min-h-[200px] font-mono text-sm"
+                data-testid="textarea-training-prompt"
+              />
+            </div>
+            <div className="flex gap-2">
+              <Button
+                onClick={() => handleSave("training")}
+                disabled={updatePromptMutation.isPending}
+                data-testid="button-save-training-prompt"
+              >
+                {updatePromptMutation.isPending ? "Saving..." : "Save Changes"}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => handleReset("training")}
+                data-testid="button-reset-training-prompt"
+              >
+                Reset
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </>
+  );
+}
 
 export default function AdminPage() {
   const { user } = useAuth();
@@ -513,19 +703,8 @@ export default function AdminPage() {
             </TabsContent>
 
             {/* Settings Tab */}
-            <TabsContent value="settings" className="mt-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>System Settings</CardTitle>
-                  <CardDescription>Configure system-wide settings and preferences</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-center py-8 text-muted-foreground">
-                    <Settings className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                    <p>System settings will be configured here</p>
-                  </div>
-                </CardContent>
-              </Card>
+            <TabsContent value="settings" className="mt-6 space-y-6">
+              <AIPromptsSettings />
             </TabsContent>
           </Tabs>
         </div>

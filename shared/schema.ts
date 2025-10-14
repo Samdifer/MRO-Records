@@ -44,6 +44,7 @@ export const operationCategoryEnum = pgEnum("operation_category", [
   "military_aviation",
   "other"
 ]);
+export const promptTypeEnum = pgEnum("prompt_type", ["resume", "training"]);
 
 // Users table with role-based access
 export const users = pgTable("users", {
@@ -276,6 +277,17 @@ export const processingQueue = pgTable("processing_queue", {
   completedAt: timestamp("completed_at"),
 });
 
+// AI Prompts
+export const aiPrompts = pgTable("ai_prompts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  promptType: promptTypeEnum("prompt_type").notNull().unique(),
+  promptContent: text("prompt_content").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdBy: varchar("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
@@ -360,6 +372,12 @@ export const insertAvionicsExperienceSchema = createInsertSchema(avionicsExperie
   updatedAt: true,
 });
 
+export const insertAiPromptSchema = createInsertSchema(aiPrompts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 // Select types
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -402,3 +420,6 @@ export type InsertAvionicsExperience = z.infer<typeof insertAvionicsExperienceSc
 
 export type EmailVerification = typeof emailVerifications.$inferSelect;
 export type InsertEmailVerification = z.infer<typeof insertEmailVerificationSchema>;
+
+export type AiPrompt = typeof aiPrompts.$inferSelect;
+export type InsertAiPrompt = z.infer<typeof insertAiPromptSchema>;

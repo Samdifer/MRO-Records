@@ -1,5 +1,6 @@
 // Based on javascript_openai blueprint
 import OpenAI from "openai";
+import { storage } from "./storage";
 
 // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
@@ -61,7 +62,9 @@ interface ResumeExtractionResult {
 }
 
 export async function extractResumeData(text: string): Promise<ResumeExtractionResult> {
-  const prompt = `You are a professional resume parser specializing in aviation maintenance technician resumes (KA-310/TR-1005 forms).
+  // Fetch the resume prompt from database
+  const resumePrompt = await storage.getAiPrompt("resume");
+  const basePrompt = resumePrompt?.promptContent || `You are a professional resume parser specializing in aviation maintenance technician resumes (KA-310/TR-1005 forms).
 Extract structured data from the following resume text. Only extract factual information that is explicitly stated in the text.
 
 IMPORTANT: 
@@ -73,6 +76,10 @@ IMPORTANT:
 - For operation category, classify as: part_145_repair_station, part_135_air_carrier, part_121_air_carrier, general_aviation, corporate_aviation, military_aviation, or other
 - For aircraft experience type, use: airframe, powerplant, or avionics
 - For maintenance types, use: Inspection, Repair, Overhaul, Modification, Preventive Maintenance, Troubleshooting
+
+Please extract this information from the following resume:`;
+
+  const prompt = `${basePrompt}
 
 Resume text:
 ${text}
@@ -166,9 +173,15 @@ export async function mapTrainingDocument(
   text: string,
   checklistStructure: any[]
 ): Promise<TrainingMapping[]> {
-  const prompt = `You are an expert at analyzing aviation maintenance training documents and mapping them to training checklists.
+  // Fetch the training prompt from database
+  const trainingPrompt = await storage.getAiPrompt("training");
+  const basePrompt = trainingPrompt?.promptContent || `You are an expert at analyzing aviation maintenance training documents and mapping them to training checklists.
 
 Given the following training document, identify which checklist items have been completed based on the training content.
+
+Please analyze the following training documentation:`;
+
+  const prompt = `${basePrompt}
 
 Training Document:
 ${text}
