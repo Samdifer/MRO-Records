@@ -7,7 +7,12 @@ Aviation maintenance work history management system with AI-powered document pro
 **Last Updated:** October 14, 2025
 
 ## Core Features
-1. ✅ Authentication system (scrypt password hashing, role-based access)
+1. ✅ **Authentication system** with email verification
+   - Scrypt password hashing, role-based access (admin/user)
+   - Email verification required for new user registrations
+   - 6-digit verification codes with 15-minute expiration
+   - SendGrid integration for automated verification emails
+   - Admin-created users bypass email verification
 2. ✅ Unified upload center with document type selection (Resume/Training)
 3. ✅ **Comprehensive KA-310/TR-1005 work history forms** with detailed sections:
    - Personal Information (A&P certificates, IA authorization, employment scope)
@@ -38,14 +43,22 @@ Aviation maintenance work history management system with AI-powered document pro
 - **Storage:** Replit Object Storage (GCS-backed)
 - **AI:** OpenAI GPT-4 (user's API key)
 
-### Authentication
+### Authentication & Email Verification
 - Strategy: Passport.js local strategy with scrypt (NOT bcrypt)
 - Password format in DB: `hexhash.hexsalt`
 - Session-based with role-based access (admin/user)
+- **Email Verification System:**
+  - New registrations require email verification before login
+  - 6-digit verification codes generated and sent via SendGrid
+  - Codes expire after 15 minutes
+  - Users can resend verification codes
+  - Admin-created users automatically verified (emailVerified: true)
+  - Unverified users blocked from login
 - Admin role must be set via SQL UPDATE after registration
 
 ### Database Schema (PostgreSQL)
-- **users:** id, username, password, fullName, email, role
+- **users:** id, username, password, fullName, email, role, emailVerified, verifiedAt
+- **emailVerifications:** id, email, code (6-digit), expiresAt, createdAt
 - **work_history_forms:** Comprehensive KA-310/TR-1005 form with personal info (A&P certificates, IA auth, employment scope), contact details, and metadata
 - **employment_entries:** Work history records (company, position, operation category, work address, dates, duration, responsibilities, full-time status)
 - **airframe_experience:** Aircraft experience tracking (make, model, years, months, training, maintenance types)
@@ -59,8 +72,12 @@ Aviation maintenance work history management system with AI-powered document pro
 
 ### Background Processing
 - **Location:** `server/worker.ts`
-- **Interval:** 10 seconds
-- **Process:** Automatically picks up queued documents, extracts text, calls OpenAI, creates forms/updates checklists
+- **Document Processing:**
+  - Interval: 10 seconds
+  - Automatically picks up queued documents, extracts text, calls OpenAI, creates forms/updates checklists
+- **Verification Cleanup:**
+  - Interval: 10 minutes
+  - Removes expired verification codes from database
 - **Startup:** Auto-starts with server in `server/index.ts`
 
 ### Object Storage
@@ -70,9 +87,11 @@ Aviation maintenance work history management system with AI-powered document pro
 
 ## API Endpoints
 
-### Authentication
-- `POST /api/register` - Register new user (default role: user)
-- `POST /api/login` - Login
+### Authentication & Email Verification
+- `POST /api/register` - Register new user (creates unverified account, sends verification email)
+- `POST /api/verify-email` - Verify email with 6-digit code
+- `POST /api/resend-verification` - Resend verification code
+- `POST /api/login` - Login (blocks unverified users)
 - `POST /api/logout` - Logout
 - `GET /api/user` - Get current user
 
@@ -102,7 +121,7 @@ Aviation maintenance work history management system with AI-powered document pro
 
 ### Admin (requires admin role)
 - `GET /api/admin/users` - Get all users (passwords removed)
-- `POST /api/admin/users` - Create new user (validates with Zod, hashes password)
+- `POST /api/admin/users` - Create new user (validates with Zod, hashes password, auto-verified)
 - `PATCH /api/admin/users/:id` - Update user (hashes password if provided)
 - `DELETE /api/admin/users/:id` - Delete user (prevents self-deletion)
 - `GET /api/processing-queue` - View processing queue
@@ -210,6 +229,15 @@ npm run db:studio       # View data in Drizzle Studio
 
 ## Recent Changes
 - **2025-10-14 (Latest):**
+  - **Email Verification System** - Complete email verification flow for new user registrations
+    - Database schema: Added emailVerifications table and emailVerified/verifiedAt fields to users
+    - SendGrid integration: Automated verification emails with 6-digit codes (15-minute expiration)
+    - API endpoints: POST /api/verify-email, POST /api/resend-verification
+    - UI: Created /verify-email page with code input, resend functionality, and success states
+    - Registration flow: Redirects to verification page, blocks unverified logins
+    - Admin bypass: Admin-created users auto-verified (emailVerified: true)
+    - Background worker: Cleans up expired verification codes every 10 minutes
+    - E2E Testing: Verified complete registration, verification, and login flow
   - **Admin User Management** - Full CRUD operations for user accounts
     - View all users with role badges (Admin/User)
     - Add new users with password hashing (scrypt)
@@ -225,7 +253,6 @@ npm run db:studio       # View data in Drizzle Studio
   - **Bug Fixes:**
     - Fixed AdminPage redirect to use useEffect (prevents React render violations)
     - AdminPage now always returns valid React element (no null returns)
-  - **E2E Testing** - Verified complete admin user management workflow
 - **2025-10-14 (Earlier):**
   - **Comprehensive Work History Forms** - Implemented complete KA-310/TR-1005 structure
   - **Database Schema Extended** - Added employment_entries, airframe/powerplant/avionics_experience tables
