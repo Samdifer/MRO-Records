@@ -12,6 +12,8 @@ import {
   type InsertPowerplantExperience,
   type AvionicsExperience,
   type InsertAvionicsExperience,
+  type OjtTrainingEntry,
+  type InsertOjtTrainingEntry,
   type ResumeUpload,
   type InsertResumeUpload,
   type TrainingUpload,
@@ -37,6 +39,7 @@ import {
   airframeExperience,
   powerplantExperience,
   avionicsExperience,
+  ojtTrainingEntries,
   resumeUploads, 
   trainingUploads,
   checklistTabs,
@@ -81,6 +84,12 @@ export interface IStorage {
   getAvionicsExperienceByForm(formId: string): Promise<AvionicsExperience[]>;
   createAvionicsExperience(entry: InsertAvionicsExperience): Promise<AvionicsExperience>;
   updateAvionicsExperience(id: string, entry: Partial<InsertAvionicsExperience>): Promise<AvionicsExperience | undefined>;
+
+  // OJT Training operations
+  getOjtTrainingByForm(formId: string): Promise<OjtTrainingEntry[]>;
+  createOjtTraining(entry: InsertOjtTrainingEntry): Promise<OjtTrainingEntry>;
+  updateOjtTraining(id: string, entry: Partial<InsertOjtTrainingEntry>): Promise<OjtTrainingEntry | undefined>;
+  deleteOjtTraining(id: string): Promise<void>;
 
   // Resume Upload operations
   getResumeUpload(id: string): Promise<ResumeUpload | undefined>;
@@ -250,6 +259,30 @@ export class DatabaseStorage implements IStorage {
       .where(eq(avionicsExperience.id, id))
       .returning();
     return updated;
+  }
+
+  // OJT Training operations
+  async getOjtTrainingByForm(formId: string): Promise<OjtTrainingEntry[]> {
+    return await db.select().from(ojtTrainingEntries)
+      .where(eq(ojtTrainingEntries.formId, formId))
+      .orderBy(ojtTrainingEntries.entryNumber);
+  }
+
+  async createOjtTraining(entry: InsertOjtTrainingEntry): Promise<OjtTrainingEntry> {
+    const [created] = await db.insert(ojtTrainingEntries).values(entry).returning();
+    return created;
+  }
+
+  async updateOjtTraining(id: string, entry: Partial<InsertOjtTrainingEntry>): Promise<OjtTrainingEntry | undefined> {
+    const [updated] = await db.update(ojtTrainingEntries)
+      .set({ ...entry, updatedAt: new Date() })
+      .where(eq(ojtTrainingEntries.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteOjtTraining(id: string): Promise<void> {
+    await db.delete(ojtTrainingEntries).where(eq(ojtTrainingEntries.id, id));
   }
 
   // Resume Upload operations

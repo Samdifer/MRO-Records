@@ -355,6 +355,97 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // OJT Training
+  app.get("/api/ojt-training/:formId", isAuthenticated, async (req, res, next) => {
+    try {
+      const form = await storage.getWorkHistoryForm(req.params.formId);
+      if (!form) {
+        return res.status(404).send("Form not found");
+      }
+      if (form.userId !== req.user!.id && req.user!.role !== "admin") {
+        return res.status(403).send("Access denied");
+      }
+      const entries = await storage.getOjtTrainingByForm(req.params.formId);
+      res.json(entries);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/ojt-training", isAuthenticated, async (req, res, next) => {
+    try {
+      const form = await storage.getWorkHistoryForm(req.body.formId);
+      if (!form) {
+        return res.status(404).send("Form not found");
+      }
+      if (form.userId !== req.user!.id && req.user!.role !== "admin") {
+        return res.status(403).send("Access denied");
+      }
+      const entry = await storage.createOjtTraining(req.body);
+      res.status(201).json(entry);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.patch("/api/ojt-training/:id", isAuthenticated, async (req, res, next) => {
+    try {
+      const userForms = await storage.getWorkHistoryFormsByUser(req.user!.id);
+      let existingEntry = null;
+      for (const form of userForms) {
+        const entries = await storage.getOjtTrainingByForm(form.id);
+        const found = entries.find(e => e.id === req.params.id);
+        if (found) {
+          existingEntry = found;
+          break;
+        }
+      }
+      
+      if (!existingEntry && req.user!.role === "admin") {
+        const updated = await storage.updateOjtTraining(req.params.id, req.body);
+        return res.json(updated);
+      }
+      
+      if (!existingEntry) {
+        return res.status(404).send("Entry not found or access denied");
+      }
+      
+      const updated = await storage.updateOjtTraining(req.params.id, req.body);
+      res.json(updated);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.delete("/api/ojt-training/:id", isAuthenticated, async (req, res, next) => {
+    try {
+      const userForms = await storage.getWorkHistoryFormsByUser(req.user!.id);
+      let existingEntry = null;
+      for (const form of userForms) {
+        const entries = await storage.getOjtTrainingByForm(form.id);
+        const found = entries.find(e => e.id === req.params.id);
+        if (found) {
+          existingEntry = found;
+          break;
+        }
+      }
+      
+      if (!existingEntry && req.user!.role === "admin") {
+        await storage.deleteOjtTraining(req.params.id);
+        return res.sendStatus(204);
+      }
+      
+      if (!existingEntry) {
+        return res.status(404).send("Entry not found or access denied");
+      }
+      
+      await storage.deleteOjtTraining(req.params.id);
+      res.sendStatus(204);
+    } catch (error) {
+      next(error);
+    }
+  });
+
   // ===== Document Upload Routes =====
 
   app.post("/api/upload/presigned-url", isAuthenticated, async (req, res, next) => {
