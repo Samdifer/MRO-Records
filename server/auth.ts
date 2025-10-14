@@ -7,6 +7,7 @@ import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 import { storage } from "./storage";
 import { User } from "@shared/schema";
+import { sendVerificationEmail, generateVerificationCode } from "./emailService";
 
 declare global {
   namespace Express {
@@ -86,22 +87,53 @@ export function setupAuth(app: Express) {
         return res.status(400).send("Email already exists");
       }
 
+      // Create unverified user
       const user = await storage.createUser({
         ...req.body,
         password: await hashPassword(req.body.password),
+        emailVerified: false,
       });
 
-      req.login(user, (err) => {
-        if (err) return next(err);
-        const { password: _, ...userWithoutPassword } = user;
-        res.status(201).json(userWithoutPassword);
+      // Generate and store verification code
+      const verificationCode = generateVerificationCode();
+      const expiresAt = new Date();
+      expiresAt.setMinutes(expiresAt.getMinutes() + 15); // 15 minutes expiry
+
+      await storage.createEmailVerification({
+        email: user.email,
+        code: verificationCode,
+        expiresAt,
+        verified: false,
+      });
+
+      // Send verification email
+      try {
+        await sendVerificationEmail(user.email, verificationCode, user.fullName);
+      } catch (emailError) {
+        console.error("Failed to send verification email:", emailError);
+        // Don't fail registration if email fails - user can request resend
+      }
+
+      // Return user info without logging in
+      const { password: _, ...userWithoutPassword } = user;
+      res.status(201).json({
+        ...userWithoutPassword,
+        message: "Registration successful. Please check your email for the verification code."
       });
     } catch (error) {
       next(error);
     }
   });
 
-  app.post("/api/login", passport.authenticate("local"), (req, res) => {
+  app.post("/api/login", passport.authenticate("local"), async (req, res) => {
+    // Check if email is verified
+    const user = req.user as User;
+    if (!user.emailVerified) {
+      return res.status(403).json({
+        error: "Email not verified",
+        message: "Please verify your email address before logging in. Check your inbox for the verification code."
+      });
+    }
     res.status(200).json(req.user);
   });
 

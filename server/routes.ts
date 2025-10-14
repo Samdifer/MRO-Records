@@ -8,6 +8,7 @@ import { extractResumeData, mapTrainingDocument } from "./openai";
 import multer from "multer";
 import { z } from "zod";
 import { insertUserSchema } from "@shared/schema";
+import { sendVerificationEmail, generateVerificationCode } from "./emailService";
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -666,10 +667,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       // Validate request body
       const validated = insertUserSchema.parse(req.body);
-      // Hash password before storing
+      // Hash password before storing and mark as verified (admin-created users bypass verification)
       const user = await storage.createUser({
         ...validated,
         password: await hashPassword(validated.password),
+        emailVerified: true,
+        verifiedAt: new Date(),
       });
       // Remove password from response
       const { password, ...sanitized } = user;
@@ -733,6 +736,90 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
 
       res.json(stats);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Email verification endpoints
+  app.post("/api/verify-email", async (req, res, next) => {
+    try {
+      const { email, code } = req.body;
+
+      if (!email || !code) {
+        return res.status(400).json({ error: "Email and code are required" });
+      }
+
+      // Get verification record
+      const verification = await storage.getEmailVerification(email, code);
+      
+      if (!verification) {
+        return res.status(400).json({ error: "Invalid or expired verification code" });
+      }
+
+      // Check if expired
+      if (new Date() > verification.expiresAt) {
+        return res.status(400).json({ error: "Verification code has expired. Please request a new one." });
+      }
+
+      // Get user and mark as verified
+      const user = await storage.getUserByEmail(email);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      await storage.markEmailAsVerified(user.id);
+
+      res.json({ 
+        success: true, 
+        message: "Email verified successfully! You can now log in." 
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/resend-verification", async (req, res, next) => {
+    try {
+      const { email } = req.body;
+
+      if (!email) {
+        return res.status(400).json({ error: "Email is required" });
+      }
+
+      // Get user
+      const user = await storage.getUserByEmail(email);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      if (user.emailVerified) {
+        return res.status(400).json({ error: "Email already verified" });
+      }
+
+      // Generate new code
+      const verificationCode = generateVerificationCode();
+      const expiresAt = new Date();
+      expiresAt.setMinutes(expiresAt.getMinutes() + 15);
+
+      await storage.createEmailVerification({
+        email: user.email,
+        code: verificationCode,
+        expiresAt,
+        verified: false,
+      });
+
+      // Send email
+      try {
+        await sendVerificationEmail(user.email, verificationCode, user.fullName);
+        res.json({ 
+          success: true, 
+          message: "Verification code sent! Please check your email." 
+        });
+      } catch (emailError) {
+        console.error("Failed to resend verification email:", emailError);
+        return res.status(500).json({ error: "Failed to send verification email. Please try again later." });
+      }
     } catch (error) {
       next(error);
     }
