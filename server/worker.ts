@@ -76,6 +76,8 @@ async function processResumeTask(task: any) {
     // Extract text based on file type
     await storage.updateProcessingTask(task.id, { progress: 30 });
     const extractedText = await extractTextFromDocument(buffer, resumeUpload.mimeType);
+    console.log(`Extracted ${extractedText.length} characters from ${resumeUpload.mimeType}`);
+    console.log(`First 300 chars: ${extractedText.substring(0, 300)}`);
     
     // Update with extracted text
     await storage.updateResumeUpload(resumeUpload.id, { extractedText });
@@ -83,6 +85,8 @@ async function processResumeTask(task: any) {
     // AI extraction
     await storage.updateProcessingTask(task.id, { progress: 50 });
     const extractedData = await extractResumeData(extractedText);
+    console.log(`AI extracted personal info:`, extractedData.personalInfo);
+    console.log(`AI extracted ${extractedData.employmentHistory.length} employment entries`);
 
     // Find matching user
     await storage.updateProcessingTask(task.id, { progress: 70 });

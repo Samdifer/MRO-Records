@@ -260,7 +260,7 @@ export default function UploadPage() {
                       Drop your {documentType === "resume" ? "resume" : "training document"} here or click to browse
                     </p>
                     <p className="text-sm text-muted-foreground">
-                      Supports PDF, Word (.docx), and text files (max 10MB)
+                      Supports PDF, DOCX, and TXT files (max 10MB)
                     </p>
                   </div>
                   <Button type="button" disabled={uploading} data-testid="button-browse-files">
