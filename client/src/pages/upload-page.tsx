@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { AppHeader } from "@/components/app-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -7,9 +7,10 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Progress } from "@/components/ui/progress";
 import { Upload, FileText, BookOpen, AlertCircle, CheckCircle, XCircle } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { DocumentsTable } from "@/components/documents-table";
 
 export default function UploadPage() {
   const [documentType, setDocumentType] = useState<"resume" | "training">("resume");
@@ -18,6 +19,18 @@ export default function UploadPage() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadStatus, setUploadStatus] = useState<"idle" | "uploading" | "success" | "error">("idle");
   const { toast } = useToast();
+
+  // Fetch uploaded documents
+  const { data: documents = [], isLoading: documentsLoading } = useQuery<any[]>({
+    queryKey: ["/api/uploads"],
+    refetchInterval: (query) => {
+      // Poll every 2 seconds if there are processing documents
+      const hasProcessing = query.state.data?.some((doc: any) => 
+        doc.task?.status === "processing" || doc.task?.status === "queued"
+      );
+      return hasProcessing ? 2000 : false;
+    },
+  });
 
   const uploadMutation = useMutation({
     mutationFn: async (file: File) => {
@@ -71,8 +84,9 @@ export default function UploadPage() {
     onSuccess: () => {
       toast({
         title: "Upload successful",
-        description: `Your ${documentType === "resume" ? "resume" : "training document"} has been queued for processing. Check the admin panel to monitor progress.`,
+        description: `Your ${documentType === "resume" ? "resume" : "training document"} has been queued for processing.`,
       });
+      queryClient.invalidateQueries({ queryKey: ["/api/uploads"] });
       setTimeout(() => {
         setUploadStatus("idle");
         setUploadProgress(0);
@@ -303,6 +317,28 @@ export default function UploadPage() {
                   )}
                 </AlertDescription>
               </Alert>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Uploaded Documents</CardTitle>
+              <CardDescription>
+                View and manage your uploaded documents. You can delete documents or manually trigger processing.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {documentsLoading ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <p>Loading documents...</p>
+                </div>
+              ) : (
+                <DocumentsTable 
+                  documents={documents}
+                  onDocumentDeleted={() => queryClient.invalidateQueries({ queryKey: ["/api/uploads"] })}
+                  onProcessingStarted={() => queryClient.invalidateQueries({ queryKey: ["/api/uploads"] })}
+                />
+              )}
             </CardContent>
           </Card>
 
