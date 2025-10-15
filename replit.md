@@ -77,9 +77,9 @@ This endpoint is ideal for automated testing, QA workflows, and development scen
 
 ## Recent Updates
 
-### Multi-Format Document Upload (2025-10-15) ✨ NEW
+### Multi-Format Document Upload & PDF Processing Fix (2025-10-15) ✨
 - **Multiple File Type Support:** Resume and training document uploads now support:
-  - PDF files (`.pdf`) - Using pdf-parse library
+  - PDF files (`.pdf`) - Using pdf-parse library (v3+)
   - Word documents (`.docx`) - Using mammoth library for text extraction
   - Plain text files (`.txt`) - Native text parsing
 - **Legacy Format Handling:** .doc (legacy Word) files are explicitly rejected with clear error messaging directing users to convert to .docx or PDF
@@ -91,7 +91,12 @@ This endpoint is ideal for automated testing, QA workflows, and development scen
   - New `extractTextFromDocument()` function in `server/documentProcessor.ts` routes to appropriate parser
   - Worker updated to use smart extraction for both resume and training documents
   - Frontend clearly displays supported formats: "PDF, DOCX, and TXT files (max 10MB)"
-- **Benefits:** Users can now upload their resumes and training documents in multiple formats for greater flexibility
+- **PDF Extraction Fix:** Corrected pdf-parse library usage after troubleshooting:
+  - Issue: pdf-parse v3 exports `PDFParse` as a class constructor, not a function
+  - Solution: Use `new pdfModule.PDFParse(buffer)` then `await parser.parse()`
+  - Error resolved: "PDFParse is not a function" and "Class constructor PDFParse cannot be invoked without 'new'"
+  - Added comprehensive logging for debugging text extraction and AI processing
+- **Benefits:** Users can now upload their resumes and training documents in multiple formats with reliable PDF processing
 
 ### Recent Updates (2025-10-14)
 
