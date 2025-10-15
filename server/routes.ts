@@ -7,8 +7,10 @@ import { extractTextFromPDF, findMatchingUser } from "./documentProcessor";
 import { extractResumeData, mapTrainingDocument } from "./openai";
 import multer from "multer";
 import { z } from "zod";
-import { insertUserSchema } from "@shared/schema";
+import { insertUserSchema, processingQueue } from "@shared/schema";
 import { sendVerificationEmail, generateVerificationCode } from "./emailService";
+import { db } from "./db";
+import { eq } from "drizzle-orm";
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -421,6 +423,176 @@ export async function registerRoutes(app: Express): Promise<Server> {
         res.status(201).json(upload);
       } else {
         res.status(400).send("Invalid document type");
+      }
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Get user's uploaded documents
+  app.get("/api/uploads", isAuthenticated, async (req, res, next) => {
+    try {
+      const resumeUploads = await storage.getResumeUploadsByUser(req.user!.id);
+      const trainingUploads = await storage.getTrainingUploadsByUser(req.user!.id);
+      
+      // Get processing tasks for each upload
+      const queue = await storage.getProcessingQueue();
+      
+      const uploads = [
+        ...resumeUploads.map(upload => ({
+          ...upload,
+          documentType: 'resume' as const,
+          task: queue.find(task => task.documentType === 'resume' && task.documentId === upload.id)
+        })),
+        ...trainingUploads.map(upload => ({
+          ...upload,
+          documentType: 'training' as const,
+          task: queue.find(task => task.documentType === 'training' && task.documentId === upload.id)
+        }))
+      ].sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime());
+      
+      res.json(uploads);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Delete uploaded document
+  app.delete("/api/uploads/:documentType/:id", isAuthenticated, async (req, res, next) => {
+    try {
+      const { documentType, id } = req.params;
+      
+      if (documentType === 'resume') {
+        const upload = await storage.getResumeUpload(id);
+        if (!upload) {
+          return res.status(404).send("Upload not found");
+        }
+        if (upload.userId !== req.user!.id && req.user!.role !== "admin") {
+          return res.status(403).send("Access denied");
+        }
+        
+        // Delete file from object storage
+        try {
+          await objectStorage.deleteFile(upload.fileUrl);
+        } catch (error) {
+          console.error("Failed to delete file from storage:", error);
+        }
+        
+        // Delete processing task if exists
+        const queue = await storage.getProcessingQueue();
+        const task = queue.find(t => t.documentType === 'resume' && t.documentId === id);
+        if (task) {
+          await db.delete(processingQueue).where(eq(processingQueue.id, task.id));
+        }
+        
+        // Delete upload record
+        await storage.deleteResumeUpload(id);
+      } else if (documentType === 'training') {
+        const upload = await storage.getTrainingUpload(id);
+        if (!upload) {
+          return res.status(404).send("Upload not found");
+        }
+        if (upload.userId !== req.user!.id && req.user!.role !== "admin") {
+          return res.status(403).send("Access denied");
+        }
+        
+        // Delete file from object storage
+        try {
+          await objectStorage.deleteFile(upload.fileUrl);
+        } catch (error) {
+          console.error("Failed to delete file from storage:", error);
+        }
+        
+        // Delete processing task if exists
+        const queue = await storage.getProcessingQueue();
+        const task = queue.find(t => t.documentType === 'training' && t.documentId === id);
+        if (task) {
+          await db.delete(processingQueue).where(eq(processingQueue.id, task.id));
+        }
+        
+        // Delete upload record
+        await storage.deleteTrainingUpload(id);
+      } else {
+        return res.status(400).send("Invalid document type");
+      }
+      
+      res.status(204).send();
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Trigger processing for a specific document
+  app.post("/api/uploads/:documentType/:id/process", isAuthenticated, async (req, res, next) => {
+    try {
+      const { documentType, id } = req.params;
+      
+      if (documentType === 'resume') {
+        const upload = await storage.getResumeUpload(id);
+        if (!upload) {
+          return res.status(404).send("Upload not found");
+        }
+        if (upload.userId !== req.user!.id && req.user!.role !== "admin") {
+          return res.status(403).send("Access denied");
+        }
+        
+        // Check if task already exists
+        const queue = await storage.getProcessingQueue();
+        let task = queue.find(t => t.documentType === 'resume' && t.documentId === id);
+        
+        if (!task) {
+          // Create new processing task
+          task = await storage.createProcessingTask({
+            userId: upload.userId,
+            documentType: 'resume',
+            documentId: id,
+            status: 'queued',
+            progress: 0,
+          });
+        } else if (task.status === 'failed') {
+          // Reset failed task
+          task = await storage.updateProcessingTask(task.id, {
+            status: 'queued',
+            progress: 0,
+            errorMessage: null as any,
+          });
+        }
+        
+        res.json(task);
+      } else if (documentType === 'training') {
+        const upload = await storage.getTrainingUpload(id);
+        if (!upload) {
+          return res.status(404).send("Upload not found");
+        }
+        if (upload.userId !== req.user!.id && req.user!.role !== "admin") {
+          return res.status(403).send("Access denied");
+        }
+        
+        // Check if task already exists
+        const queue = await storage.getProcessingQueue();
+        let task = queue.find(t => t.documentType === 'training' && t.documentId === id);
+        
+        if (!task) {
+          // Create new processing task
+          task = await storage.createProcessingTask({
+            userId: upload.userId,
+            documentType: 'training',
+            documentId: id,
+            status: 'queued',
+            progress: 0,
+          });
+        } else if (task.status === 'failed') {
+          // Reset failed task
+          task = await storage.updateProcessingTask(task.id, {
+            status: 'queued',
+            progress: 0,
+            errorMessage: null as any,
+          });
+        }
+        
+        res.json(task);
+      } else {
+        return res.status(400).send("Invalid document type");
       }
     } catch (error) {
       next(error);

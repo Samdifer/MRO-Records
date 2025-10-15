@@ -95,12 +95,14 @@ export interface IStorage {
   getResumeUploadsByUser(userId: string): Promise<ResumeUpload[]>;
   createResumeUpload(upload: InsertResumeUpload): Promise<ResumeUpload>;
   updateResumeUpload(id: string, upload: Partial<InsertResumeUpload> & { processedAt?: Date }): Promise<ResumeUpload | undefined>;
+  deleteResumeUpload(id: string): Promise<void>;
 
   // Training Upload operations
   getTrainingUpload(id: string): Promise<TrainingUpload | undefined>;
   getTrainingUploadsByUser(userId: string): Promise<TrainingUpload[]>;
   createTrainingUpload(upload: InsertTrainingUpload): Promise<TrainingUpload>;
   updateTrainingUpload(id: string, upload: Partial<InsertTrainingUpload> & { processedAt?: Date }): Promise<TrainingUpload | undefined>;
+  deleteTrainingUpload(id: string): Promise<void>;
 
   // Checklist operations
   getAllChecklistTabs(): Promise<ChecklistTab[]>;
@@ -309,6 +311,10 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
 
+  async deleteResumeUpload(id: string): Promise<void> {
+    await db.delete(resumeUploads).where(eq(resumeUploads.id, id));
+  }
+
   // Training Upload operations
   async getTrainingUpload(id: string): Promise<TrainingUpload | undefined> {
     const [upload] = await db.select().from(trainingUploads).where(eq(trainingUploads.id, id));
@@ -332,6 +338,10 @@ export class DatabaseStorage implements IStorage {
       .where(eq(trainingUploads.id, id))
       .returning();
     return updated;
+  }
+
+  async deleteTrainingUpload(id: string): Promise<void> {
+    await db.delete(trainingUploads).where(eq(trainingUploads.id, id));
   }
 
   // Checklist operations
