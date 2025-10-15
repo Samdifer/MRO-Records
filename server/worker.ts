@@ -1,6 +1,6 @@
 import { storage } from "./storage";
 import { objectStorage } from "./objectStorage";
-import { extractTextFromPDF, findMatchingUser } from "./documentProcessor";
+import { extractTextFromDocument, findMatchingUser } from "./documentProcessor";
 import { extractResumeData, mapTrainingDocument } from "./openai";
 
 const POLL_INTERVAL = 10000; // 10 seconds
@@ -73,9 +73,9 @@ async function processResumeTask(task: any) {
     // Download file from object storage
     const buffer = await objectStorage.getFile(resumeUpload.fileUrl);
     
-    // Extract text
+    // Extract text based on file type
     await storage.updateProcessingTask(task.id, { progress: 30 });
-    const extractedText = await extractTextFromPDF(buffer);
+    const extractedText = await extractTextFromDocument(buffer, resumeUpload.mimeType);
     
     // Update with extracted text
     await storage.updateResumeUpload(resumeUpload.id, { extractedText });
@@ -213,10 +213,10 @@ async function processTrainingTask(task: any) {
   }
 
   try {
-    // Download and extract
+    // Download and extract based on file type
     const buffer = await objectStorage.getFile(trainingUpload.fileUrl);
     await storage.updateProcessingTask(task.id, { progress: 30 });
-    const extractedText = await extractTextFromPDF(buffer);
+    const extractedText = await extractTextFromDocument(buffer, trainingUpload.mimeType);
 
     // Update with extracted text
     await storage.updateTrainingUpload(trainingUpload.id, { extractedText });

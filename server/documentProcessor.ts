@@ -4,6 +4,9 @@ const require = createRequire(import.meta.url);
 const pdfModule = require("pdf-parse");
 const PDFParse = pdfModule.PDFParse;
 
+// Import mammoth for Word documents
+import mammoth from "mammoth";
+
 export async function extractTextFromPDF(buffer: Buffer): Promise<string> {
   try {
     const parser = new PDFParse({ data: buffer });
@@ -12,6 +15,43 @@ export async function extractTextFromPDF(buffer: Buffer): Promise<string> {
     return result.text;
   } catch (error: any) {
     throw new Error(`Failed to extract text from PDF: ${error.message}`);
+  }
+}
+
+export async function extractTextFromWord(buffer: Buffer): Promise<string> {
+  try {
+    const result = await mammoth.extractRawText({ buffer });
+    return result.value;
+  } catch (error: any) {
+    throw new Error(`Failed to extract text from Word document: ${error.message}`);
+  }
+}
+
+export async function extractTextFromPlainText(buffer: Buffer): Promise<string> {
+  try {
+    return buffer.toString('utf-8');
+  } catch (error: any) {
+    throw new Error(`Failed to extract text from plain text file: ${error.message}`);
+  }
+}
+
+export async function extractTextFromDocument(buffer: Buffer, mimeType: string): Promise<string> {
+  // Normalize MIME type by extracting base type (remove parameters like charset)
+  const baseMimeType = mimeType.split(';')[0].trim().toLowerCase();
+  
+  // Determine extraction method based on MIME type
+  if (baseMimeType === 'application/pdf') {
+    return extractTextFromPDF(buffer);
+  } else if (baseMimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+    // Only .docx is supported (mammoth doesn't support legacy .doc format)
+    return extractTextFromWord(buffer);
+  } else if (baseMimeType === 'text/plain') {
+    return extractTextFromPlainText(buffer);
+  } else if (baseMimeType === 'application/msword') {
+    // Legacy .doc format is not supported
+    throw new Error('Legacy .doc files are not supported. Please convert to .docx format or use PDF.');
+  } else {
+    throw new Error(`Unsupported file type: ${baseMimeType}. Supported types are: PDF, Word (.docx), and plain text (.txt)`);
   }
 }
 
