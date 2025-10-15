@@ -328,17 +328,11 @@ export default function UploadPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {documentsLoading ? (
-                <div className="text-center py-8 text-muted-foreground">
-                  <p>Loading documents...</p>
-                </div>
-              ) : (
-                <DocumentsTable 
-                  documents={documents}
-                  onDocumentDeleted={() => queryClient.invalidateQueries({ queryKey: ["/api/uploads"] })}
-                  onProcessingStarted={() => queryClient.invalidateQueries({ queryKey: ["/api/uploads"] })}
-                />
-              )}
+              <DocumentsTable 
+                documents={documents}
+                onDocumentDeleted={() => queryClient.invalidateQueries({ queryKey: ["/api/uploads"] })}
+                onProcessingStarted={() => queryClient.invalidateQueries({ queryKey: ["/api/uploads"] })}
+              />
             </CardContent>
           </Card>
 
