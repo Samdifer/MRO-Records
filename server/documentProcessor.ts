@@ -1,13 +1,15 @@
 // Import pdf-parse using createRequire for CommonJS compatibility
 import { createRequire } from "module";
 const require = createRequire(import.meta.url);
-const pdfParse = require("pdf-parse");
+const pdfModule = require("pdf-parse");
+const PDFParse = pdfModule.PDFParse;
 
 export async function extractTextFromPDF(buffer: Buffer): Promise<string> {
   try {
-    // pdf-parse is a function, not a class - call it directly with the buffer
-    const data = await pdfParse(buffer);
-    return data.text;
+    const parser = new PDFParse({ data: buffer });
+    const result = await parser.getText();
+    await parser.destroy();
+    return result.text;
   } catch (error: any) {
     throw new Error(`Failed to extract text from PDF: ${error.message}`);
   }
