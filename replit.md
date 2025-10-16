@@ -77,6 +77,25 @@ This endpoint is ideal for automated testing, QA workflows, and development scen
 
 ## Recent Updates
 
+### Resume Processing Improvements (2025-10-16) ✨
+- **PDF Buffer Conversion Fix:** Fixed PDF extraction failure by converting Buffer to Uint8Array before passing to pdf-parse library
+  - Error resolved: "Please provide binary data as `Uint8Array`, rather than `Buffer`"
+  - PDFs now extract text reliably using the correct data format
+- **Fuzzy Matching Removed:** Disabled fuzzy name matching functionality per user request
+  - Documents are now always applied to the currently logged-in user regardless of name in document
+  - Removed `findMatchingUser()` logic and all name-based user association
+  - Added validation to ensure `task.userId` exists (fails with clear error if missing)
+  - Updated UI messaging: "Extracted data will be applied to your account regardless of the name in the document"
+  - Removed `matchStatus` and `matchScore` from database updates
+  - **Security:** Added check for authenticated uploads - rejects processing if no userId
+- **Data Integrity:** Enhanced validation and error handling
+  - Validates `personalInfo.fullName` exists before processing
+  - Uses `|| undefined` for optional enum fields to prevent database validation errors
+  - Case-insensitive aircraft type filtering for reliable experience data persistence
+- **PII Security:** Removed all personally identifiable information from server logs
+  - No raw resume text or personal names logged
+  - Only aggregate counts and non-sensitive telemetry
+
 ### Multi-Format Document Upload & PDF Processing Fix (2025-10-15) ✨
 - **Multiple File Type Support:** Resume and training document uploads now support:
   - PDF files (`.pdf`) - Using pdf-parse library (v3+)
