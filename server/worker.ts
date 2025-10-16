@@ -77,7 +77,6 @@ async function processResumeTask(task: any) {
     await storage.updateProcessingTask(task.id, { progress: 30 });
     const extractedText = await extractTextFromDocument(buffer, resumeUpload.mimeType);
     console.log(`Extracted ${extractedText.length} characters from ${resumeUpload.mimeType}`);
-    console.log(`First 300 chars: ${extractedText.substring(0, 300)}`);
     
     // Update with extracted text
     await storage.updateResumeUpload(resumeUpload.id, { extractedText });
@@ -86,10 +85,9 @@ async function processResumeTask(task: any) {
     await storage.updateProcessingTask(task.id, { progress: 50 });
     const extractedData = await extractResumeData(extractedText);
     
-    // Detailed logging for debugging
+    // Detailed logging for debugging (no PII)
     console.log(`AI extraction completed:`, {
       hasPersonalInfo: !!extractedData.personalInfo,
-      fullName: extractedData.personalInfo?.fullName,
       employmentCount: extractedData.employmentHistory?.length || 0,
       aircraftCount: extractedData.aircraftExperience?.length || 0,
       certificationCount: extractedData.certifications?.length || 0,
@@ -140,7 +138,7 @@ async function processResumeTask(task: any) {
         startDate: emp.startDate,
         endDate: emp.endDate,
         responsibilities: emp.responsibilities,
-        operationCategory: emp.operationCategory,
+        operationCategory: emp.operationCategory || undefined, // Don't pass empty string
         workAddress: emp.workAddress,
         isFullTime: emp.isFullTime,
       });
