@@ -8,8 +8,9 @@ import mammoth from "mammoth";
 
 export async function extractTextFromPDF(buffer: Buffer): Promise<string> {
   try {
-    // PDFParse is a class - instantiate with buffer and call getText()
-    const parser = new pdfModule.PDFParse(buffer);
+    // Convert Buffer to Uint8Array as pdf-parse requires
+    const uint8Array = new Uint8Array(buffer);
+    const parser = new pdfModule.PDFParse(uint8Array);
     const result = await parser.getText();
     await parser.destroy(); // Cleanup
     return result.text;
