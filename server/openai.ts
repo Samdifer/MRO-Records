@@ -157,8 +157,26 @@ Respond with a JSON object in this exact format:
     });
 
     const result = JSON.parse(response.choices[0].message.content || "{}");
-    return result as ResumeExtractionResult;
+    
+    // Validate and provide defaults for missing fields
+    const validatedResult: ResumeExtractionResult = {
+      personalInfo: result.personalInfo || { fullName: "Unknown" },
+      employmentHistory: Array.isArray(result.employmentHistory) ? result.employmentHistory : [],
+      aircraftExperience: Array.isArray(result.aircraftExperience) ? result.aircraftExperience : [],
+      certifications: Array.isArray(result.certifications) ? result.certifications : [],
+      education: Array.isArray(result.education) ? result.education : [],
+      skills: Array.isArray(result.skills) ? result.skills : [],
+      apCertificate: result.apCertificate,
+      iaAuthorization: result.iaAuthorization,
+      employmentScope: result.employmentScope,
+    };
+    
+    // Log the raw response for debugging
+    console.log('OpenAI raw response:', response.choices[0].message.content?.substring(0, 500));
+    
+    return validatedResult;
   } catch (error: any) {
+    console.error('OpenAI extraction error:', error);
     throw new Error(`Failed to extract resume data: ${error.message}`);
   }
 }
