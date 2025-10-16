@@ -77,6 +77,16 @@ This endpoint is ideal for automated testing, QA workflows, and development scen
 
 ## Recent Updates
 
+### Auto-Save Visual Flicker Fix (2025-10-16) ✨
+- **UI Refinement:** Fixed visual flicker where text would momentarily disappear and reappear during auto-save
+  - **Problem:** React Query's `invalidateQueries` was triggering refetches, causing brief display of old/empty values
+  - **Solution:** Replaced `invalidateQueries` with `setQueryData` using server response as authoritative data source
+  - **Implementation:** Updated all three mutation types (main form, employment entries, aircraft experience)
+    - Parse JSON response in mutationFn: `const res = await apiRequest(...); return await res.json();`
+    - Update cache with server response: `queryClient.setQueryData(queryKey, updatedData);`
+  - **Benefits:** Text remains stable and visible during auto-save, no visual flicker, improved UX
+  - **Testing:** E2E verified with rapid multi-field edits - all values persist correctly without data loss
+
 ### Personal Information Fields Complete Fix (2025-10-16) ✨
 - **Critical Bug Fixed:** All 9 personal information fields now populate correctly from AI-extracted resume data
   - **Problem:** Fields (firstName, lastName, email, roleTitle, dateOfHire, A&P certificate, IA status, employment scope, additional duties) were blank after resume upload
