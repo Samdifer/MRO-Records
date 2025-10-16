@@ -85,8 +85,20 @@ async function processResumeTask(task: any) {
     // AI extraction
     await storage.updateProcessingTask(task.id, { progress: 50 });
     const extractedData = await extractResumeData(extractedText);
-    console.log(`AI extracted personal info:`, extractedData.personalInfo);
-    console.log(`AI extracted ${extractedData.employmentHistory.length} employment entries`);
+    
+    // Detailed logging for debugging
+    console.log(`AI extraction completed:`, {
+      hasPersonalInfo: !!extractedData.personalInfo,
+      fullName: extractedData.personalInfo?.fullName,
+      employmentCount: extractedData.employmentHistory?.length || 0,
+      aircraftCount: extractedData.aircraftExperience?.length || 0,
+      certificationCount: extractedData.certifications?.length || 0,
+    });
+    
+    // Validate required fields
+    if (!extractedData.personalInfo || !extractedData.personalInfo.fullName) {
+      throw new Error('AI extraction failed: Missing personal information or name');
+    }
 
     // Find matching user
     await storage.updateProcessingTask(task.id, { progress: 70 });
