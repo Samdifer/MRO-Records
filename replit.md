@@ -77,6 +77,19 @@ This endpoint is ideal for automated testing, QA workflows, and development scen
 
 ## Recent Updates
 
+### AI Prompt Date Format Fix (2025-10-16) ✨
+- **Critical Date Format Update:** Fixed AI resume prompt to output dates in YYYY-MM-DD format
+  - **Problem:** HTML date inputs require YYYY-MM-DD format but AI was outputting YYYY-MM, causing blank date fields in UI
+  - **Solution:** Updated AI prompt to always output full dates (e.g., "March 2021" → "2021-03-01")
+  - **Impact:** Employment dates now display correctly in work history forms
+  - **Duration Calculation Fix:** Changed current employment to use empty string "" instead of "Present" to prevent NaN duration display
+  - **Date Conversion Examples:** Added clear guidance for AI (month/year → first day of month, year only → Jan 1st)
+- **Personal Information Fix:** Updated AI prompt to extract fullName as single field
+  - **Problem:** Prompt asked for firstName/lastName but form expects fullName
+  - **Solution:** AI now extracts fullName directly from resumes
+  - **Impact:** Personal information displays correctly in work history forms
+- **Testing:** E2E verified with resume upload - dates display correctly, duration calculates as "3 years, 9 months" (not NaN)
+
 ### Resume Processing Improvements (2025-10-16) ✨
 - **PDF Buffer Conversion Fix:** Fixed PDF extraction failure by converting Buffer to Uint8Array before passing to pdf-parse library
   - Error resolved: "Please provide binary data as `Uint8Array`, rather than `Buffer`"
