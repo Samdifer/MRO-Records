@@ -59,6 +59,9 @@ interface ResumeExtractionResult {
   apCertificate?: string;
   iaAuthorization?: boolean;
   employmentScope?: string;
+  roleTitle?: string;
+  dateOfHire?: string;
+  additionalDuties?: string;
 }
 
 export async function extractResumeData(text: string): Promise<ResumeExtractionResult> {
@@ -94,7 +97,10 @@ Respond with a JSON object in this exact format:
   },
   "apCertificate": "string (A&P certificate number, optional)",
   "iaAuthorization": "boolean (IA authorization status, optional)",
+  "roleTitle": "string (current or most recent job title, optional)",
+  "dateOfHire": "string (start date of current/most recent position in YYYY-MM-DD format, optional)",
   "employmentScope": "string (employment scope description, optional)",
+  "additionalDuties": "string (additional responsibilities beyond main role, optional)",
   "employmentHistory": [
     {
       "company": "string",
@@ -169,6 +175,9 @@ Respond with a JSON object in this exact format:
       apCertificate: result.apCertificate,
       iaAuthorization: result.iaAuthorization,
       employmentScope: result.employmentScope,
+      roleTitle: result.roleTitle,
+      dateOfHire: result.dateOfHire,
+      additionalDuties: result.additionalDuties,
     };
     
     // Log summary of extraction (no PII)

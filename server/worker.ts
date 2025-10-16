@@ -110,6 +110,31 @@ async function processResumeTask(task: any) {
     // Create work history form with new detailed fields
     await storage.updateProcessingTask(task.id, { progress: 85 });
     
+    // Split fullName into firstName and lastName
+    const fullName = extractedData.personalInfo.fullName;
+    const nameParts = fullName.trim().split(/\s+/);
+    const firstName = nameParts[0] || "";
+    const lastName = nameParts.length > 1 ? nameParts.slice(1).join(" ") : "";
+    
+    // Fallback: If AI didn't extract roleTitle/dateOfHire, use most recent employment entry
+    const mostRecentJob = extractedData.employmentHistory && extractedData.employmentHistory.length > 0 
+      ? extractedData.employmentHistory[0] 
+      : null;
+    
+    const roleTitle = extractedData.roleTitle || mostRecentJob?.position;
+    const dateOfHire = extractedData.dateOfHire || mostRecentJob?.startDate;
+    
+    // Fallback: If AI didn't extract additionalDuties, try to extract from responsibilities
+    let additionalDuties = extractedData.additionalDuties;
+    if (!additionalDuties && mostRecentJob?.responsibilities) {
+      // Look for keywords that indicate additional duties
+      const keywords = ['additional', 'also', 'train', 'mentor', 'review', 'supervise', 'assist'];
+      const responsibilities = mostRecentJob.responsibilities.toLowerCase();
+      if (keywords.some(keyword => responsibilities.includes(keyword))) {
+        additionalDuties = mostRecentJob.responsibilities;
+      }
+    }
+    
     const form = await storage.createWorkHistoryForm({
       userId: targetUserId!,
       status: "draft",
@@ -122,9 +147,16 @@ async function processResumeTask(task: any) {
       education: extractedData.education,
       skills: extractedData.skills,
       aiExtractedData: extractedData,
+      // Populate dedicated personal information fields
+      firstName: firstName,
+      lastName: lastName,
+      email: extractedData.personalInfo.email,
+      roleTitle: roleTitle,
+      dateOfHire: dateOfHire,
       apCertificateNumber: extractedData.apCertificate,
       iaStatus: extractedData.iaAuthorization === true ? "yes" : extractedData.iaAuthorization === false ? "no" : undefined,
       employmentScope: extractedData.employmentScope,
+      additionalDuties: additionalDuties,
     });
 
     // Create employment entries from extracted data
