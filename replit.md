@@ -77,6 +77,21 @@ This endpoint is ideal for automated testing, QA workflows, and development scen
 
 ## Recent Updates
 
+### Personal Information Fields Complete Fix (2025-10-16) ✨
+- **Critical Bug Fixed:** All 9 personal information fields now populate correctly from AI-extracted resume data
+  - **Problem:** Fields (firstName, lastName, email, roleTitle, dateOfHire, A&P certificate, IA status, employment scope, additional duties) were blank after resume upload
+  - **Root Cause:** `extractResumeData` in `server/openai.ts` was stripping out roleTitle, dateOfHire, additionalDuties when constructing validatedResult
+  - **Solution:** Updated validatedResult to preserve all AI-extracted fields (lines 181-183 in openai.ts)
+- **Worker Enhancement:** Added name splitting and fallback logic in `server/worker.ts`
+  - Split fullName into firstName/lastName using space delimiter (handles most cases)
+  - Populate ALL dedicated database columns from AI extraction
+  - Fallback logic: If AI doesn't provide roleTitle/dateOfHire/additionalDuties, extract from employmentHistory[0]
+    - roleTitle ← employmentHistory[0].position
+    - dateOfHire ← employmentHistory[0].startDate  
+    - additionalDuties ← employmentHistory[0].responsibilities (if contains keywords like "train", "mentor", "review")
+- **Data Architecture:** Personal information stored in dedicated database columns (firstName, lastName, roleTitle, dateOfHire, etc.) instead of JSONB for better querying and indexing
+- **Testing:** E2E verified - all fields populate from AI extraction with fallback safety net
+
 ### AI Prompt Date Format Fix (2025-10-16) ✨
 - **Critical Date Format Update:** Fixed AI resume prompt to output dates in YYYY-MM-DD format
   - **Problem:** HTML date inputs require YYYY-MM-DD format but AI was outputting YYYY-MM, causing blank date fields in UI
