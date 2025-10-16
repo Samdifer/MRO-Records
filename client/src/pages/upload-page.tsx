@@ -149,6 +149,13 @@ export default function UploadPage() {
     }
   };
 
+  const handleBrowseClick = () => {
+    const fileInput = document.getElementById("file-upload") as HTMLInputElement;
+    if (fileInput) {
+      fileInput.click();
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <AppHeader />
@@ -263,7 +270,12 @@ export default function UploadPage() {
                       Supports PDF, DOCX, and TXT files (max 10MB)
                     </p>
                   </div>
-                  <Button type="button" disabled={uploading} data-testid="button-browse-files">
+                  <Button 
+                    type="button" 
+                    disabled={uploading} 
+                    onClick={handleBrowseClick}
+                    data-testid="button-browse-files"
+                  >
                     {uploading ? "Uploading..." : "Browse Files"}
                   </Button>
                 </label>
