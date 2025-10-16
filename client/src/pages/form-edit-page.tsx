@@ -72,10 +72,16 @@ function AircraftExperienceSection({
 
   const updateEntryMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<AircraftExperienceEntry> }) => {
-      return await apiRequest("PATCH", `${apiEndpoint}/${id}`, { ...data, formId });
+      const res = await apiRequest("PATCH", `${apiEndpoint}/${id}`, { ...data, formId });
+      return await res.json();
     },
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: [apiEndpoint, formId] });
+    onSuccess: (updatedEntry: AircraftExperienceEntry, variables) => {
+      queryClient.setQueryData([apiEndpoint, formId], (old: AircraftExperienceEntry[] | undefined) => {
+        if (!old) return old;
+        return old.map(entry => 
+          entry.id === updatedEntry.id ? updatedEntry : entry
+        );
+      });
       setLocalEntries((prev) => {
         const next = { ...prev };
         delete next[variables.id];
@@ -269,10 +275,16 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
 
   const updateEntryMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<EmploymentEntry> }) => {
-      return await apiRequest("PATCH", `/api/employment-entries/${id}`, { ...data, formId });
+      const res = await apiRequest("PATCH", `/api/employment-entries/${id}`, { ...data, formId });
+      return await res.json();
     },
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/employment-entries", formId] });
+    onSuccess: (updatedEntry: EmploymentEntry, variables) => {
+      queryClient.setQueryData(["/api/employment-entries", formId], (old: EmploymentEntry[] | undefined) => {
+        if (!old) return old;
+        return old.map(entry => 
+          entry.id === updatedEntry.id ? updatedEntry : entry
+        );
+      });
       setLocalEntries((prev) => {
         const next = { ...prev };
         delete next[variables.id];
@@ -519,10 +531,11 @@ export default function FormEditPage() {
 
   const updateFormMutation = useMutation({
     mutationFn: async (data: Partial<WorkHistoryForm>) => {
-      return await apiRequest("PATCH", `/api/forms/${id}`, data);
+      const res = await apiRequest("PATCH", `/api/forms/${id}`, data);
+      return await res.json();
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/forms", id] });
+    onSuccess: (updatedForm: WorkHistoryForm) => {
+      queryClient.setQueryData(["/api/forms", id], updatedForm);
       setSaveStatus("saved");
       setTimeout(() => setSaveStatus("idle"), 2000);
     },
