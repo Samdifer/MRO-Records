@@ -1,6 +1,6 @@
 import { storage } from "./storage";
 import { objectStorage } from "./objectStorage";
-import { extractTextFromDocument, findMatchingUser } from "./documentProcessor";
+import { extractTextFromDocument } from "./documentProcessor";
 import { extractResumeData, mapTrainingDocument } from "./openai";
 
 const POLL_INTERVAL = 10000; // 10 seconds
@@ -98,17 +98,17 @@ async function processResumeTask(task: any) {
       throw new Error('AI extraction failed: Missing personal information or name');
     }
 
-    // Find matching user
+    // Validate that task has a user ID (must be from authenticated upload)
+    if (!task.userId) {
+      throw new Error('Cannot process resume: No user ID associated with upload. Please re-upload the document.');
+    }
+
+    // Always use the logged-in user's ID (no fuzzy matching)
     await storage.updateProcessingTask(task.id, { progress: 70 });
-    const allUsers = await storage.getAllUsers();
-    const matchResult = await findMatchingUser(
-      extractedData.personalInfo.fullName,
-      allUsers
-    );
+    const targetUserId = task.userId;
 
     // Create work history form with new detailed fields
     await storage.updateProcessingTask(task.id, { progress: 85 });
-    const targetUserId = matchResult.matchedUserId || task.userId;
     
     const form = await storage.createWorkHistoryForm({
       userId: targetUserId!,
@@ -205,8 +205,6 @@ async function processResumeTask(task: any) {
     // Update resume upload
     await storage.updateResumeUpload(resumeUpload.id, {
       processingStatus: "completed",
-      matchStatus: matchResult.matchStatus as any,
-      matchScore: matchResult.matchScore,
       workHistoryFormId: form.id,
     });
 

@@ -357,7 +357,7 @@ export default function UploadPage() {
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-primary mt-0.5">•</span>
-                <span>Fuzzy name matching (85%+ similarity) helps associate documents with existing users</span>
+                <span>Extracted data will be applied to your account regardless of the name in the document</span>
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-primary mt-0.5">•</span>
