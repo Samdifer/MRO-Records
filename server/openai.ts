@@ -158,9 +158,9 @@ Respond with a JSON object in this exact format:
 
     const result = JSON.parse(response.choices[0].message.content || "{}");
     
-    // Validate and provide defaults for missing fields
+    // Validate and provide defaults for missing fields (except personalInfo which is required)
     const validatedResult: ResumeExtractionResult = {
-      personalInfo: result.personalInfo || { fullName: "Unknown" },
+      personalInfo: result.personalInfo, // No default - this is required and will be validated by worker
       employmentHistory: Array.isArray(result.employmentHistory) ? result.employmentHistory : [],
       aircraftExperience: Array.isArray(result.aircraftExperience) ? result.aircraftExperience : [],
       certifications: Array.isArray(result.certifications) ? result.certifications : [],
@@ -171,8 +171,13 @@ Respond with a JSON object in this exact format:
       employmentScope: result.employmentScope,
     };
     
-    // Log the raw response for debugging
-    console.log('OpenAI raw response:', response.choices[0].message.content?.substring(0, 500));
+    // Log summary of extraction (no PII)
+    console.log('OpenAI extraction summary:', {
+      hasPersonalInfo: !!result.personalInfo,
+      employmentCount: validatedResult.employmentHistory.length,
+      aircraftCount: validatedResult.aircraftExperience.length,
+      certificationCount: validatedResult.certifications.length
+    });
     
     return validatedResult;
   } catch (error: any) {
