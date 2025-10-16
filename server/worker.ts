@@ -147,10 +147,16 @@ async function processResumeTask(task: any) {
     }
 
     // Create aircraft experience entries from extracted data
-    if (extractedData.aircraftExperience) {
-      const airframeEntries = extractedData.aircraftExperience.filter(exp => exp.type === 'airframe');
-      const powerplantEntries = extractedData.aircraftExperience.filter(exp => exp.type === 'powerplant');
-      const avionicsEntries = extractedData.aircraftExperience.filter(exp => exp.type === 'avionics');
+    if (extractedData.aircraftExperience && extractedData.aircraftExperience.length > 0) {
+      console.log(`Processing ${extractedData.aircraftExperience.length} aircraft experience entries:`, 
+        extractedData.aircraftExperience.map(exp => ({ type: exp.type, make: exp.make, model: exp.model })));
+      
+      // Normalize type to lowercase for case-insensitive matching
+      const airframeEntries = extractedData.aircraftExperience.filter(exp => exp.type?.toLowerCase() === 'airframe');
+      const powerplantEntries = extractedData.aircraftExperience.filter(exp => exp.type?.toLowerCase() === 'powerplant');
+      const avionicsEntries = extractedData.aircraftExperience.filter(exp => exp.type?.toLowerCase() === 'avionics');
+
+      console.log(`Filtered: ${airframeEntries.length} airframe, ${powerplantEntries.length} powerplant, ${avionicsEntries.length} avionics`);
 
       for (let i = 0; i < airframeEntries.length; i++) {
         const exp = airframeEntries[i];
