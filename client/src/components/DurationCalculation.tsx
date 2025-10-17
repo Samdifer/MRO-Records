@@ -157,7 +157,7 @@ export function DurationCalculation({
         {hasEmploymentHistory && employmentEntries.map((employment) => {
           const duration = calculateDurationInMonths(employment.startDate, employment.endDate);
           return (
-            <div key={employment.id} className="flex items-start space-x-2">
+            <div key={employment.id} className="flex items-center space-x-2">
               <Checkbox
                 id={`employment-${employment.id}`}
                 checked={localSelectedIds.includes(employment.id)}
@@ -165,13 +165,13 @@ export function DurationCalculation({
                 disabled={localUseManual}
                 data-testid={`checkbox-employment-${employment.id}`}
               />
-              <div className="flex-1">
+              <div className="flex-1 flex items-center justify-between gap-2">
                 <Label htmlFor={`employment-${employment.id}`} className="cursor-pointer text-sm font-normal">
                   {employment.companyName || "Unnamed Company"}
                 </Label>
-                <p className="text-xs text-muted-foreground mt-0.5">
+                <span className="text-xs text-muted-foreground whitespace-nowrap">
                   {formatDuration(duration)}
-                </p>
+                </span>
               </div>
             </div>
           );

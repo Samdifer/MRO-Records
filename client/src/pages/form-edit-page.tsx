@@ -450,6 +450,17 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
                 />
               </div>
 
+              {(effectiveEntry.startDate || effectiveEntry.endDate) && (
+                <div className="space-y-2 flex items-end">
+                  <div className="text-sm">
+                    <span className="text-muted-foreground">Duration: </span>
+                    <span className="font-medium" data-testid={`text-duration-${entry.id}`}>
+                      {calculateDuration(effectiveEntry.startDate, effectiveEntry.endDate)}
+                    </span>
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-2 md:col-span-2">
                 <Label>Responsibilities</Label>
                 <Textarea
@@ -472,17 +483,6 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
                   Full-time position
                 </Label>
               </div>
-
-              {(effectiveEntry.startDate || effectiveEntry.endDate) && (
-                <div className="flex items-center">
-                  <div className="text-sm">
-                    <span className="text-muted-foreground">Duration: </span>
-                    <span className="font-medium" data-testid={`text-duration-${entry.id}`}>
-                      {calculateDuration(effectiveEntry.startDate, effectiveEntry.endDate)}
-                    </span>
-                  </div>
-                </div>
-              )}
             </div>
           </div>
         );
