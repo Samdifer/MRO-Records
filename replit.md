@@ -27,6 +27,7 @@ The frontend is built with React + Vite, utilizing Material Design 3 for a moder
 - **Unified Upload Center:** Supports resume and training document uploads (PDF, DOCX, TXT).
 - **Work History Forms:** Comprehensive KA-310/TR-1005 forms with personal, employment, and detailed experience sections.
   - **Duration Calculation System:** Integrated duration calculator for airframe, powerplant, and avionics experience. Users can select employment periods or enter manual durations. Replaced legacy Years/Months Experience fields.
+  - **Date Normalization:** All employment dates are automatically normalized to YYYY-MM-DD format. AI-extracted dates in YYYY-MM format are converted to YYYY-MM-01 (first day of month) to ensure proper display in HTML date inputs.
 - **Admin Panel:** User management, processing queue monitoring, and AI prompt management.
 - **AI Extraction:** Enhanced AI for detailed employment and aircraft experience data extraction from documents.
 - **Personal & Team Dashboards:** For tracking progress and analytics.

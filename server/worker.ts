@@ -7,6 +7,44 @@ const POLL_INTERVAL = 10000; // 10 seconds
 const CLEANUP_INTERVAL = 600000; // 10 minutes
 let isProcessing = false;
 
+/**
+ * Normalize date to YYYY-MM-DD format for HTML date inputs
+ * Converts YYYY-MM to YYYY-MM-01 (first day of month)
+ * Leaves YYYY-MM-DD as-is
+ * Returns undefined for invalid dates
+ */
+function normalizeDateForStorage(dateStr: string | undefined): string | undefined {
+  if (!dateStr) return undefined;
+  
+  // Trim whitespace
+  const trimmed = dateStr.trim();
+  
+  // If already in YYYY-MM-DD format, return as-is
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return trimmed;
+  }
+  
+  // If in YYYY-MM format, add -01 for first day of month
+  if (/^\d{4}-\d{2}$/.test(trimmed)) {
+    return `${trimmed}-01`;
+  }
+  
+  // If other format, try to parse and convert
+  try {
+    const date = new Date(trimmed);
+    if (!isNaN(date.getTime())) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+  } catch (e) {
+    console.warn(`Could not parse date: ${dateStr}`);
+  }
+  
+  return undefined;
+}
+
 export async function startProcessingWorker() {
   console.log("Background processing worker started");
   
@@ -129,7 +167,7 @@ async function processResumeTask(task: any) {
       : null;
     
     const roleTitle = extractedData.roleTitle || mostRecentJob?.position;
-    const dateOfHire = extractedData.dateOfHire || mostRecentJob?.startDate;
+    const dateOfHire = normalizeDateForStorage(extractedData.dateOfHire || mostRecentJob?.startDate);
     
     // Fallback: If AI didn't extract additionalDuties, try to extract from responsibilities
     let additionalDuties = extractedData.additionalDuties;
@@ -177,8 +215,8 @@ async function processResumeTask(task: any) {
         entryNumber: i + 1,
         companyName: emp.company,
         positionTitle: emp.position,
-        startDate: emp.startDate,
-        endDate: emp.endDate,
+        startDate: normalizeDateForStorage(emp.startDate),
+        endDate: normalizeDateForStorage(emp.endDate),
         responsibilities: emp.responsibilities,
         operationCategory: emp.operationCategory || undefined, // Don't pass empty string
         workAddress: emp.workAddress,
