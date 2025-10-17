@@ -22,14 +22,25 @@ import type {
 
 type AircraftExperienceEntry = AirframeExperience | PowerplantExperience | AvionicsExperience;
 
-const MAINTENANCE_TYPES = [
-  "Inspection",
-  "Repair",
-  "Overhaul",
-  "Modification",
-  "Preventive Maintenance",
-  "Troubleshooting"
-];
+const AIRFRAME_APPLICABLE_EXPERIENCE = {
+  sheetMetalRepair: "Sheet Metal Repair",
+  engineRuns: "Engine Runs",
+  taxi: "Taxi",
+  hasFactoryTraining: "Factory Training"
+};
+
+const POWERPLANT_APPLICABLE_EXPERIENCE = {
+  hotSectionInspection: "Hot Section Inspection",
+  hasFactoryTraining: "Factory Training"
+};
+
+const AVIONICS_APPLICABLE_EXPERIENCE = {
+  far91Checks: "FAR 91.411/413 Checks",
+  rvsm: "RVSM",
+  installer: "Installer",
+  lineMaintenance: "Line Maintenance/Troubleshooting",
+  hasFactoryTraining: "Factory Training"
+};
 
 function AircraftExperienceSection({ 
   formId, 
@@ -47,12 +58,18 @@ function AircraftExperienceSection({
   const [localEntries, setLocalEntries] = useState<Record<string, Partial<AircraftExperienceEntry>>>({});
 
   const fieldNames = {
-    airframe: { make: "aircraftMake", model: "aircraftModel" },
-    powerplant: { make: "powerplantMake", model: "powerplantModel" },
-    avionics: { make: "avionicsMake", model: "avionicsModel" },
+    airframe: { make: "aircraftMake", model: "aircraftModel", series: "aircraftSeries" },
+    powerplant: { make: "powerplantMake", model: "powerplantModel", series: "powerplantSeries" },
+    avionics: { make: "avionicsMake", model: "avionicsModel", series: "avionicsSeries" },
   };
 
   const fields = fieldNames[type];
+  
+  const applicableExperience = type === "airframe" 
+    ? AIRFRAME_APPLICABLE_EXPERIENCE 
+    : type === "powerplant" 
+    ? POWERPLANT_APPLICABLE_EXPERIENCE 
+    : AVIONICS_APPLICABLE_EXPERIENCE;
 
   const createEntryMutation = useMutation({
     mutationFn: async () => {
@@ -109,15 +126,6 @@ function AircraftExperienceSection({
     [updateEntryMutation]
   );
 
-  const toggleMaintenanceType = (entryId: string, currentTypes: string[] | null, typeToToggle: string) => {
-    const localEntry = localEntries[entryId];
-    const effectiveTypes = localEntry?.maintenanceTypes ?? currentTypes ?? [];
-    const newTypes = effectiveTypes.includes(typeToToggle)
-      ? effectiveTypes.filter(t => t !== typeToToggle)
-      : [...effectiveTypes, typeToToggle];
-    debouncedSave(entryId, { maintenanceTypes: newTypes } as any);
-  };
-
   const getEffectiveEntry = (entry: AircraftExperienceEntry) => {
     const local = localEntries[entry.id];
     return local ? { ...entry, ...local } : entry;
@@ -147,7 +155,7 @@ function AircraftExperienceSection({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="space-y-2">
                 <Label>Make</Label>
                 <Input
@@ -165,6 +173,16 @@ function AircraftExperienceSection({
                   onChange={(e) => debouncedSave(entry.id, { [fields.model]: e.target.value } as any)}
                   placeholder={`Enter ${type} model`}
                   data-testid={`input-model-${entry.id}`}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label>Series</Label>
+                <Input
+                  value={(effectiveEntry as any)[fields.series] || ""}
+                  onChange={(e) => debouncedSave(entry.id, { [fields.series]: e.target.value } as any)}
+                  placeholder={`Enter ${type} series`}
+                  data-testid={`input-series-${entry.id}`}
                 />
               </div>
 
@@ -191,47 +209,23 @@ function AircraftExperienceSection({
                 />
               </div>
 
-              <div className="space-y-2 md:col-span-2">
-                <Label>Maintenance Types</Label>
+              <div className="space-y-2 md:col-span-3">
+                <Label>Applicable Experience</Label>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mt-2">
-                  {MAINTENANCE_TYPES.map((mType) => (
-                    <div key={mType} className="flex items-center space-x-2">
+                  {Object.entries(applicableExperience).map(([key, label]) => (
+                    <div key={key} className="flex items-center space-x-2">
                       <Checkbox
-                        id={`${entry.id}-${mType}`}
-                        checked={(effectiveEntry.maintenanceTypes || []).includes(mType)}
-                        onCheckedChange={() => toggleMaintenanceType(entry.id, entry.maintenanceTypes, mType)}
-                        data-testid={`checkbox-maintenance-${entry.id}-${mType}`}
+                        id={`${entry.id}-${key}`}
+                        checked={(effectiveEntry as any)[key] || false}
+                        onCheckedChange={(checked) => debouncedSave(entry.id, { [key]: checked as boolean } as any)}
+                        data-testid={`checkbox-${key}-${entry.id}`}
                       />
-                      <Label htmlFor={`${entry.id}-${mType}`} className="cursor-pointer text-sm">
-                        {mType}
+                      <Label htmlFor={`${entry.id}-${key}`} className="cursor-pointer text-sm">
+                        {label}
                       </Label>
                     </div>
                   ))}
                 </div>
-              </div>
-
-              <div className="flex items-center space-x-2">
-                <Checkbox
-                  id={`documented-${entry.id}`}
-                  checked={effectiveEntry.hasDocumentedTraining || false}
-                  onCheckedChange={(checked) => debouncedSave(entry.id, { hasDocumentedTraining: checked as boolean } as any)}
-                  data-testid={`checkbox-documented-${entry.id}`}
-                />
-                <Label htmlFor={`documented-${entry.id}`} className="cursor-pointer">
-                  Documented Training
-                </Label>
-              </div>
-
-              <div className="flex items-center space-x-2">
-                <Checkbox
-                  id={`factory-${entry.id}`}
-                  checked={effectiveEntry.hasFactoryTraining || false}
-                  onCheckedChange={(checked) => debouncedSave(entry.id, { hasFactoryTraining: checked as boolean } as any)}
-                  data-testid={`checkbox-factory-${entry.id}`}
-                />
-                <Label htmlFor={`factory-${entry.id}`} className="cursor-pointer">
-                  Factory Training
-                </Label>
               </div>
             </div>
           </div>
