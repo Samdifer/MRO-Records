@@ -434,16 +434,16 @@ export default function UploadPage() {
             <AlertDialogDescription>
               Processing this document will replace your current work history form and all associated data 
               (employment entries, aircraft experience, etc.). This action cannot be undone.
-              {activeForm && (
-                <div className="mt-3 p-3 bg-muted rounded-md">
-                  <p className="text-sm font-medium">Current active form:</p>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    {activeForm.firstName} {activeForm.lastName}
-                    {activeForm.dateOfHire && ` • Hired: ${new Date(activeForm.dateOfHire).toLocaleDateString()}`}
-                  </p>
-                </div>
-              )}
             </AlertDialogDescription>
+            {activeForm && (
+              <div className="mt-3 p-3 bg-muted rounded-md">
+                <p className="text-sm font-medium">Current active form:</p>
+                <p className="text-sm text-muted-foreground mt-1">
+                  {activeForm.firstName} {activeForm.lastName}
+                  {activeForm.dateOfHire && ` • Hired: ${new Date(activeForm.dateOfHire).toLocaleDateString()}`}
+                </p>
+              </div>
+            )}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={handleCancelUpload} data-testid="button-cancel-upload">

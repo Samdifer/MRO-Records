@@ -190,7 +190,7 @@ export function DocumentsTable({ documents, onDocumentDeleted, onProcessingStart
                 <TableCell>
                   {doc.task && doc.task.status === "processing" && (
                     <div className="flex items-center gap-2 min-w-32">
-                      <Progress value={doc.task.progress} className="h-2" data-testid={`progress-${doc.id}`} />
+                      <Progress value={doc.task.progress} className="h-2 progress-processing" data-testid={`progress-${doc.id}`} />
                       <span className="text-xs text-muted-foreground whitespace-nowrap">
                         {doc.task.progress}%
                       </span>
