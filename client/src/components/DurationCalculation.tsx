@@ -68,14 +68,6 @@ export function DurationCalculation({
       });
     }
 
-    console.log('[DurationCalculation] useEffect triggered:', {
-      localUseManual,
-      localManualYears,
-      localManualMonths,
-      totalMonths,
-      timestamp: new Date().toISOString()
-    });
-
     onDurationChangeRef.current({
       selectedEmploymentIds: localSelectedIds,
       includeCurrentEmployment: localIncludeCurrent,

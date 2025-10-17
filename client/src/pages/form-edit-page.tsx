@@ -120,15 +120,10 @@ function AircraftExperienceSection({
     (() => {
       const timeouts: Record<string, NodeJS.Timeout> = {};
       return (id: string, data: Partial<AircraftExperienceEntry>) => {
-        console.log('[AirframeExperience] debouncedSave called:', { id, data, timestamp: new Date().toISOString() });
         setLocalEntries((prev) => ({ ...prev, [id]: { ...prev[id], ...data } }));
-        if (timeouts[id]) {
-          console.log('[AirframeExperience] Clearing previous timeout for:', id);
-          clearTimeout(timeouts[id]);
-        }
+        if (timeouts[id]) clearTimeout(timeouts[id]);
         setSaveStatus((prev) => ({ ...prev, [id]: "saving" }));
         timeouts[id] = setTimeout(() => {
-          console.log('[AirframeExperience] Sending PATCH request after debounce:', { id, data, timestamp: new Date().toISOString() });
           updateEntryMutation.mutate({ id, data });
         }, 300);
       };
@@ -193,29 +188,6 @@ function AircraftExperienceSection({
                   onChange={(e) => debouncedSave(entry.id, { [fields.series]: e.target.value } as any)}
                   placeholder={`Enter ${type} series`}
                   data-testid={`input-series-${entry.id}`}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label>Years Experience</Label>
-                <Input
-                  type="number"
-                  min="0"
-                  value={effectiveEntry.yearsExperience || 0}
-                  onChange={(e) => debouncedSave(entry.id, { yearsExperience: parseInt(e.target.value) || 0 } as any)}
-                  data-testid={`input-years-${entry.id}`}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label>Months Experience</Label>
-                <Input
-                  type="number"
-                  min="0"
-                  max="11"
-                  value={effectiveEntry.monthsExperience || 0}
-                  onChange={(e) => debouncedSave(entry.id, { monthsExperience: parseInt(e.target.value) || 0 } as any)}
-                  data-testid={`input-months-${entry.id}`}
                 />
               </div>
 
