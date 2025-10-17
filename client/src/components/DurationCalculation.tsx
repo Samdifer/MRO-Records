@@ -133,7 +133,7 @@ export function DurationCalculation({
 
       <div className="space-y-3">
         {hasCurrentEmployment && (
-          <div className="flex items-start space-x-2">
+          <div className="flex items-center space-x-2">
             <Checkbox
               id="current-employment"
               checked={localIncludeCurrent}
@@ -141,14 +141,14 @@ export function DurationCalculation({
               disabled={localUseManual}
               data-testid="checkbox-current-employment"
             />
-            <div className="flex-1">
+            <div className="flex-1 flex items-center gap-2">
               <Label htmlFor="current-employment" className="cursor-pointer text-sm font-normal">
                 Current Employment (Elevate MRO)
               </Label>
               {currentEmploymentHireDate && (
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  {formatDuration(calculateDurationInMonths(currentEmploymentHireDate, null))}
-                </p>
+                <span className="text-xs text-muted-foreground">
+                  ({formatDuration(calculateDurationInMonths(currentEmploymentHireDate, null))})
+                </span>
               )}
             </div>
           </div>
@@ -165,12 +165,12 @@ export function DurationCalculation({
                 disabled={localUseManual}
                 data-testid={`checkbox-employment-${employment.id}`}
               />
-              <div className="flex-1 flex items-center justify-between gap-2">
+              <div className="flex-1 flex items-center gap-2">
                 <Label htmlFor={`employment-${employment.id}`} className="cursor-pointer text-sm font-normal">
                   {employment.companyName || "Unnamed Company"}
                 </Label>
                 <span className="text-xs text-muted-foreground whitespace-nowrap">
-                  {formatDuration(duration)}
+                  ({formatDuration(duration)})
                 </span>
               </div>
             </div>
