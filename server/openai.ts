@@ -160,8 +160,11 @@ Respond with a JSON object in this exact format:
 }`;
 
   try {
+    // Try gpt-4-turbo as a fallback if gpt-5 has issues
+    const model = "gpt-4-turbo";
+    console.log(`Calling OpenAI API with model: ${model}`);
     const response = await openai.chat.completions.create({
-      model: "gpt-5",
+      model: model,
       messages: [
         {
           role: "system",
@@ -173,10 +176,13 @@ Respond with a JSON object in this exact format:
         },
       ],
       response_format: { type: "json_object" },
-      max_completion_tokens: 8192,
+      max_completion_tokens: 4096,
     });
 
+    console.log('OpenAI API response received. Finish reason:', response.choices[0].finish_reason);
     const rawContent = response.choices[0].message.content || "{}";
+    console.log('Raw response preview (first 200 chars):', rawContent.substring(0, 200));
+    
     const result = JSON.parse(rawContent);
     
     // Enhanced logging to diagnose extraction issues
@@ -262,8 +268,9 @@ Respond with a JSON array of mappings in this format:
 Only include items that are explicitly mentioned or clearly indicated as completed in the training document.`;
 
   try {
+    const model = "gpt-4-turbo";
     const response = await openai.chat.completions.create({
-      model: "gpt-5",
+      model: model,
       messages: [
         {
           role: "system",
@@ -275,7 +282,7 @@ Only include items that are explicitly mentioned or clearly indicated as complet
         },
       ],
       response_format: { type: "json_object" },
-      max_completion_tokens: 8192,
+      max_completion_tokens: 4096,
     });
 
     const result = JSON.parse(response.choices[0].message.content || '{"mappings": []}');
