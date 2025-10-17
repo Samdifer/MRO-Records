@@ -1,5 +1,6 @@
 import { AppHeader } from "@/components/app-header";
 import { useAuth } from "@/hooks/use-auth";
+import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
@@ -15,18 +16,29 @@ import {
 export default function DashboardPage() {
   const { user } = useAuth();
 
-  // Placeholder data
-  const stats = {
+  // Fetch dashboard stats
+  const { data: stats = {
     totalCertifications: 0,
     activeCertifications: 0,
     experienceYears: 0,
+    experienceText: "0 years",
     trainingCompletion: 0,
     formsCompleted: 0,
     totalForms: 0,
-  };
+  }, isLoading } = useQuery<{
+    totalCertifications: number;
+    activeCertifications: number;
+    experienceYears: number;
+    experienceText: string;
+    trainingCompletion: number;
+    formsCompleted: number;
+    totalForms: number;
+  }>({
+    queryKey: ["/api/dashboard/stats"],
+  });
 
-  const recentCertifications = [];
-  const recentForms = [];
+  const recentCertifications: any[] = [];
+  const recentForms: any[] = [];
 
   return (
     <div className="min-h-screen bg-background">
@@ -49,8 +61,9 @@ export default function DashboardPage() {
                 <Badge 
                   variant="secondary" 
                   className="bg-primary-foreground/10 text-primary-foreground border-primary-foreground/20 text-base px-4 py-2"
+                  data-testid="badge-experience"
                 >
-                  {stats.experienceYears} Years Experience
+                  {stats.experienceText} Experience
                 </Badge>
               </div>
             </CardHeader>

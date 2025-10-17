@@ -1049,6 +1049,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ===== Dashboard Stats =====
+  
+  app.get("/api/dashboard/stats", isAuthenticated, async (req, res, next) => {
+    try {
+      const userId = req.user!.id;
+      
+      // Get user's work history forms
+      const forms = await storage.getWorkHistoryFormsByUser(userId);
+      
+      // Calculate total years of experience
+      let totalMonths = 0;
+      
+      for (const form of forms) {
+        // Get employment entries for this form
+        const employmentEntries = await storage.getEmploymentEntriesByForm(form.id);
+        
+        // Sum up all employment entry durations
+        for (const entry of employmentEntries) {
+          if (entry.startDate) {
+            const start = new Date(entry.startDate);
+            const end = entry.endDate ? new Date(entry.endDate) : new Date();
+            
+            if (!isNaN(start.getTime()) && !isNaN(end.getTime())) {
+              const months = (end.getFullYear() - start.getFullYear()) * 12 + 
+                           (end.getMonth() - start.getMonth());
+              totalMonths += Math.max(0, months);
+            }
+          }
+        }
+        
+        // Add current tenure at Elevate MRO (from dateOfHire to today)
+        if (form.dateOfHire) {
+          const hireDate = new Date(form.dateOfHire);
+          const today = new Date();
+          
+          if (!isNaN(hireDate.getTime())) {
+            const tenureMonths = (today.getFullYear() - hireDate.getFullYear()) * 12 + 
+                               (today.getMonth() - hireDate.getMonth());
+            totalMonths += Math.max(0, tenureMonths);
+          }
+        }
+      }
+      
+      // Convert to years and months
+      const years = Math.floor(totalMonths / 12);
+      const months = totalMonths % 12;
+      
+      // Format as readable string
+      const experienceText = months > 0 
+        ? `${years} years, ${months} months`
+        : `${years} years`;
+      
+      res.json({
+        totalCertifications: 0,
+        activeCertifications: 0,
+        experienceYears: years,
+        experienceText,
+        trainingCompletion: 0,
+        formsCompleted: forms.filter(f => f.status === "completed").length,
+        totalForms: forms.length,
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
