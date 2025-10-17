@@ -88,6 +88,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/work-history/active", isAuthenticated, async (req, res, next) => {
+    try {
+      const activeForm = await storage.getActiveWorkHistoryForm(req.user!.id);
+      if (!activeForm) {
+        return res.status(404).json({ error: "No active work history form found" });
+      }
+      res.json(activeForm);
+    } catch (error) {
+      next(error);
+    }
+  });
+
   // ===== Employment Entry Routes =====
 
   app.get("/api/employment-entries/:formId", isAuthenticated, async (req, res, next) => {

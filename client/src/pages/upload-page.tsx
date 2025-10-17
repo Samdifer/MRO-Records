@@ -11,6 +11,16 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { DocumentsTable } from "@/components/documents-table";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function UploadPage() {
   const [documentType, setDocumentType] = useState<"resume" | "training">("resume");
@@ -18,6 +28,8 @@ export default function UploadPage() {
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadStatus, setUploadStatus] = useState<"idle" | "uploading" | "success" | "error">("idle");
+  const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
   const { toast } = useToast();
 
   // Fetch uploaded documents
@@ -30,6 +42,11 @@ export default function UploadPage() {
       );
       return hasProcessing ? 2000 : false;
     },
+  });
+
+  // Check if user has an active work history form
+  const { data: activeForm } = useQuery<any>({
+    queryKey: ["/api/work-history/active"],
   });
 
   const uploadMutation = useMutation({
@@ -130,7 +147,14 @@ export default function UploadPage() {
         });
         return;
       }
-      uploadMutation.mutate(file);
+      
+      // For resume uploads, show confirmation if there's an active form
+      if (documentType === "resume" && activeForm) {
+        setPendingFile(file);
+        setShowConfirmDialog(true);
+      } else {
+        uploadMutation.mutate(file);
+      }
     }
   };
 
@@ -145,8 +169,30 @@ export default function UploadPage() {
         });
         return;
       }
-      uploadMutation.mutate(file);
+      
+      // For resume uploads, show confirmation if there's an active form
+      if (documentType === "resume" && activeForm) {
+        setPendingFile(file);
+        setShowConfirmDialog(true);
+      } else {
+        uploadMutation.mutate(file);
+      }
     }
+    // Reset file input
+    e.target.value = '';
+  };
+
+  const handleConfirmUpload = () => {
+    if (pendingFile) {
+      uploadMutation.mutate(pendingFile);
+      setPendingFile(null);
+    }
+    setShowConfirmDialog(false);
+  };
+
+  const handleCancelUpload = () => {
+    setPendingFile(null);
+    setShowConfirmDialog(false);
   };
 
   const handleBrowseClick = () => {
@@ -371,6 +417,36 @@ export default function UploadPage() {
           </div>
         </div>
       </main>
+
+      {/* Confirmation Dialog */}
+      <AlertDialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
+        <AlertDialogContent data-testid="dialog-confirm-upload">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Overwrite Existing Work History?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Processing this document will replace your current work history form and all associated data 
+              (employment entries, aircraft experience, etc.). This action cannot be undone.
+              {activeForm && (
+                <div className="mt-3 p-3 bg-muted rounded-md">
+                  <p className="text-sm font-medium">Current active form:</p>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    {activeForm.firstName} {activeForm.lastName}
+                    {activeForm.dateOfHire && ` • Hired: ${new Date(activeForm.dateOfHire).toLocaleDateString()}`}
+                  </p>
+                </div>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={handleCancelUpload} data-testid="button-cancel-upload">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmUpload} data-testid="button-confirm-upload">
+              Process & Overwrite
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
