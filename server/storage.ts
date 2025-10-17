@@ -51,7 +51,7 @@ import {
   emailVerifications,
   aiPrompts
 } from "@shared/schema";
-import { eq, desc, and } from "drizzle-orm";
+import { eq, desc, and, sql, lt } from "drizzle-orm";
 
 const MemoryStore = createMemoryStore(session);
 
@@ -485,11 +485,13 @@ export class DatabaseStorage implements IStorage {
 
   async cleanupExpiredVerifications(): Promise<void> {
     // Delete expired and unverified codes
-    await db.execute(db.sql`
-      DELETE FROM ${emailVerifications}
-      WHERE ${emailVerifications.verified} = false
-      AND ${emailVerifications.expiresAt} < NOW()
-    `);
+    await db.delete(emailVerifications)
+      .where(
+        and(
+          eq(emailVerifications.verified, false),
+          lt(emailVerifications.expiresAt, sql`NOW()`)
+        )
+      );
   }
 
   // AI Prompt operations

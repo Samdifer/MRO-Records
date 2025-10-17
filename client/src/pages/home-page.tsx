@@ -8,7 +8,6 @@ import {
   FileText, 
   BarChart3, 
   CheckSquare,
-  Clock,
   TrendingUp,
   Users
 } from "lucide-react";
@@ -47,12 +46,6 @@ export default function HomePage() {
     },
   ];
 
-  const stats = [
-    { label: "Forms", value: "0", icon: FileText, color: "bg-primary/10 text-primary" },
-    { label: "Pending", value: "0", icon: Clock, color: "bg-chart-3/10 text-chart-3" },
-    { label: "Completed", value: "0", icon: CheckSquare, color: "bg-chart-2/10 text-chart-2" },
-  ];
-
   return (
     <div className="min-h-screen bg-background">
       <AppHeader />
@@ -67,28 +60,6 @@ export default function HomePage() {
             <p className="text-lg text-muted-foreground">
               Manage your aviation maintenance work history and training records
             </p>
-          </div>
-
-          {/* Stats Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {stats.map((stat) => {
-              const Icon = stat.icon;
-              return (
-                <Card key={stat.label} className="hover-elevate transition-all duration-200">
-                  <CardContent className="p-6">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-sm text-muted-foreground mb-1">{stat.label}</p>
-                        <p className="text-3xl font-medium">{stat.value}</p>
-                      </div>
-                      <div className={`h-12 w-12 rounded-lg ${stat.color} flex items-center justify-center`}>
-                        <Icon className="h-6 w-6" />
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
           </div>
 
           {/* Quick Actions */}
