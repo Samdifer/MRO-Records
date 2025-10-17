@@ -104,11 +104,7 @@ function AircraftExperienceSection({
           entry.id === updatedEntry.id ? updatedEntry : entry
         );
       });
-      setLocalEntries((prev) => {
-        const next = { ...prev };
-        delete next[variables.id];
-        return next;
-      });
+      // Don't clear local state - let it persist for smooth typing
       setSaveStatus((prev) => ({ ...prev, [variables.id]: "saved" }));
       setTimeout(() => {
         setSaveStatus((prev) => ({ ...prev, [variables.id]: "idle" }));
@@ -294,11 +290,7 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
           entry.id === updatedEntry.id ? updatedEntry : entry
         );
       });
-      setLocalEntries((prev) => {
-        const next = { ...prev };
-        delete next[variables.id];
-        return next;
-      });
+      // Don't clear local state - let it persist for smooth typing
       setSaveStatus((prev) => ({ ...prev, [variables.id]: "saved" }));
       setTimeout(() => {
         setSaveStatus((prev) => ({ ...prev, [variables.id]: "idle" }));
