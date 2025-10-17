@@ -173,7 +173,21 @@ Respond with a JSON object in this exact format:
       max_completion_tokens: 8192,
     });
 
-    const result = JSON.parse(response.choices[0].message.content || "{}");
+    const rawContent = response.choices[0].message.content || "{}";
+    const result = JSON.parse(rawContent);
+    
+    // Enhanced logging to diagnose extraction issues
+    console.log('OpenAI extraction raw response length:', rawContent.length);
+    console.log('OpenAI extraction parsed keys:', Object.keys(result));
+    
+    // Check if personalInfo exists and has required fields
+    if (!result.personalInfo) {
+      console.error('OpenAI extraction error: Missing personalInfo in response');
+      console.error('Response structure:', JSON.stringify(result, null, 2).substring(0, 500));
+    } else if (!result.personalInfo.fullName) {
+      console.error('OpenAI extraction error: personalInfo exists but missing fullName');
+      console.error('personalInfo content:', JSON.stringify(result.personalInfo, null, 2));
+    }
     
     // Validate and provide defaults for missing fields (except personalInfo which is required)
     const validatedResult: ResumeExtractionResult = {
@@ -194,6 +208,7 @@ Respond with a JSON object in this exact format:
     // Log summary of extraction (no PII)
     console.log('OpenAI extraction summary:', {
       hasPersonalInfo: !!result.personalInfo,
+      hasFullName: !!(result.personalInfo?.fullName),
       employmentCount: validatedResult.employmentHistory.length,
       aircraftCount: validatedResult.aircraftExperience.length,
       certificationCount: validatedResult.certifications.length
