@@ -1070,15 +1070,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user!.id;
       
-      // Get user's work history forms
-      const forms = await storage.getWorkHistoryFormsByUser(userId);
+      // Get user's ACTIVE work history form only
+      const activeForm = await storage.getActiveWorkHistoryForm(userId);
       
-      // Calculate total years of experience
+      // Calculate total years of experience from active form only
       let totalMonths = 0;
       
-      for (const form of forms) {
-        // Get employment entries for this form
-        const employmentEntries = await storage.getEmploymentEntriesByForm(form.id);
+      if (activeForm) {
+        // Get employment entries for the active form
+        const employmentEntries = await storage.getEmploymentEntriesByForm(activeForm.id);
         
         // Sum up all employment entry durations
         for (const entry of employmentEntries) {
@@ -1094,9 +1094,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         }
         
-        // Add current tenure at Elevate MRO (from dateOfHire to today)
-        if (form.dateOfHire) {
-          const hireDate = new Date(form.dateOfHire);
+        // Add current tenure at Elevate MRO (from dateOfHire to today) - only once!
+        if (activeForm.dateOfHire) {
+          const hireDate = new Date(activeForm.dateOfHire);
           const today = new Date();
           
           if (!isNaN(hireDate.getTime())) {
@@ -1116,14 +1116,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ? `${years} years, ${months} months`
         : `${years} years`;
       
+      // Get all forms for form count stats
+      const allForms = await storage.getWorkHistoryFormsByUser(userId);
+      
       res.json({
         totalCertifications: 0,
         activeCertifications: 0,
         experienceYears: years,
         experienceText,
         trainingCompletion: 0,
-        formsCompleted: forms.filter(f => f.status === "completed").length,
-        totalForms: forms.length,
+        formsCompleted: allForms.filter(f => f.status === "completed").length,
+        totalForms: allForms.length,
       });
     } catch (error) {
       next(error);
