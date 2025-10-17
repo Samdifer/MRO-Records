@@ -195,10 +195,12 @@ async function processResumeTask(task: any) {
           entryNumber: i + 1,
           aircraftMake: exp.make,
           aircraftModel: exp.model,
+          aircraftSeries: exp.series,
           yearsExperience: exp.yearsExperience,
           monthsExperience: exp.monthsExperience,
-          maintenanceTypes: exp.maintenanceTypes,
-          hasDocumentedTraining: exp.hasDocumentedTraining,
+          sheetMetalRepair: exp.sheetMetalRepair,
+          engineRuns: exp.engineRuns,
+          taxi: exp.taxi,
           hasFactoryTraining: exp.hasFactoryTraining,
         });
       }
@@ -210,10 +212,10 @@ async function processResumeTask(task: any) {
           entryNumber: i + 1,
           powerplantMake: exp.make,
           powerplantModel: exp.model,
+          powerplantSeries: exp.series,
           yearsExperience: exp.yearsExperience,
           monthsExperience: exp.monthsExperience,
-          maintenanceTypes: exp.maintenanceTypes,
-          hasDocumentedTraining: exp.hasDocumentedTraining,
+          hotSectionInspection: exp.hotSectionInspection,
           hasFactoryTraining: exp.hasFactoryTraining,
         });
       }
@@ -225,10 +227,13 @@ async function processResumeTask(task: any) {
           entryNumber: i + 1,
           avionicsMake: exp.make,
           avionicsModel: exp.model,
+          avionicsSeries: exp.series,
           yearsExperience: exp.yearsExperience,
           monthsExperience: exp.monthsExperience,
-          maintenanceTypes: exp.maintenanceTypes,
-          hasDocumentedTraining: exp.hasDocumentedTraining,
+          far91Checks: exp.far91Checks,
+          rvsm: exp.rvsm,
+          installer: exp.installer,
+          lineMaintenance: exp.lineMaintenance,
           hasFactoryTraining: exp.hasFactoryTraining,
         });
       }

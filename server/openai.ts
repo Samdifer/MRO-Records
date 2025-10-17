@@ -27,10 +27,21 @@ interface ExtractedAircraftExperience {
   type: "airframe" | "powerplant" | "avionics";
   make: string;
   model: string;
+  series?: string;
   yearsExperience?: number;
   monthsExperience?: number;
-  maintenanceTypes?: string[];
-  hasDocumentedTraining?: boolean;
+  // Airframe-specific
+  sheetMetalRepair?: boolean;
+  engineRuns?: boolean;
+  taxi?: boolean;
+  // Powerplant-specific
+  hotSectionInspection?: boolean;
+  // Avionics-specific
+  far91Checks?: boolean;
+  rvsm?: boolean;
+  installer?: boolean;
+  lineMaintenance?: boolean;
+  // Common
   hasFactoryTraining?: boolean;
 }
 
