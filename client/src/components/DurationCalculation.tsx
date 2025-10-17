@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -39,6 +39,14 @@ export function DurationCalculation({
   const [localManualYears, setLocalManualYears] = useState(manualYears);
   const [localManualMonths, setLocalManualMonths] = useState(manualMonths);
 
+  const onDurationChangeRef = useRef(onDurationChange);
+  const employmentEntriesRef = useRef(employmentEntries);
+  const currentEmploymentHireDateRef = useRef(currentEmploymentHireDate);
+  
+  onDurationChangeRef.current = onDurationChange;
+  employmentEntriesRef.current = employmentEntries;
+  currentEmploymentHireDateRef.current = currentEmploymentHireDate;
+
   const hasEmploymentHistory = employmentEntries.length > 0;
   const hasCurrentEmployment = !!currentEmploymentHireDate;
 
@@ -48,19 +56,27 @@ export function DurationCalculation({
     if (localUseManual) {
       totalMonths = (localManualYears * 12) + localManualMonths;
     } else {
-      if (localIncludeCurrent && currentEmploymentHireDate) {
-        totalMonths += calculateDurationInMonths(currentEmploymentHireDate, null);
+      if (localIncludeCurrent && currentEmploymentHireDateRef.current) {
+        totalMonths += calculateDurationInMonths(currentEmploymentHireDateRef.current, null);
       }
 
       localSelectedIds.forEach((employmentId) => {
-        const employment = employmentEntries.find((e) => e.id === employmentId);
+        const employment = employmentEntriesRef.current.find((e) => e.id === employmentId);
         if (employment) {
           totalMonths += calculateDurationInMonths(employment.startDate, employment.endDate);
         }
       });
     }
 
-    onDurationChange({
+    console.log('[DurationCalculation] useEffect triggered:', {
+      localUseManual,
+      localManualYears,
+      localManualMonths,
+      totalMonths,
+      timestamp: new Date().toISOString()
+    });
+
+    onDurationChangeRef.current({
       selectedEmploymentIds: localSelectedIds,
       includeCurrentEmployment: localIncludeCurrent,
       useManualDuration: localUseManual,
@@ -74,9 +90,6 @@ export function DurationCalculation({
     localUseManual,
     localManualYears,
     localManualMonths,
-    employmentEntries,
-    currentEmploymentHireDate,
-    onDurationChange,
   ]);
 
   const handleEmploymentToggle = (employmentId: string, checked: boolean) => {
