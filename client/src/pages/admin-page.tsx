@@ -406,8 +406,8 @@ export default function AdminPage() {
       email: "", 
       password: "", 
       role: "user",
-      roleTitle: "",
-      technicianLevel: "",
+      roleTitle: "NONE",
+      technicianLevel: "NONE",
       employeeNumber: "",
       dateOfHire: ""
     });
@@ -421,8 +421,8 @@ export default function AdminPage() {
       email: user.email, 
       password: "", 
       role: user.role,
-      roleTitle: user.roleTitle || "",
-      technicianLevel: user.technicianLevel || "",
+      roleTitle: user.roleTitle || "NONE",
+      technicianLevel: user.technicianLevel || "NONE",
       employeeNumber: user.employeeNumber || "",
       dateOfHire: user.dateOfHire || ""
     });
@@ -459,8 +459,8 @@ export default function AdminPage() {
       fullName: formData.fullName,
       email: formData.email,
       role: formData.role,
-      roleTitle: formData.roleTitle || null,
-      technicianLevel: formData.technicianLevel || null,
+      roleTitle: formData.roleTitle === "NONE" ? null : (formData.roleTitle || null),
+      technicianLevel: formData.technicianLevel === "NONE" ? null : (formData.technicianLevel || null),
       employeeNumber: formData.employeeNumber || null,
       dateOfHire: formData.dateOfHire || null,
     };
@@ -902,7 +902,7 @@ export default function AdminPage() {
                       <SelectValue placeholder="Select job title" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">None</SelectItem>
+                      <SelectItem value="NONE">None</SelectItem>
                       <SelectItem value="A&P Technician">A&P Technician</SelectItem>
                       <SelectItem value="Lead Technician">Lead Technician</SelectItem>
                       <SelectItem value="Inspector">Inspector</SelectItem>
@@ -929,7 +929,7 @@ export default function AdminPage() {
                       <SelectValue placeholder="Select level" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">None</SelectItem>
+                      <SelectItem value="NONE">None</SelectItem>
                       <SelectItem value="Level 1">Level 1</SelectItem>
                       <SelectItem value="Level 2">Level 2</SelectItem>
                       <SelectItem value="Level 3">Level 3</SelectItem>
