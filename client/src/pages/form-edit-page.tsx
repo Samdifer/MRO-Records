@@ -472,18 +472,6 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
                   data-testid={`textarea-responsibilities-${entry.id}`}
                 />
               </div>
-
-              <div className="flex items-center space-x-2">
-                <Checkbox
-                  id={`fulltime-${entry.id}`}
-                  checked={effectiveEntry.isFullTime || false}
-                  onCheckedChange={(checked) => debouncedSave(entry.id, { isFullTime: checked as boolean })}
-                  data-testid={`checkbox-fulltime-${entry.id}`}
-                />
-                <Label htmlFor={`fulltime-${entry.id}`} className="cursor-pointer">
-                  Full-time position
-                </Label>
-              </div>
             </div>
           </div>
         );
