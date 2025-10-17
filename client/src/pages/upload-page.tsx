@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
 import { Upload, FileText, BookOpen, AlertCircle, CheckCircle, XCircle } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -249,7 +250,7 @@ export default function UploadPage() {
                   </Label>
                 </div>
 
-                <div>
+                <div className="relative">
                   <RadioGroupItem
                     value="training"
                     id="training"
@@ -260,6 +261,13 @@ export default function UploadPage() {
                     className="flex flex-col items-center justify-between rounded-lg border-2 border-muted bg-card p-6 hover-elevate active-elevate-2 cursor-pointer peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/5 transition-all"
                     data-testid="radio-training"
                   >
+                    <Badge 
+                      variant="secondary" 
+                      className="absolute top-3 right-3 text-xs"
+                      data-testid="badge-under-construction"
+                    >
+                      Under Construction
+                    </Badge>
                     <BookOpen className="h-10 w-10 mb-3 text-chart-3" />
                     <div className="space-y-1 text-center">
                       <p className="font-medium">Training Document</p>
