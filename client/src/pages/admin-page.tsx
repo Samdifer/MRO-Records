@@ -57,6 +57,10 @@ type User = {
   fullName: string;
   email: string;
   role: "admin" | "user";
+  roleTitle?: string | null;
+  technicianLevel?: string | null;
+  employeeNumber?: string | null;
+  dateOfHire?: string | null;
   createdAt: string;
 };
 
@@ -272,7 +276,11 @@ export default function AdminPage() {
     fullName: "",
     email: "",
     password: "",
-    role: "user" as "admin" | "user"
+    role: "user" as "admin" | "user",
+    roleTitle: "",
+    technicianLevel: "",
+    employeeNumber: "",
+    dateOfHire: ""
   });
 
   // Redirect non-admin users (using useEffect to avoid React render violations)
@@ -393,7 +401,16 @@ export default function AdminPage() {
   });
 
   const handleAddUser = () => {
-    setFormData({ fullName: "", email: "", password: "", role: "user" });
+    setFormData({ 
+      fullName: "", 
+      email: "", 
+      password: "", 
+      role: "user",
+      roleTitle: "",
+      technicianLevel: "",
+      employeeNumber: "",
+      dateOfHire: ""
+    });
     setAddDialogOpen(true);
   };
 
@@ -403,7 +420,11 @@ export default function AdminPage() {
       fullName: user.fullName, 
       email: user.email, 
       password: "", 
-      role: user.role 
+      role: user.role,
+      roleTitle: user.roleTitle || "",
+      technicianLevel: user.technicianLevel || "",
+      employeeNumber: user.employeeNumber || "",
+      dateOfHire: user.dateOfHire || ""
     });
     setEditDialogOpen(true);
   };
@@ -438,6 +459,10 @@ export default function AdminPage() {
       fullName: formData.fullName,
       email: formData.email,
       role: formData.role,
+      roleTitle: formData.roleTitle || null,
+      technicianLevel: formData.technicianLevel || null,
+      employeeNumber: formData.employeeNumber || null,
+      dateOfHire: formData.dateOfHire || null,
     };
     if (formData.password) {
       updates.password = formData.password;
@@ -513,7 +538,10 @@ export default function AdminPage() {
                             <th className="text-left p-4 font-medium">Name</th>
                             <th className="text-left p-4 font-medium">Email</th>
                             <th className="text-left p-4 font-medium">Role</th>
-                            <th className="text-left p-4 font-medium">Created</th>
+                            <th className="text-left p-4 font-medium">Job Title</th>
+                            <th className="text-left p-4 font-medium">Level</th>
+                            <th className="text-left p-4 font-medium">Employee #</th>
+                            <th className="text-left p-4 font-medium">Hire Date</th>
                             <th className="text-right p-4 font-medium">Actions</th>
                           </tr>
                         </thead>
@@ -536,7 +564,16 @@ export default function AdminPage() {
                                 </Badge>
                               </td>
                               <td className="p-4 text-sm text-muted-foreground">
-                                {new Date(u.createdAt).toLocaleDateString()}
+                                {u.roleTitle || "—"}
+                              </td>
+                              <td className="p-4 text-sm text-muted-foreground">
+                                {u.technicianLevel || "—"}
+                              </td>
+                              <td className="p-4 text-sm text-muted-foreground">
+                                {u.employeeNumber || "—"}
+                              </td>
+                              <td className="p-4 text-sm text-muted-foreground">
+                                {u.dateOfHire ? new Date(u.dateOfHire).toLocaleDateString() : "—"}
                               </td>
                               <td className="p-4">
                                 <div className="flex justify-end gap-2">
@@ -850,6 +887,79 @@ export default function AdminPage() {
                   <SelectItem value="admin">Admin</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+
+            <div className="border-t pt-4 mt-4">
+              <h4 className="text-sm font-medium mb-4">Employee Information</h4>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit-roleTitle">Job Title</Label>
+                  <Select
+                    value={formData.roleTitle}
+                    onValueChange={(value) => setFormData({ ...formData, roleTitle: value })}
+                  >
+                    <SelectTrigger id="edit-roleTitle" data-testid="select-edit-role-title">
+                      <SelectValue placeholder="Select job title" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="">None</SelectItem>
+                      <SelectItem value="A&P Technician">A&P Technician</SelectItem>
+                      <SelectItem value="Lead Technician">Lead Technician</SelectItem>
+                      <SelectItem value="Inspector">Inspector</SelectItem>
+                      <SelectItem value="RTS Inspector">RTS Inspector</SelectItem>
+                      <SelectItem value="General Manager">General Manager</SelectItem>
+                      <SelectItem value="Chief Inspector">Chief Inspector</SelectItem>
+                      <SelectItem value="Accountable Manager">Accountable Manager</SelectItem>
+                      <SelectItem value="Repairman">Repairman</SelectItem>
+                      <SelectItem value="Parts Clerk">Parts Clerk</SelectItem>
+                      <SelectItem value="Parts Manager">Parts Manager</SelectItem>
+                      <SelectItem value="Sales Executive">Sales Executive</SelectItem>
+                      <SelectItem value="Sales Manager">Sales Manager</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="edit-technicianLevel">Technician Level</Label>
+                  <Select
+                    value={formData.technicianLevel}
+                    onValueChange={(value) => setFormData({ ...formData, technicianLevel: value })}
+                  >
+                    <SelectTrigger id="edit-technicianLevel" data-testid="select-edit-technician-level">
+                      <SelectValue placeholder="Select level" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="">None</SelectItem>
+                      <SelectItem value="Level 1">Level 1</SelectItem>
+                      <SelectItem value="Level 2">Level 2</SelectItem>
+                      <SelectItem value="Level 3">Level 3</SelectItem>
+                      <SelectItem value="Level 4">Level 4</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="edit-employeeNumber">Employee Number</Label>
+                  <Input
+                    id="edit-employeeNumber"
+                    data-testid="input-edit-employee-number"
+                    value={formData.employeeNumber}
+                    onChange={(e) => setFormData({ ...formData, employeeNumber: e.target.value })}
+                    placeholder="e.g., EMP-12345"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="edit-dateOfHire">Date of Hire</Label>
+                  <Input
+                    id="edit-dateOfHire"
+                    data-testid="input-edit-date-of-hire"
+                    type="date"
+                    value={formData.dateOfHire}
+                    onChange={(e) => setFormData({ ...formData, dateOfHire: e.target.value })}
+                  />
+                </div>
+              </div>
             </div>
           </div>
           <DialogFooter>

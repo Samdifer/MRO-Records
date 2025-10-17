@@ -64,33 +64,30 @@ export default function DashboardPage() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="flex items-center gap-4">
-                  <div className="h-14 w-14 rounded-lg bg-primary-foreground/10 flex items-center justify-center">
-                    <Award className="h-7 w-7" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-primary-foreground/80">Certifications</p>
-                    <p className="text-2xl font-medium">{stats.activeCertifications}/{stats.totalCertifications}</p>
-                  </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div>
+                  <p className="text-sm text-primary-foreground/80 mb-1">Job Title</p>
+                  <p className="text-lg font-medium" data-testid="text-role-title">
+                    {user?.roleTitle || "Not assigned"}
+                  </p>
                 </div>
-                <div className="flex items-center gap-4">
-                  <div className="h-14 w-14 rounded-lg bg-primary-foreground/10 flex items-center justify-center">
-                    <GraduationCap className="h-7 w-7" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-primary-foreground/80">Training Progress</p>
-                    <p className="text-2xl font-medium">{stats.trainingCompletion}%</p>
-                  </div>
+                <div>
+                  <p className="text-sm text-primary-foreground/80 mb-1">Technician Level</p>
+                  <p className="text-lg font-medium" data-testid="text-technician-level">
+                    {user?.technicianLevel || "Not assigned"}
+                  </p>
                 </div>
-                <div className="flex items-center gap-4">
-                  <div className="h-14 w-14 rounded-lg bg-primary-foreground/10 flex items-center justify-center">
-                    <FileCheck className="h-7 w-7" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-primary-foreground/80">Forms Completed</p>
-                    <p className="text-2xl font-medium">{stats.formsCompleted}/{stats.totalForms}</p>
-                  </div>
+                <div>
+                  <p className="text-sm text-primary-foreground/80 mb-1">Employee Number</p>
+                  <p className="text-lg font-medium" data-testid="text-employee-number">
+                    {user?.employeeNumber || "Not assigned"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-sm text-primary-foreground/80 mb-1">Date of Hire</p>
+                  <p className="text-lg font-medium" data-testid="text-date-of-hire">
+                    {user?.dateOfHire ? new Date(user.dateOfHire).toLocaleDateString() : "Not assigned"}
+                  </p>
                 </div>
               </div>
             </CardContent>

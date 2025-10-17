@@ -62,6 +62,7 @@ export interface IStorage {
   createUser(user: InsertUser): Promise<User>;
   getAllUsers(): Promise<User[]>;
   updateUser(id: string, user: Partial<InsertUser> & { emailVerified?: boolean; verifiedAt?: Date }): Promise<User | undefined>;
+  updateUserEmployeeData(id: string, data: { roleTitle?: string; technicianLevel?: string; employeeNumber?: string; dateOfHire?: string }): Promise<User | undefined>;
   deleteUser(id: string): Promise<void>;
 
   // Work History Form operations
@@ -173,6 +174,14 @@ export class DatabaseStorage implements IStorage {
   async updateUser(id: string, user: Partial<InsertUser>): Promise<User | undefined> {
     const [updated] = await db.update(users)
       .set(user)
+      .where(eq(users.id, id))
+      .returning();
+    return updated;
+  }
+
+  async updateUserEmployeeData(id: string, data: { roleTitle?: string; technicianLevel?: string; employeeNumber?: string; dateOfHire?: string }): Promise<User | undefined> {
+    const [updated] = await db.update(users)
+      .set(data)
       .where(eq(users.id, id))
       .returning();
     return updated;

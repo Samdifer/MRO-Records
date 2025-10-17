@@ -12,6 +12,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Loader2, Save, ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { useState, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
 import { DurationCalculation } from "@/components/DurationCalculation";
 import type { 
   WorkHistoryForm, 
@@ -506,6 +507,7 @@ export default function FormEditPage() {
   const { id } = useParams();
   const [, navigate] = useLocation();
   const { toast } = useToast();
+  const { user } = useAuth();
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
 
   const { data: form, isLoading: formLoading } = useQuery<WorkHistoryForm>({
@@ -670,24 +672,31 @@ export default function FormEditPage() {
                       data-testid="input-email"
                     />
                   </div>
+                  
+                  {/* Admin-managed employee data (read-only) */}
                   <div className="space-y-2">
-                    <Label htmlFor="roleTitle">Role/Title</Label>
-                    <Input
-                      id="roleTitle"
-                      defaultValue={form.roleTitle || ""}
-                      onChange={(e) => handleFieldChange("roleTitle", e.target.value)}
-                      data-testid="input-role-title"
-                    />
+                    <Label>Job Title</Label>
+                    <div className="flex items-center h-9 px-3 rounded-md border border-input bg-muted/50 text-muted-foreground" data-testid="readonly-role-title">
+                      {user?.roleTitle || "Not set by admin"}
+                    </div>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="dateOfHire">Date of Hire</Label>
-                    <Input
-                      id="dateOfHire"
-                      type="date"
-                      defaultValue={form.dateOfHire || ""}
-                      onChange={(e) => handleFieldChange("dateOfHire", e.target.value)}
-                      data-testid="input-date-of-hire"
-                    />
+                    <Label>Technician Level</Label>
+                    <div className="flex items-center h-9 px-3 rounded-md border border-input bg-muted/50 text-muted-foreground" data-testid="readonly-technician-level">
+                      {user?.technicianLevel || "Not set by admin"}
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Employee Number</Label>
+                    <div className="flex items-center h-9 px-3 rounded-md border border-input bg-muted/50 text-muted-foreground" data-testid="readonly-employee-number">
+                      {user?.employeeNumber || "Not set by admin"}
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Date of Hire</Label>
+                    <div className="flex items-center h-9 px-3 rounded-md border border-input bg-muted/50 text-muted-foreground" data-testid="readonly-date-of-hire">
+                      {user?.dateOfHire ? new Date(user.dateOfHire).toLocaleDateString() : "Not set by admin"}
+                    </div>
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="apCertificate">A&P Certificate Number</Label>

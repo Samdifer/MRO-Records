@@ -55,6 +55,13 @@ export const users = pgTable("users", {
   role: userRoleEnum("role").notNull().default("user"),
   emailVerified: boolean("email_verified").notNull().default(false),
   verifiedAt: timestamp("verified_at"),
+  
+  // Admin-managed employee data
+  roleTitle: text("role_title"),
+  technicianLevel: text("technician_level"),
+  employeeNumber: text("employee_number"),
+  dateOfHire: text("date_of_hire"),
+  
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
