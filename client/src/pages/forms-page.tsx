@@ -35,7 +35,7 @@ export default function FormsPage() {
         createFormMutation.mutate();
       }
     }
-  }, [forms, isLoading, navigate, createFormMutation]);
+  }, [forms, isLoading, navigate]);
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center">
