@@ -122,8 +122,8 @@ function AircraftExperienceSection({
       return (id: string, data: Partial<AircraftExperienceEntry>) => {
         setLocalEntries((prev) => ({ ...prev, [id]: { ...prev[id], ...data } }));
         if (timeouts[id]) clearTimeout(timeouts[id]);
-        setSaveStatus((prev) => ({ ...prev, [id]: "saving" }));
         timeouts[id] = setTimeout(() => {
+          setSaveStatus((prev) => ({ ...prev, [id]: "saving" }));
           updateEntryMutation.mutate({ id, data });
         }, 300);
       };
@@ -303,8 +303,8 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
       return (id: string, data: Partial<EmploymentEntry>) => {
         setLocalEntries((prev) => ({ ...prev, [id]: { ...prev[id], ...data } }));
         if (timeouts[id]) clearTimeout(timeouts[id]);
-        setSaveStatus((prev) => ({ ...prev, [id]: "saving" }));
         timeouts[id] = setTimeout(() => {
+          setSaveStatus((prev) => ({ ...prev, [id]: "saving" }));
           updateEntryMutation.mutate({ id, data });
         }, 300);
       };
@@ -541,8 +541,8 @@ export default function FormEditPage() {
       let timeout: NodeJS.Timeout;
       return (data: Partial<WorkHistoryForm>) => {
         clearTimeout(timeout);
-        setSaveStatus("saving");
         timeout = setTimeout(() => {
+          setSaveStatus("saving");
           updateFormMutation.mutate(data);
         }, 300);
       };
