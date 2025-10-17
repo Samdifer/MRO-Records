@@ -598,22 +598,11 @@ export default function FormEditPage() {
       <main className="py-8 px-4 md:px-6 lg:px-8">
         <div className="max-w-5xl mx-auto space-y-6">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <Button 
-                variant="outline" 
-                size="sm"
-                onClick={() => navigate("/forms")}
-                data-testid="button-back"
-              >
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back
-              </Button>
-              <div>
-                <h1 className="text-3xl font-medium">Work History Form</h1>
-                <p className="text-sm text-muted-foreground mt-1">
-                  KA-310 / TR-1005 Format
-                </p>
-              </div>
+            <div>
+              <h1 className="text-3xl font-medium">Work History Form</h1>
+              <p className="text-sm text-muted-foreground mt-1">
+                KA-310 / TR-1005 Format
+              </p>
             </div>
             <div className="flex items-center gap-3">
               {saveStatus === "saving" && (
