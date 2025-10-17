@@ -12,6 +12,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Loader2, Save, ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { useState, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { DurationCalculation } from "@/components/DurationCalculation";
 import type { 
   WorkHistoryForm, 
   EmploymentEntry,
@@ -46,12 +47,16 @@ function AircraftExperienceSection({
   formId, 
   entries, 
   type,
-  apiEndpoint 
+  apiEndpoint,
+  form,
+  employmentEntries
 }: { 
   formId: string; 
   entries: AircraftExperienceEntry[];
   type: "airframe" | "powerplant" | "avionics";
   apiEndpoint: string;
+  form: WorkHistoryForm;
+  employmentEntries: EmploymentEntry[];
 }) {
   const { toast } = useToast();
   const [saveStatus, setSaveStatus] = useState<Record<string, "idle" | "saving" | "saved">>({});
@@ -228,6 +233,17 @@ function AircraftExperienceSection({
                 </div>
               </div>
             </div>
+
+            <DurationCalculation
+              employmentEntries={employmentEntries}
+              currentEmploymentHireDate={form?.dateOfHire}
+              selectedEmploymentIds={effectiveEntry.selectedEmploymentIds || []}
+              includeCurrentEmployment={effectiveEntry.includeCurrentEmployment || false}
+              useManualDuration={effectiveEntry.useManualDuration || false}
+              manualYears={effectiveEntry.manualYears || 0}
+              manualMonths={effectiveEntry.manualMonths || 0}
+              onDurationChange={(data) => debouncedSave(entry.id, data as any)}
+            />
           </div>
         );
       })}
@@ -765,6 +781,8 @@ export default function FormEditPage() {
                   entries={airframeEntries}
                   type="airframe"
                   apiEndpoint="/api/airframe-experience"
+                  form={form!}
+                  employmentEntries={employmentEntries}
                 />
               </AccordionContent>
             </AccordionItem>
@@ -787,6 +805,8 @@ export default function FormEditPage() {
                   entries={powerplantEntries}
                   type="powerplant"
                   apiEndpoint="/api/powerplant-experience"
+                  form={form!}
+                  employmentEntries={employmentEntries}
                 />
               </AccordionContent>
             </AccordionItem>
@@ -809,6 +829,8 @@ export default function FormEditPage() {
                   entries={avionicsEntries}
                   type="avionics"
                   apiEndpoint="/api/avionics-experience"
+                  form={form!}
+                  employmentEntries={employmentEntries}
                 />
               </AccordionContent>
             </AccordionItem>
