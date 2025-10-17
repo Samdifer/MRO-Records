@@ -84,14 +84,17 @@ export interface IStorage {
   getAirframeExperienceByForm(formId: string): Promise<AirframeExperience[]>;
   createAirframeExperience(entry: InsertAirframeExperience): Promise<AirframeExperience>;
   updateAirframeExperience(id: string, entry: Partial<InsertAirframeExperience>): Promise<AirframeExperience | undefined>;
+  deleteAirframeExperience(id: string): Promise<void>;
 
   getPowerplantExperienceByForm(formId: string): Promise<PowerplantExperience[]>;
   createPowerplantExperience(entry: InsertPowerplantExperience): Promise<PowerplantExperience>;
   updatePowerplantExperience(id: string, entry: Partial<InsertPowerplantExperience>): Promise<PowerplantExperience | undefined>;
+  deletePowerplantExperience(id: string): Promise<void>;
 
   getAvionicsExperienceByForm(formId: string): Promise<AvionicsExperience[]>;
   createAvionicsExperience(entry: InsertAvionicsExperience): Promise<AvionicsExperience>;
   updateAvionicsExperience(id: string, entry: Partial<InsertAvionicsExperience>): Promise<AvionicsExperience | undefined>;
+  deleteAvionicsExperience(id: string): Promise<void>;
 
   // Resume Upload operations
   getResumeUpload(id: string): Promise<ResumeUpload | undefined>;
@@ -271,6 +274,10 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
 
+  async deleteAirframeExperience(id: string): Promise<void> {
+    await db.delete(airframeExperience).where(eq(airframeExperience.id, id));
+  }
+
   // Powerplant Experience operations
   async getPowerplantExperienceByForm(formId: string): Promise<PowerplantExperience[]> {
     return await db.select().from(powerplantExperience)
@@ -291,6 +298,10 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
 
+  async deletePowerplantExperience(id: string): Promise<void> {
+    await db.delete(powerplantExperience).where(eq(powerplantExperience.id, id));
+  }
+
   // Avionics Experience operations
   async getAvionicsExperienceByForm(formId: string): Promise<AvionicsExperience[]> {
     return await db.select().from(avionicsExperience)
@@ -309,6 +320,10 @@ export class DatabaseStorage implements IStorage {
       .where(eq(avionicsExperience.id, id))
       .returning();
     return updated;
+  }
+
+  async deleteAvionicsExperience(id: string): Promise<void> {
+    await db.delete(avionicsExperience).where(eq(avionicsExperience.id, id));
   }
 
   // Resume Upload operations

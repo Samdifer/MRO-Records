@@ -116,6 +116,19 @@ function AircraftExperienceSection({
     },
   });
 
+  const deleteEntryMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("DELETE", `${apiEndpoint}/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [apiEndpoint, formId] });
+      toast({
+        title: "Success",
+        description: `${type.charAt(0).toUpperCase() + type.slice(1)} entry deleted`,
+      });
+    },
+  });
+
   const debouncedSave = useCallback(
     (() => {
       const timeouts: Record<string, NodeJS.Timeout> = {};
@@ -157,6 +170,15 @@ function AircraftExperienceSection({
                     Saved
                   </span>
                 )}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => deleteEntryMutation.mutate(entry.id)}
+                  disabled={deleteEntryMutation.isPending}
+                  data-testid={`button-delete-${entry.id}`}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
               </div>
             </div>
 

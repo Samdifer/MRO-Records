@@ -247,6 +247,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.delete("/api/airframe-experience/:id", isAuthenticated, async (req, res, next) => {
+    try {
+      const userForms = await storage.getWorkHistoryFormsByUser(req.user!.id);
+      let existingEntry = null;
+      for (const form of userForms) {
+        const entries = await storage.getAirframeExperienceByForm(form.id);
+        const found = entries.find(e => e.id === req.params.id);
+        if (found) {
+          existingEntry = found;
+          break;
+        }
+      }
+      
+      // Allow admin to delete any entry
+      if (!existingEntry && req.user!.role === "admin") {
+        await storage.deleteAirframeExperience(req.params.id);
+        return res.sendStatus(204);
+      }
+      
+      if (!existingEntry) {
+        return res.status(404).send("Entry not found or access denied");
+      }
+      
+      await storage.deleteAirframeExperience(req.params.id);
+      res.sendStatus(204);
+    } catch (error) {
+      next(error);
+    }
+  });
+
   // Powerplant
   app.get("/api/powerplant-experience/:formId", isAuthenticated, async (req, res, next) => {
     try {
@@ -309,6 +339,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.delete("/api/powerplant-experience/:id", isAuthenticated, async (req, res, next) => {
+    try {
+      const userForms = await storage.getWorkHistoryFormsByUser(req.user!.id);
+      let existingEntry = null;
+      for (const form of userForms) {
+        const entries = await storage.getPowerplantExperienceByForm(form.id);
+        const found = entries.find(e => e.id === req.params.id);
+        if (found) {
+          existingEntry = found;
+          break;
+        }
+      }
+      
+      // Allow admin to delete any entry
+      if (!existingEntry && req.user!.role === "admin") {
+        await storage.deletePowerplantExperience(req.params.id);
+        return res.sendStatus(204);
+      }
+      
+      if (!existingEntry) {
+        return res.status(404).send("Entry not found or access denied");
+      }
+      
+      await storage.deletePowerplantExperience(req.params.id);
+      res.sendStatus(204);
+    } catch (error) {
+      next(error);
+    }
+  });
+
   // Avionics
   app.get("/api/avionics-experience/:formId", isAuthenticated, async (req, res, next) => {
     try {
@@ -366,6 +426,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const updated = await storage.updateAvionicsExperience(req.params.id, req.body);
       res.json(updated);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.delete("/api/avionics-experience/:id", isAuthenticated, async (req, res, next) => {
+    try {
+      const userForms = await storage.getWorkHistoryFormsByUser(req.user!.id);
+      let existingEntry = null;
+      for (const form of userForms) {
+        const entries = await storage.getAvionicsExperienceByForm(form.id);
+        const found = entries.find(e => e.id === req.params.id);
+        if (found) {
+          existingEntry = found;
+          break;
+        }
+      }
+      
+      // Allow admin to delete any entry
+      if (!existingEntry && req.user!.role === "admin") {
+        await storage.deleteAvionicsExperience(req.params.id);
+        return res.sendStatus(204);
+      }
+      
+      if (!existingEntry) {
+        return res.status(404).send("Entry not found or access denied");
+      }
+      
+      await storage.deleteAvionicsExperience(req.params.id);
+      res.sendStatus(204);
     } catch (error) {
       next(error);
     }
