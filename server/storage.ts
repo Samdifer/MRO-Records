@@ -134,6 +134,9 @@ export interface IStorage {
   createAiPrompt(prompt: InsertAiPrompt): Promise<AiPrompt>;
   updateAiPrompt(promptType: "resume" | "training", prompt: Partial<AiPrompt>): Promise<AiPrompt | undefined>;
 
+  // Experience Summary operations
+  getExperienceSummary(userId: string): Promise<{ airframeTotalMonths: number; powerplantTotalMonths: number; avionicsTotalMonths: number } | null>;
+
   sessionStore: session.SessionStore;
 }
 
@@ -511,6 +514,33 @@ export class DatabaseStorage implements IStorage {
       .where(eq(aiPrompts.promptType, promptType))
       .returning();
     return updated;
+  }
+
+  // Experience Summary operations
+  async getExperienceSummary(userId: string): Promise<{ airframeTotalMonths: number; powerplantTotalMonths: number; avionicsTotalMonths: number } | null> {
+    // Get the active work history form for the user
+    const activeForm = await this.getActiveWorkHistoryForm(userId);
+    if (!activeForm) {
+      return null;
+    }
+
+    // Get all aircraft experience entries for the active form
+    const [airframeEntries, powerplantEntries, avionicsEntries] = await Promise.all([
+      this.getAirframeExperienceByForm(activeForm.id),
+      this.getPowerplantExperienceByForm(activeForm.id),
+      this.getAvionicsExperienceByForm(activeForm.id),
+    ]);
+
+    // Sum up the calculated duration months for each category
+    const airframeTotalMonths = airframeEntries.reduce((total, entry) => total + (entry.calculatedDurationMonths || 0), 0);
+    const powerplantTotalMonths = powerplantEntries.reduce((total, entry) => total + (entry.calculatedDurationMonths || 0), 0);
+    const avionicsTotalMonths = avionicsEntries.reduce((total, entry) => total + (entry.calculatedDurationMonths || 0), 0);
+
+    return {
+      airframeTotalMonths,
+      powerplantTotalMonths,
+      avionicsTotalMonths,
+    };
   }
 }
 

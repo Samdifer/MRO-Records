@@ -1223,6 +1223,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ===== Experience Summary =====
+  
+  app.get("/api/experience-summary", isAuthenticated, async (req, res, next) => {
+    try {
+      const userId = req.user!.id;
+      const summary = await storage.getExperienceSummary(userId);
+      
+      if (!summary) {
+        return res.json({
+          airframeTotalMonths: 0,
+          powerplantTotalMonths: 0,
+          avionicsTotalMonths: 0,
+        });
+      }
+      
+      res.json(summary);
+    } catch (error) {
+      next(error);
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

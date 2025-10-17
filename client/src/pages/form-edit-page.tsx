@@ -85,6 +85,7 @@ function AircraftExperienceSection({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [apiEndpoint, formId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/experience-summary"] });
       toast({
         title: "Success",
         description: `${type.charAt(0).toUpperCase() + type.slice(1)} entry created`,
@@ -104,6 +105,7 @@ function AircraftExperienceSection({
           entry.id === updatedEntry.id ? updatedEntry : entry
         );
       });
+      queryClient.invalidateQueries({ queryKey: ["/api/experience-summary"] });
       // Don't clear local state - let it persist for smooth typing
       setSaveStatus((prev) => ({ ...prev, [variables.id]: "saved" }));
       setTimeout(() => {
@@ -118,6 +120,7 @@ function AircraftExperienceSection({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [apiEndpoint, formId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/experience-summary"] });
       toast({
         title: "Success",
         description: `${type.charAt(0).toUpperCase() + type.slice(1)} entry deleted`,
