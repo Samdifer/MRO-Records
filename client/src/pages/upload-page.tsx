@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { AppHeader } from "@/components/app-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { DocumentsTable } from "@/components/documents-table";
+import { useLocation } from "wouter";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,6 +23,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 export default function UploadPage() {
   const [documentType, setDocumentType] = useState<"resume" | "training">("resume");
@@ -31,7 +40,10 @@ export default function UploadPage() {
   const [uploadStatus, setUploadStatus] = useState<"idle" | "uploading" | "success" | "error">("idle");
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [showSuccessDialog, setShowSuccessDialog] = useState(false);
   const { toast } = useToast();
+  const [, navigate] = useLocation();
+  const previousDocumentsRef = useRef<any[]>([]);
 
   // Fetch uploaded documents
   const { data: documents = [], isLoading: documentsLoading } = useQuery<any[]>({
@@ -49,6 +61,31 @@ export default function UploadPage() {
   const { data: activeForm } = useQuery<any>({
     queryKey: ["/api/work-history/active"],
   });
+
+  // Watch for processing completion
+  useEffect(() => {
+    if (!documents || documents.length === 0) {
+      previousDocumentsRef.current = [];
+      return;
+    }
+
+    // Check if any document just completed processing
+    documents.forEach((doc: any) => {
+      const previousDoc = previousDocumentsRef.current.find((d: any) => d.id === doc.id);
+      
+      // Check if this is a resume that just completed
+      if (
+        doc.documentType === "resume" &&
+        doc.task?.status === "completed" &&
+        previousDoc?.task?.status === "processing"
+      ) {
+        setShowSuccessDialog(true);
+      }
+    });
+
+    // Update reference
+    previousDocumentsRef.current = documents;
+  }, [documents]);
 
   const uploadMutation = useMutation({
     mutationFn: async (file: File) => {
@@ -455,6 +492,34 @@ export default function UploadPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Processing Complete Dialog */}
+      <Dialog open={showSuccessDialog} onOpenChange={setShowSuccessDialog}>
+        <DialogContent data-testid="dialog-processing-complete">
+          <DialogHeader>
+            <div className="flex items-center justify-center mb-4">
+              <div className="h-16 w-16 rounded-full bg-success/10 flex items-center justify-center">
+                <CheckCircle className="h-10 w-10 text-success" />
+              </div>
+            </div>
+            <DialogTitle className="text-center text-xl">Your resume has been processed</DialogTitle>
+            <DialogDescription className="text-center">
+              Your work history data has been successfully extracted and is ready for review.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="sm:justify-center">
+            <Button 
+              onClick={() => {
+                setShowSuccessDialog(false);
+                navigate("/forms");
+              }}
+              data-testid="button-view-work-history"
+            >
+              View Work History Form
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
