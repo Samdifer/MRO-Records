@@ -93,9 +93,16 @@ async function processResumeTask(task: any) {
       certificationCount: extractedData.certifications?.length || 0,
     });
     
-    // Validate required fields
-    if (!extractedData.personalInfo || !extractedData.personalInfo.fullName) {
-      throw new Error('AI extraction failed: Missing personal information or name');
+    // Validate required fields with detailed error messages
+    if (!extractedData.personalInfo) {
+      throw new Error('AI extraction failed: No personal information section found. The document may not contain a clearly formatted resume. Please ensure the document has a resume with contact information.');
+    }
+    
+    if (!extractedData.personalInfo.fullName) {
+      const hasEmail = !!extractedData.personalInfo.email;
+      const hasPhone = !!extractedData.personalInfo.phone;
+      const contactInfo = hasEmail || hasPhone ? `Found: ${hasEmail ? 'email' : ''} ${hasPhone ? 'phone' : ''}` : 'No contact info found';
+      throw new Error(`AI extraction failed: No name found in the document. ${contactInfo}. Please ensure the document clearly displays the person's full name.`);
     }
 
     // Validate that task has a user ID (must be from authenticated upload)
