@@ -686,6 +686,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
             aiExtractedData: extractedData,
           });
 
+          // Set this form as active (deactivates all other forms for the user)
+          await storage.setFormAsActive(form.id, targetUserId!);
+
           // Update resume upload
           await storage.updateResumeUpload(resumeUpload.id, {
             processingStatus: "completed",

@@ -166,6 +166,9 @@ async function processResumeTask(task: any) {
       additionalDuties: additionalDuties,
     });
 
+    // Set this form as active (deactivates all other forms for the user)
+    await storage.setFormAsActive(form.id, targetUserId!);
+
     // Create employment entries from extracted data
     for (let i = 0; i < extractedData.employmentHistory.length; i++) {
       const emp = extractedData.employmentHistory[i];
