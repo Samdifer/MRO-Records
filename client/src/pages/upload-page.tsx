@@ -263,7 +263,7 @@ export default function UploadPage() {
                   >
                     <Badge 
                       variant="secondary" 
-                      className="absolute top-3 right-3 text-xs"
+                      className="mb-3 text-sm px-4 py-1"
                       data-testid="badge-under-construction"
                     >
                       Under Construction
