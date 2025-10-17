@@ -82,6 +82,8 @@ export async function extractResumeData(text: string): Promise<ResumeExtractionR
 Extract structured data from the following resume text. Only extract factual information that is explicitly stated in the text.
 
 IMPORTANT: 
+- The document may contain a cover letter followed by a resume, or just a resume. Focus on extracting information from the RESUME portion
+- ALWAYS extract the person's full name from either the cover letter signature or resume header - this is REQUIRED
 - Do not make assumptions or add information not present in the text
 - If a field is not found, omit it from the response
 - Dates should be in YYYY-MM-DD format or YYYY-MM if only month/year is available
@@ -90,8 +92,9 @@ IMPORTANT:
 - For operation category, classify as: part_145_repair_station, part_135_air_carrier, part_121_air_carrier, general_aviation, corporate_aviation, military_aviation, or other
 - For aircraft experience type, use: airframe, powerplant, or avionics
 - For maintenance types, use: Inspection, Repair, Overhaul, Modification, Preventive Maintenance, Troubleshooting
+- If you find contact information (email, phone, address) in a cover letter header, use that for the personal information
 
-Please extract this information from the following resume:`;
+Please extract this information from the following document (which may include both a cover letter and resume):`;
 
   const prompt = `${basePrompt}
 
