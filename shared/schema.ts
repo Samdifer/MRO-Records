@@ -73,6 +73,7 @@ export const workHistoryForms = pgTable("work_history_forms", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   status: processingStatusEnum("status").notNull().default("draft"),
+  isActive: boolean("is_active").notNull().default(false),
   
   // Personal Information
   firstName: text("first_name"),

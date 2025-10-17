@@ -67,9 +67,12 @@ export interface IStorage {
   // Work History Form operations
   getWorkHistoryForm(id: string): Promise<WorkHistoryForm | undefined>;
   getWorkHistoryFormsByUser(userId: string): Promise<WorkHistoryForm[]>;
+  getActiveWorkHistoryForm(userId: string): Promise<WorkHistoryForm | undefined>;
   createWorkHistoryForm(form: InsertWorkHistoryForm): Promise<WorkHistoryForm>;
   updateWorkHistoryForm(id: string, form: Partial<InsertWorkHistoryForm>): Promise<WorkHistoryForm | undefined>;
   deleteWorkHistoryForm(id: string): Promise<void>;
+  deactivateAllFormsForUser(userId: string): Promise<void>;
+  setFormAsActive(formId: string, userId: string): Promise<void>;
 
   // Employment Entry operations
   getEmploymentEntriesByForm(formId: string): Promise<EmploymentEntry[]>;
@@ -200,6 +203,28 @@ export class DatabaseStorage implements IStorage {
 
   async deleteWorkHistoryForm(id: string): Promise<void> {
     await db.delete(workHistoryForms).where(eq(workHistoryForms.id, id));
+  }
+
+  async getActiveWorkHistoryForm(userId: string): Promise<WorkHistoryForm | undefined> {
+    const [form] = await db.select().from(workHistoryForms)
+      .where(and(
+        eq(workHistoryForms.userId, userId),
+        eq(workHistoryForms.isActive, true)
+      ));
+    return form;
+  }
+
+  async deactivateAllFormsForUser(userId: string): Promise<void> {
+    await db.update(workHistoryForms)
+      .set({ isActive: false })
+      .where(eq(workHistoryForms.userId, userId));
+  }
+
+  async setFormAsActive(formId: string, userId: string): Promise<void> {
+    await this.deactivateAllFormsForUser(userId);
+    await db.update(workHistoryForms)
+      .set({ isActive: true })
+      .where(eq(workHistoryForms.id, formId));
   }
 
   // Employment Entry operations
