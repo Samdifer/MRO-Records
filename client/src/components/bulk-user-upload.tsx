@@ -304,35 +304,41 @@ export function BulkUserUpload({ open, onOpenChange, onSuccess }: {
         users,
       }) as unknown as UploadResult;
 
-      // Ensure result has the expected structure
+      // Ensure result has the expected structure with proper defaults
       if (!result || typeof result !== 'object') {
         throw new Error("Invalid response from server");
       }
 
-      setUploadResult(result);
+      // Normalize result to always have arrays
+      const normalizedResult: UploadResult = {
+        successful: Array.isArray(result.successful) ? result.successful : [],
+        failed: Array.isArray(result.failed) ? result.failed : [],
+      };
+
+      setUploadResult(normalizedResult);
 
       // Invalidate query to refresh user list
       onSuccess();
 
-      if (result.successful && result.successful.length > 0) {
+      if (normalizedResult.successful.length > 0) {
         toast({
           title: "Upload Complete",
-          description: `Successfully created ${result.successful.length} user${result.successful.length > 1 ? "s" : ""}`,
+          description: `Successfully created ${normalizedResult.successful.length} user${normalizedResult.successful.length > 1 ? "s" : ""}`,
         });
       }
 
-      if (result.failed && result.failed.length > 0) {
+      if (normalizedResult.failed.length > 0) {
         toast({
-          title: result.successful.length > 0 ? "Partial Success" : "Upload Failed",
-          description: result.successful.length > 0
-            ? `${result.successful.length} user${result.successful.length > 1 ? "s" : ""} created, ${result.failed.length} failed`
-            : `${result.failed.length} user${result.failed.length > 1 ? "s" : ""} failed validation`,
+          title: normalizedResult.successful.length > 0 ? "Partial Success" : "Upload Failed",
+          description: normalizedResult.successful.length > 0
+            ? `${normalizedResult.successful.length} user${normalizedResult.successful.length > 1 ? "s" : ""} created, ${normalizedResult.failed.length} failed`
+            : `${normalizedResult.failed.length} user${normalizedResult.failed.length > 1 ? "s" : ""} failed validation`,
           variant: "destructive",
         });
       }
 
       // If no users were processed at all (shouldn't happen but handle it)
-      if (result.successful.length === 0 && result.failed.length === 0) {
+      if (normalizedResult.successful.length === 0 && normalizedResult.failed.length === 0) {
         toast({
           title: "No Results",
           description: "No users were processed",
