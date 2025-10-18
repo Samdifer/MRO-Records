@@ -376,6 +376,7 @@ export default function AdminPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user"] });
       setEditDialogOpen(false);
       setSelectedUser(null);
       toast({
@@ -479,6 +480,7 @@ export default function AdminPage() {
       technicianLevel: formData.technicianLevel === "NONE" ? null : (formData.technicianLevel || null),
       employeeNumber: formData.employeeNumber || null,
       dateOfHire: formData.dateOfHire || null,
+      baseOfOperations: formData.baseOfOperations === "NONE" ? null : (formData.baseOfOperations || null),
     };
     if (formData.password) {
       updates.password = formData.password;
