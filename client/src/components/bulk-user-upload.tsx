@@ -41,6 +41,12 @@ type UploadResult = {
   failed: Array<{ row: number; email: string; error: string }>;
 };
 
+type ValidationError = {
+  row: number;
+  field: string;
+  error: string;
+};
+
 export function BulkUserUpload({ open, onOpenChange, onSuccess }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -49,8 +55,111 @@ export function BulkUserUpload({ open, onOpenChange, onSuccess }: {
   const { toast } = useToast();
   const [file, setFile] = useState<File | null>(null);
   const [parsedData, setParsedData] = useState<ParsedUser[]>([]);
+  const [validationErrors, setValidationErrors] = useState<ValidationError[]>([]);
   const [uploadResult, setUploadResult] = useState<UploadResult | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+
+  const validateCSVData = (data: ParsedUser[]): ValidationError[] => {
+    const errors: ValidationError[] = [];
+    const emailSet = new Set<string>();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    // Check if required columns exist in first row (check property existence, not value truthiness)
+    if (data.length > 0) {
+      const firstRow = data[0];
+      const hasEmail = 'Email' in firstRow || 'email' in firstRow;
+      const hasPassword = 'Password' in firstRow || 'password' in firstRow;
+      const hasFullName = 'Full Name' in firstRow || 'fullName' in firstRow;
+
+      if (!hasEmail) {
+        errors.push({
+          row: 0,
+          field: "Email",
+          error: "Missing required column: Email",
+        });
+      }
+      if (!hasPassword) {
+        errors.push({
+          row: 0,
+          field: "Password",
+          error: "Missing required column: Password",
+        });
+      }
+      if (!hasFullName) {
+        errors.push({
+          row: 0,
+          field: "Full Name",
+          error: "Missing required column: Full Name",
+        });
+      }
+
+      // If required columns are missing, don't validate rows
+      if (!hasEmail || !hasPassword || !hasFullName) {
+        return errors;
+      }
+    }
+
+    // Validate each row
+    data.forEach((row, index) => {
+      const rowNumber = index + 2; // +2 because row 1 is headers
+      const email = row.Email || row.email;
+      const password = row.Password || row.password;
+      const fullName = row["Full Name"] || row.fullName;
+
+      // Check required fields
+      if (!email || email.trim() === "") {
+        errors.push({
+          row: rowNumber,
+          field: "Email",
+          error: "Email is required",
+        });
+      } else {
+        // Validate email format
+        if (!emailRegex.test(email.trim())) {
+          errors.push({
+            row: rowNumber,
+            field: "Email",
+            error: "Invalid email format",
+          });
+        }
+        // Check for duplicate emails
+        const normalizedEmail = email.trim().toLowerCase();
+        if (emailSet.has(normalizedEmail)) {
+          errors.push({
+            row: rowNumber,
+            field: "Email",
+            error: "Duplicate email in CSV",
+          });
+        } else {
+          emailSet.add(normalizedEmail);
+        }
+      }
+
+      if (!password || password.trim() === "") {
+        errors.push({
+          row: rowNumber,
+          field: "Password",
+          error: "Password is required",
+        });
+      } else if (password.trim().length < 8) {
+        errors.push({
+          row: rowNumber,
+          field: "Password",
+          error: "Password must be at least 8 characters",
+        });
+      }
+
+      if (!fullName || fullName.trim() === "") {
+        errors.push({
+          row: rowNumber,
+          field: "Full Name",
+          error: "Full Name is required",
+        });
+      }
+    });
+
+    return errors;
+  };
 
   const handleDownloadTemplate = async () => {
     try {
@@ -86,6 +195,7 @@ export function BulkUserUpload({ open, onOpenChange, onSuccess }: {
 
     setFile(selectedFile);
     setParsedData([]);
+    setValidationErrors([]);
     setUploadResult(null);
 
     // Parse the file
@@ -97,7 +207,18 @@ export function BulkUserUpload({ open, onOpenChange, onSuccess }: {
         header: true,
         skipEmptyLines: true,
         complete: (results) => {
-          setParsedData(results.data as ParsedUser[]);
+          const data = results.data as ParsedUser[];
+          setParsedData(data);
+          const errors = validateCSVData(data);
+          setValidationErrors(errors);
+          
+          if (errors.length > 0) {
+            toast({
+              title: "Validation Errors Found",
+              description: `Found ${errors.length} error${errors.length > 1 ? "s" : ""} in the CSV file`,
+              variant: "destructive",
+            });
+          }
         },
         error: (error) => {
           toast({
@@ -117,6 +238,16 @@ export function BulkUserUpload({ open, onOpenChange, onSuccess }: {
           const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
           const jsonData = XLSX.utils.sheet_to_json(firstSheet) as ParsedUser[];
           setParsedData(jsonData);
+          const errors = validateCSVData(jsonData);
+          setValidationErrors(errors);
+          
+          if (errors.length > 0) {
+            toast({
+              title: "Validation Errors Found",
+              description: `Found ${errors.length} error${errors.length > 1 ? "s" : ""} in the file`,
+              variant: "destructive",
+            });
+          }
         } catch (error) {
           toast({
             title: "Error",
@@ -140,6 +271,16 @@ export function BulkUserUpload({ open, onOpenChange, onSuccess }: {
       toast({
         title: "Error",
         description: "No data to upload",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Preflight check: block upload if validation errors exist
+    if (validationErrors.length > 0) {
+      toast({
+        title: "Validation Errors",
+        description: `Please fix ${validationErrors.length} error${validationErrors.length > 1 ? "s" : ""} before uploading`,
         variant: "destructive",
       });
       return;
@@ -175,13 +316,23 @@ export function BulkUserUpload({ open, onOpenChange, onSuccess }: {
           title: "Upload Complete",
           description: `Successfully created ${result.successful.length} user${result.successful.length > 1 ? "s" : ""}`,
         });
-        onSuccess();
+        
+        // Close dialog immediately if all users were successful to trigger UI refresh
+        if (result.failed.length === 0) {
+          handleClose();
+          onSuccess();
+        } else {
+          // If there were failures, keep dialog open to show results
+          onSuccess();
+        }
       }
 
       if (result.failed && result.failed.length > 0) {
         toast({
-          title: "Partial Success",
-          description: `${result.failed.length} user${result.failed.length > 1 ? "s" : ""} failed validation`,
+          title: result.successful.length > 0 ? "Partial Success" : "Upload Failed",
+          description: result.successful.length > 0
+            ? `${result.successful.length} user${result.successful.length > 1 ? "s" : ""} created, ${result.failed.length} failed`
+            : `${result.failed.length} user${result.failed.length > 1 ? "s" : ""} failed validation`,
           variant: "destructive",
         });
       }
@@ -199,6 +350,7 @@ export function BulkUserUpload({ open, onOpenChange, onSuccess }: {
   const handleClose = () => {
     setFile(null);
     setParsedData([]);
+    setValidationErrors([]);
     setUploadResult(null);
     onOpenChange(false);
   };
@@ -270,8 +422,44 @@ export function BulkUserUpload({ open, onOpenChange, onSuccess }: {
             </CardContent>
           </Card>
 
+          {/* Validation Errors */}
+          {validationErrors.length > 0 && !uploadResult && (
+            <Card className="border-destructive">
+              <CardContent className="pt-6">
+                <div className="flex items-start gap-4">
+                  <div className="flex-shrink-0">
+                    <XCircle className="h-6 w-6 text-destructive" />
+                  </div>
+                  <div className="flex-1">
+                    <h4 className="font-medium mb-2 text-destructive">
+                      Validation Errors ({validationErrors.length})
+                    </h4>
+                    <p className="text-sm text-muted-foreground mb-3">
+                      Please fix these errors in your CSV file before uploading
+                    </p>
+                    <div className="bg-destructive/10 rounded-md p-4 max-h-64 overflow-y-auto" data-testid="validation-errors-list">
+                      <div className="space-y-2">
+                        {validationErrors.map((error, index) => (
+                          <div key={index} className="text-sm flex items-start gap-2">
+                            <Badge variant="outline" className="font-mono text-xs flex-shrink-0">
+                              {error.row === 0 ? "File" : `Row ${error.row}`}
+                            </Badge>
+                            <div className="flex-1">
+                              <span className="font-medium">{error.field}:</span>{" "}
+                              <span className="text-destructive">{error.error}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           {/* Step 3: Preview & Upload */}
-          {parsedData.length > 0 && !uploadResult && (
+          {parsedData.length > 0 && !uploadResult && validationErrors.length === 0 && (
             <Card>
               <CardContent className="pt-6">
                 <div className="flex items-start gap-4">
@@ -367,9 +555,18 @@ export function BulkUserUpload({ open, onOpenChange, onSuccess }: {
             {uploadResult ? "Close" : "Cancel"}
           </Button>
           {!uploadResult && parsedData.length > 0 && (
-            <Button onClick={handleUpload} disabled={isUploading} data-testid="button-confirm-upload">
+            <Button 
+              onClick={handleUpload} 
+              disabled={isUploading || validationErrors.length > 0} 
+              data-testid="button-confirm-upload"
+            >
               <Upload className="h-4 w-4 mr-2" />
-              {isUploading ? "Uploading..." : `Upload ${parsedData.length} Users`}
+              {isUploading 
+                ? "Uploading..." 
+                : validationErrors.length > 0
+                  ? `Fix ${validationErrors.length} Error${validationErrors.length > 1 ? "s" : ""} First`
+                  : `Upload ${parsedData.length} User${parsedData.length > 1 ? "s" : ""}`
+              }
             </Button>
           )}
         </DialogFooter>
