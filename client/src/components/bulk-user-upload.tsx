@@ -300,9 +300,11 @@ export function BulkUserUpload({ open, onOpenChange, onSuccess }: {
         dateOfHire: row["Date of Hire"] || row.dateOfHire || null,
       }));
 
-      const result = await apiRequest("POST", "/api/admin/users/bulk-upload", {
+      const response = await apiRequest("POST", "/api/admin/users/bulk-upload", {
         users,
-      }) as unknown as UploadResult;
+      });
+
+      const result = await response.json() as UploadResult;
 
       // Ensure result has the expected structure with proper defaults
       if (!result || typeof result !== 'object') {
