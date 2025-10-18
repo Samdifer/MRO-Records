@@ -18,19 +18,21 @@ The frontend is built with React + Vite, utilizing Material Design 3 for a moder
 - **Object Storage:** Replit Object Storage (GCS-backed)
 - **AI Integration:** OpenAI GPT-4
 - **Authentication:** Session-based with Passport.js local strategy, scrypt for password hashing, role-based access (admin/user), and email verification via SendGrid.
-- **Data Model:** PostgreSQL schema for users, email verifications, KA-310/TR-1005 work history forms, employment entries, and specialized airframe, powerplant, and avionics experience tracking.
+- **Data Model:** PostgreSQL schema for users (with base of operations tracking), email verifications, KA-310/TR-1005 work history forms, employment entries, and specialized airframe, powerplant, and avionics experience tracking.
 - **Background Processing:** A dedicated worker (`server/worker.ts`) handles document processing (text extraction, OpenAI calls) and verification cleanup.
 - **Auto-save System:** Implemented with a 300ms debounce and optimistic updates across all form sections.
+- **Document Processing:** Supports PDF (pdf-parse), DOCX (mammoth), legacy Word DOC (word-extractor), RTF (rtf-stream-parser), and TXT formats with comprehensive error handling.
 
 ### Feature Specifications
 - **Authentication:** Email verification, scrypt hashing, role-based access, SendGrid for emails.
-- **Unified Upload Center:** Supports resume and training document uploads (PDF, DOCX, TXT).
+- **Unified Upload Center:** Supports resume and training document uploads (PDF, DOCX, DOC, RTF, TXT) with comprehensive error handling and user-friendly validation dialogs.
 - **Work History Forms:** Comprehensive KA-310/TR-1005 forms with personal, employment, and detailed experience sections.
   - **Duration Calculation System:** Integrated duration calculator for airframe, powerplant, and avionics experience. Users can select employment periods or enter manual durations. Replaced legacy Years/Months Experience fields.
   - **Date Normalization:** All employment dates are automatically normalized to YYYY-MM-DD format. AI-extracted dates in YYYY-MM format are converted to YYYY-MM-01 (first day of month) to ensure proper display in HTML date inputs.
-  - **Admin-Managed Employee Data:** Work history forms display job title, technician level, employee number, and date of hire as read-only fields managed exclusively by administrators.
+  - **Admin-Managed Employee Data:** Work history forms display job title, technician level, employee number, date of hire, and base of operations as read-only fields managed exclusively by administrators.
+  - **Base of Operations:** Users are assigned to airport-coded locations (SLC for Salt Lake City, BJC for Broomfield) tracked throughout the system. Designed to be expandable for additional airport codes.
 - **Admin Panel:** User management, processing queue monitoring, and AI prompt management.
-  - **Comprehensive User Management:** Administrators control employee data (job title, technician level, employee number, date of hire) through edit dialogs with validated dropdowns (12 job titles, 4 technician levels).
+  - **Comprehensive User Management:** Administrators control employee data (job title, technician level, employee number, date of hire, base of operations) through edit dialogs with validated dropdowns (12 job titles, 4 technician levels, 2 base locations).
   - **Bulk User Upload:** Admins can upload CSV/XLSX spreadsheets to create multiple users at once. Downloadable template includes all required fields. System validates each row independently, creates valid users while reporting failures with detailed error messages.
 - **AI Extraction:** Enhanced AI for detailed employment and aircraft experience data extraction from documents.
 - **Personal & Team Dashboards:** For tracking progress and analytics.
