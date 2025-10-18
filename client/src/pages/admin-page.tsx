@@ -342,8 +342,8 @@ export default function AdminPage() {
     mutationFn: async (data: typeof formData) => {
       return await apiRequest("POST", "/api/admin/users", data);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+    onSuccess: async () => {
+      await queryClient.refetchQueries({ queryKey: ["/api/admin/users"] });
       setAddDialogOpen(false);
       setFormData({ 
         fullName: "", 
@@ -374,9 +374,9 @@ export default function AdminPage() {
     mutationFn: async (data: { id: string; updates: Partial<typeof formData> }) => {
       return await apiRequest("PATCH", `/api/admin/users/${data.id}`, data.updates);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/user"] });
+    onSuccess: async () => {
+      await queryClient.refetchQueries({ queryKey: ["/api/admin/users"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/user"] });
       setEditDialogOpen(false);
       setSelectedUser(null);
       toast({
@@ -397,8 +397,8 @@ export default function AdminPage() {
     mutationFn: async (id: string) => {
       return await apiRequest("DELETE", `/api/admin/users/${id}`, undefined);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+    onSuccess: async () => {
+      await queryClient.refetchQueries({ queryKey: ["/api/admin/users"] });
       setDeleteDialogOpen(false);
       setSelectedUser(null);
       toast({
@@ -1049,8 +1049,8 @@ export default function AdminPage() {
       <BulkUserUpload
         open={bulkUploadOpen}
         onOpenChange={setBulkUploadOpen}
-        onSuccess={() => {
-          queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+        onSuccess={async () => {
+          await queryClient.refetchQueries({ queryKey: ["/api/admin/users"] });
         }}
       />
     </div>
