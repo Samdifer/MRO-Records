@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { AppHeader } from "@/components/app-header";
+import { BulkUserUpload } from "@/components/bulk-user-upload";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -270,6 +271,7 @@ export default function AdminPage() {
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [bulkUploadOpen, setBulkUploadOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   
   const [formData, setFormData] = useState({
@@ -513,10 +515,16 @@ export default function AdminPage() {
                   <h3 className="text-xl font-medium">User Management</h3>
                   <p className="text-sm text-muted-foreground">Manage system users and permissions</p>
                 </div>
-                <Button onClick={handleAddUser} data-testid="button-add-user">
-                  <UserPlus className="h-4 w-4 mr-2" />
-                  Add User
-                </Button>
+                <div className="flex gap-2">
+                  <Button onClick={() => setBulkUploadOpen(true)} variant="outline" data-testid="button-bulk-upload">
+                    <Upload className="h-4 w-4 mr-2" />
+                    Bulk Upload
+                  </Button>
+                  <Button onClick={handleAddUser} data-testid="button-add-user">
+                    <UserPlus className="h-4 w-4 mr-2" />
+                    Add User
+                  </Button>
+                </div>
               </div>
 
               <Card>
@@ -1003,6 +1011,15 @@ export default function AdminPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Bulk User Upload Dialog */}
+      <BulkUserUpload
+        open={bulkUploadOpen}
+        onOpenChange={setBulkUploadOpen}
+        onSuccess={() => {
+          queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+        }}
+      />
     </div>
   );
 }

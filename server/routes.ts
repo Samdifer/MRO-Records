@@ -997,6 +997,92 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Bulk user upload endpoint
+  app.post("/api/admin/users/bulk-upload", isAdmin, async (req, res, next) => {
+    try {
+      const { users } = req.body;
+      
+      if (!Array.isArray(users) || users.length === 0) {
+        return res.status(400).json({ error: "Invalid request: users array is required" });
+      }
+
+      const results = {
+        successful: [] as any[],
+        failed: [] as any[],
+      };
+
+      // Process each user
+      for (let i = 0; i < users.length; i++) {
+        const userData = users[i];
+        const rowNumber = i + 2; // +2 because row 1 is headers and array is 0-indexed
+
+        try {
+          // Validate user data
+          const validationSchema = insertUserSchema.extend({
+            roleTitle: z.string().optional(),
+            technicianLevel: z.string().optional(),
+            employeeNumber: z.string().optional(),
+            dateOfHire: z.string().optional(),
+          });
+
+          const validated = validationSchema.parse(userData);
+
+          // Check if user with this email already exists
+          const existingUsers = await storage.getAllUsers();
+          if (existingUsers.some(u => u.email === validated.email)) {
+            results.failed.push({
+              row: rowNumber,
+              email: userData.email,
+              error: "User with this email already exists",
+            });
+            continue;
+          }
+
+          // Hash password and create user
+          const user = await storage.createUser({
+            ...validated,
+            password: await hashPassword(validated.password),
+            emailVerified: true,
+            verifiedAt: new Date(),
+          } as any);
+
+          results.successful.push({
+            row: rowNumber,
+            email: user.email,
+            fullName: user.fullName,
+          });
+        } catch (error) {
+          results.failed.push({
+            row: rowNumber,
+            email: userData.email,
+            error: error instanceof Error ? error.message : "Validation failed",
+          });
+        }
+      }
+
+      res.json(results);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Template download endpoint
+  app.get("/api/admin/users/template", isAdmin, async (req, res, next) => {
+    try {
+      const csv = [
+        ["Email", "Password", "Full Name", "Role", "Job Title", "Technician Level", "Employee Number", "Date of Hire"],
+        ["user1@example.com", "TempPass123!", "John Doe", "user", "A&P Mechanic", "Level 2", "EMP001", "2024-01-15"],
+        ["user2@example.com", "TempPass123!", "Jane Smith", "user", "Avionics Technician", "Level 3", "EMP002", "2024-02-01"],
+      ].map(row => row.join(",")).join("\n");
+
+      res.setHeader("Content-Type", "text/csv");
+      res.setHeader("Content-Disposition", "attachment; filename=user-upload-template.csv");
+      res.send(csv);
+    } catch (error) {
+      next(error);
+    }
+  });
+
   // AI Prompts Management Routes
   app.get("/api/admin/ai-prompts", isAdmin, async (req, res, next) => {
     try {

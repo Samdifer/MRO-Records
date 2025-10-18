@@ -1,0 +1,379 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Card, CardContent } from "@/components/ui/card";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+import { Download, Upload, CheckCircle2, XCircle, AlertCircle } from "lucide-react";
+import Papa from "papaparse";
+import * as XLSX from "xlsx";
+
+type ParsedUser = {
+  Email?: string;
+  Password?: string;
+  "Full Name"?: string;
+  Role?: string;
+  "Job Title"?: string;
+  "Technician Level"?: string;
+  "Employee Number"?: string;
+  "Date of Hire"?: string;
+  // Support camelCase versions too
+  email?: string;
+  password?: string;
+  fullName?: string;
+  role?: string;
+  jobTitle?: string;
+  technicianLevel?: string;
+  employeeNumber?: string;
+  dateOfHire?: string;
+};
+
+type UploadResult = {
+  successful: Array<{ row: number; email: string; fullName: string }>;
+  failed: Array<{ row: number; email: string; error: string }>;
+};
+
+export function BulkUserUpload({ open, onOpenChange, onSuccess }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSuccess: () => void;
+}) {
+  const { toast } = useToast();
+  const [file, setFile] = useState<File | null>(null);
+  const [parsedData, setParsedData] = useState<ParsedUser[]>([]);
+  const [uploadResult, setUploadResult] = useState<UploadResult | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+
+  const handleDownloadTemplate = async () => {
+    try {
+      const response = await fetch("/api/admin/users/template", {
+        credentials: "include",
+      });
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "user-upload-template.csv";
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      
+      toast({
+        title: "Template Downloaded",
+        description: "Fill in the template with your user data and upload it back.",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to download template",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFile = e.target.files?.[0];
+    if (!selectedFile) return;
+
+    setFile(selectedFile);
+    setParsedData([]);
+    setUploadResult(null);
+
+    // Parse the file
+    const fileExtension = selectedFile.name.split(".").pop()?.toLowerCase();
+
+    if (fileExtension === "csv") {
+      // Parse CSV
+      Papa.parse(selectedFile, {
+        header: true,
+        skipEmptyLines: true,
+        complete: (results) => {
+          setParsedData(results.data as ParsedUser[]);
+        },
+        error: (error) => {
+          toast({
+            title: "Error",
+            description: `Failed to parse CSV: ${error.message}`,
+            variant: "destructive",
+          });
+        },
+      });
+    } else if (fileExtension === "xlsx" || fileExtension === "xls") {
+      // Parse Excel
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target?.result as ArrayBuffer);
+          const workbook = XLSX.read(data, { type: "array" });
+          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+          const jsonData = XLSX.utils.sheet_to_json(firstSheet) as ParsedUser[];
+          setParsedData(jsonData);
+        } catch (error) {
+          toast({
+            title: "Error",
+            description: "Failed to parse Excel file",
+            variant: "destructive",
+          });
+        }
+      };
+      reader.readAsArrayBuffer(selectedFile);
+    } else {
+      toast({
+        title: "Error",
+        description: "Please upload a CSV or Excel file",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleUpload = async () => {
+    if (parsedData.length === 0) {
+      toast({
+        title: "Error",
+        description: "No data to upload",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      // Transform data to match API expectations
+      const users = parsedData.map((row) => ({
+        email: row.Email || row.email,
+        password: row.Password || row.password,
+        fullName: row["Full Name"] || row.fullName,
+        role: (row.Role || row.role)?.toLowerCase() || "user",
+        roleTitle: row["Job Title"] || row.jobTitle || null,
+        technicianLevel: row["Technician Level"] || row.technicianLevel || null,
+        employeeNumber: row["Employee Number"] || row.employeeNumber || null,
+        dateOfHire: row["Date of Hire"] || row.dateOfHire || null,
+      }));
+
+      const result = await apiRequest("POST", "/api/admin/users/bulk-upload", {
+        users,
+      }) as unknown as UploadResult;
+
+      // Ensure result has the expected structure
+      if (!result || typeof result !== 'object') {
+        throw new Error("Invalid response from server");
+      }
+
+      setUploadResult(result);
+
+      if (result.successful && result.successful.length > 0) {
+        toast({
+          title: "Upload Complete",
+          description: `Successfully created ${result.successful.length} user${result.successful.length > 1 ? "s" : ""}`,
+        });
+        onSuccess();
+      }
+
+      if (result.failed && result.failed.length > 0) {
+        toast({
+          title: "Partial Success",
+          description: `${result.failed.length} user${result.failed.length > 1 ? "s" : ""} failed validation`,
+          variant: "destructive",
+        });
+      }
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to upload users",
+        variant: "destructive",
+      });
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleClose = () => {
+    setFile(null);
+    setParsedData([]);
+    setUploadResult(null);
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Bulk User Upload</DialogTitle>
+          <DialogDescription>
+            Upload multiple users at once using a CSV or Excel file
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          {/* Step 1: Download Template */}
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-start gap-4">
+                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center font-medium text-primary">
+                  1
+                </div>
+                <div className="flex-1">
+                  <h4 className="font-medium mb-2">Download Template</h4>
+                  <p className="text-sm text-muted-foreground mb-3">
+                    Download the template file with required columns and example data
+                  </p>
+                  <Button onClick={handleDownloadTemplate} variant="outline" size="sm" data-testid="button-download-template">
+                    <Download className="h-4 w-4 mr-2" />
+                    Download Template
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Step 2: Upload File */}
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-start gap-4">
+                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center font-medium text-primary">
+                  2
+                </div>
+                <div className="flex-1">
+                  <h4 className="font-medium mb-2">Upload Completed File</h4>
+                  <p className="text-sm text-muted-foreground mb-3">
+                    Fill in the template and upload it (CSV or XLSX format)
+                  </p>
+                  <input
+                    type="file"
+                    accept=".csv,.xlsx,.xls"
+                    onChange={handleFileChange}
+                    className="block w-full text-sm text-muted-foreground
+                      file:mr-4 file:py-2 file:px-4
+                      file:rounded-md file:border-0
+                      file:text-sm file:font-medium
+                      file:bg-primary file:text-primary-foreground
+                      hover:file:bg-primary/90
+                      file:cursor-pointer cursor-pointer"
+                    data-testid="input-upload-file"
+                  />
+                  {file && (
+                    <p className="text-sm text-muted-foreground mt-2">
+                      Selected: {file.name} ({parsedData.length} users found)
+                    </p>
+                  )}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Step 3: Preview & Upload */}
+          {parsedData.length > 0 && !uploadResult && (
+            <Card>
+              <CardContent className="pt-6">
+                <div className="flex items-start gap-4">
+                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center font-medium text-primary">
+                    3
+                  </div>
+                  <div className="flex-1">
+                    <h4 className="font-medium mb-2">Preview & Confirm</h4>
+                    <p className="text-sm text-muted-foreground mb-3">
+                      Review the parsed data before uploading
+                    </p>
+                    <div className="bg-muted/50 rounded-md p-4 mb-3 max-h-48 overflow-y-auto">
+                      <div className="text-sm space-y-1">
+                        {parsedData.slice(0, 5).map((user, index) => (
+                          <div key={index} className="flex items-center gap-2">
+                            <Badge variant="outline" className="font-mono text-xs">
+                              {index + 2}
+                            </Badge>
+                            <span className="font-medium">{user["Full Name"]}</span>
+                            <span className="text-muted-foreground">({user.Email})</span>
+                          </div>
+                        ))}
+                        {parsedData.length > 5 && (
+                          <p className="text-muted-foreground italic">
+                            ... and {parsedData.length - 5} more
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Results */}
+          {uploadResult && (
+            <Card>
+              <CardContent className="pt-6">
+                <h4 className="font-medium mb-4">Upload Results</h4>
+                <div className="space-y-4">
+                  {uploadResult.successful && uploadResult.successful.length > 0 && (
+                    <div>
+                      <div className="flex items-center gap-2 mb-2">
+                        <CheckCircle2 className="h-5 w-5 text-green-600" />
+                        <h5 className="font-medium">Successfully Created ({uploadResult.successful.length})</h5>
+                      </div>
+                      <div className="bg-green-50 dark:bg-green-950/20 rounded-md p-3 max-h-32 overflow-y-auto">
+                        {uploadResult.successful.map((result) => (
+                          <div key={result.row} className="text-sm flex items-center gap-2">
+                            <Badge variant="outline" className="font-mono text-xs">
+                              Row {result.row}
+                            </Badge>
+                            <span>{result.fullName} ({result.email})</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {uploadResult.failed && uploadResult.failed.length > 0 && (
+                    <div>
+                      <div className="flex items-center gap-2 mb-2">
+                        <XCircle className="h-5 w-5 text-red-600" />
+                        <h5 className="font-medium">Failed ({uploadResult.failed.length})</h5>
+                      </div>
+                      <div className="bg-red-50 dark:bg-red-950/20 rounded-md p-3 max-h-32 overflow-y-auto">
+                        {uploadResult.failed.map((result) => (
+                          <div key={result.row} className="text-sm space-y-1 mb-2">
+                            <div className="flex items-center gap-2">
+                              <Badge variant="outline" className="font-mono text-xs">
+                                Row {result.row}
+                              </Badge>
+                              <span>{result.email}</span>
+                            </div>
+                            <div className="flex items-center gap-2 text-red-600">
+                              <AlertCircle className="h-3 w-3" />
+                              <span className="text-xs">{result.error}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={handleClose} data-testid="button-cancel-upload">
+            {uploadResult ? "Close" : "Cancel"}
+          </Button>
+          {!uploadResult && parsedData.length > 0 && (
+            <Button onClick={handleUpload} disabled={isUploading} data-testid="button-confirm-upload">
+              <Upload className="h-4 w-4 mr-2" />
+              {isUploading ? "Uploading..." : `Upload ${parsedData.length} Users`}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
