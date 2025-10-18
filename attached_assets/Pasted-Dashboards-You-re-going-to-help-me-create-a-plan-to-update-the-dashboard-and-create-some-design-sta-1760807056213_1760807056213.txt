@@ -1,0 +1,15 @@
+Dashboards
+
+You're going to help me create a plan to update the dashboard and create some design standards for the interactive charts that we are going to create additional data with in the future. For now, we are going to start with these two chart requests, and you're going to help me plan how we will make the framework and structure for these specific items, but then also for other items in the future.
+
+We will be creating a new element in the dashboard for the user. In this dashboard, we are going to represent the specific airframes that the individual has worked on. There will be a tab in that graph that allows them then to switch to the view that shows all of the engines that they have worked on. And then a tab in the graph will allow them to switch to a view that shows them all the avionics that they have worked on. Each of these will show the relationship between each of the entries in these sections and how much time and experience they have on these items.
+
+The chart will show the Make, Series, and Model of each of the categories. This will be in the form of a bar chart and should have data labels 
+
+Then A second Chart will be created to summarize all of the checkbox states in each of these categories Of work entries.
+
+In this chart, Like the one above it will have tabs to switch between the different sections of information. These charts will summarize between all entries in that section how many years of experience are associated with that specific checkbox state. For example, if an individual has checked "Hot Section Inspection" on multiple engine entries, then you would sum all of the time that those entries represent as far as experience and would represent it on this chart over all engine entries. Similarly, if you selected the "Sheet Metal" checkbox in the airframe entries, it would sum the total time an individual has performed the sheet metal skill over all of the entries. This graph will give us a composite view of all the various experiences grouped by these checkbox skill items.
+
+Please ensure that when you build this graph that it is beautiful and has nice animation. When clicking on a new tab and we see a new set of data appear, the data should load in a smooth animation. This should be true for all of these graphs. It should feel responsive and should follow some of the Streamlit principles for data apps, which you are very familiar with because it is an option that you provide for developing applications.
+
+I want these charts to catch the user's eye and have modern design standards and have the feel of clean, responsive design.
