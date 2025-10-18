@@ -1345,6 +1345,186 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ===== Dashboard Chart Data =====
+  
+  app.get("/api/dashboard/equipment-chart", isAuthenticated, async (req, res, next) => {
+    try {
+      const userId = (req as any).effectiveUser.id;
+      const activeForm = await storage.getActiveWorkHistoryForm(userId);
+      
+      if (!activeForm) {
+        return res.json({
+          airframes: [],
+          powerplants: [],
+          avionics: [],
+        });
+      }
+
+      const [airframeEntries, powerplantEntries, avionicsEntries] = await Promise.all([
+        storage.getAirframeExperienceByForm(activeForm.id),
+        storage.getPowerplantExperienceByForm(activeForm.id),
+        storage.getAvionicsExperienceByForm(activeForm.id),
+      ]);
+
+      // Aggregate airframe data by make + series + model
+      const airframeMap = new Map<string, { name: string; count: number; months: number }>();
+      airframeEntries.forEach(entry => {
+        const make = entry.aircraftMake || 'Unknown';
+        const series = entry.aircraftSeries || '';
+        const model = entry.aircraftModel || '';
+        const key = `${make} ${series} ${model}`.trim();
+        
+        const existing = airframeMap.get(key) || { name: key, count: 0, months: 0 };
+        existing.count += 1;
+        existing.months += entry.calculatedDurationMonths || 0;
+        airframeMap.set(key, existing);
+      });
+
+      // Aggregate powerplant data
+      const powerplantMap = new Map<string, { name: string; count: number; months: number }>();
+      powerplantEntries.forEach(entry => {
+        const make = entry.powerplantMake || 'Unknown';
+        const series = entry.powerplantSeries || '';
+        const model = entry.powerplantModel || '';
+        const key = `${make} ${series} ${model}`.trim();
+        
+        const existing = powerplantMap.get(key) || { name: key, count: 0, months: 0 };
+        existing.count += 1;
+        existing.months += entry.calculatedDurationMonths || 0;
+        powerplantMap.set(key, existing);
+      });
+
+      // Aggregate avionics data
+      const avionicsMap = new Map<string, { name: string; count: number; months: number }>();
+      avionicsEntries.forEach(entry => {
+        const make = entry.avionicsMake || 'Unknown';
+        const series = entry.avionicsSeries || '';
+        const model = entry.avionicsModel || '';
+        const key = `${make} ${series} ${model}`.trim();
+        
+        const existing = avionicsMap.get(key) || { name: key, count: 0, months: 0 };
+        existing.count += 1;
+        existing.months += entry.calculatedDurationMonths || 0;
+        avionicsMap.set(key, existing);
+      });
+
+      res.json({
+        airframes: Array.from(airframeMap.values()).sort((a, b) => b.months - a.months),
+        powerplants: Array.from(powerplantMap.values()).sort((a, b) => b.months - a.months),
+        avionics: Array.from(avionicsMap.values()).sort((a, b) => b.months - a.months),
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get("/api/dashboard/skills-chart", isAuthenticated, async (req, res, next) => {
+    try {
+      const userId = (req as any).effectiveUser.id;
+      const activeForm = await storage.getActiveWorkHistoryForm(userId);
+      
+      if (!activeForm) {
+        return res.json({
+          airframeSkills: [],
+          powerplantSkills: [],
+          avionicsSkills: [],
+        });
+      }
+
+      const [airframeEntries, powerplantEntries, avionicsEntries] = await Promise.all([
+        storage.getAirframeExperienceByForm(activeForm.id),
+        storage.getPowerplantExperienceByForm(activeForm.id),
+        storage.getAvionicsExperienceByForm(activeForm.id),
+      ]);
+
+      // Aggregate airframe skills
+      const airframeSkills = [
+        {
+          name: 'Sheet Metal Repair',
+          months: airframeEntries
+            .filter(e => e.sheetMetalRepair)
+            .reduce((sum, e) => sum + (e.calculatedDurationMonths || 0), 0),
+        },
+        {
+          name: 'Engine Runs',
+          months: airframeEntries
+            .filter(e => e.engineRuns)
+            .reduce((sum, e) => sum + (e.calculatedDurationMonths || 0), 0),
+        },
+        {
+          name: 'Taxi',
+          months: airframeEntries
+            .filter(e => e.taxi)
+            .reduce((sum, e) => sum + (e.calculatedDurationMonths || 0), 0),
+        },
+        {
+          name: 'Factory Training',
+          months: airframeEntries
+            .filter(e => e.hasFactoryTraining)
+            .reduce((sum, e) => sum + (e.calculatedDurationMonths || 0), 0),
+        },
+      ].filter(skill => skill.months > 0);
+
+      // Aggregate powerplant skills
+      const powerplantSkills = [
+        {
+          name: 'Hot Section Inspection',
+          months: powerplantEntries
+            .filter(e => e.hotSectionInspection)
+            .reduce((sum, e) => sum + (e.calculatedDurationMonths || 0), 0),
+        },
+        {
+          name: 'Factory Training',
+          months: powerplantEntries
+            .filter(e => e.hasFactoryTraining)
+            .reduce((sum, e) => sum + (e.calculatedDurationMonths || 0), 0),
+        },
+      ].filter(skill => skill.months > 0);
+
+      // Aggregate avionics skills
+      const avionicsSkills = [
+        {
+          name: 'FAR 91 Checks',
+          months: avionicsEntries
+            .filter(e => e.far91Checks)
+            .reduce((sum, e) => sum + (e.calculatedDurationMonths || 0), 0),
+        },
+        {
+          name: 'RVSM',
+          months: avionicsEntries
+            .filter(e => e.rvsm)
+            .reduce((sum, e) => sum + (e.calculatedDurationMonths || 0), 0),
+        },
+        {
+          name: 'Installer',
+          months: avionicsEntries
+            .filter(e => e.installer)
+            .reduce((sum, e) => sum + (e.calculatedDurationMonths || 0), 0),
+        },
+        {
+          name: 'Line Maintenance',
+          months: avionicsEntries
+            .filter(e => e.lineMaintenance)
+            .reduce((sum, e) => sum + (e.calculatedDurationMonths || 0), 0),
+        },
+        {
+          name: 'Factory Training',
+          months: avionicsEntries
+            .filter(e => e.hasFactoryTraining)
+            .reduce((sum, e) => sum + (e.calculatedDurationMonths || 0), 0),
+        },
+      ].filter(skill => skill.months > 0);
+
+      res.json({
+        airframeSkills: airframeSkills.sort((a, b) => b.months - a.months),
+        powerplantSkills: powerplantSkills.sort((a, b) => b.months - a.months),
+        avionicsSkills: avionicsSkills.sort((a, b) => b.months - a.months),
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

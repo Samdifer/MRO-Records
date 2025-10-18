@@ -5,6 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { ExperienceSummaryCards } from "@/components/ExperienceSummaryCards";
+import { EquipmentExperienceChart } from "@/components/dashboard/EquipmentExperienceChart";
+import { SkillsExperienceChart } from "@/components/dashboard/SkillsExperienceChart";
 import { 
   Award, 
   GraduationCap, 
@@ -100,6 +102,12 @@ export default function DashboardPage() {
 
           {/* Experience Summary Cards */}
           <ExperienceSummaryCards />
+
+          {/* Interactive Charts Section */}
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            <EquipmentExperienceChart />
+            <SkillsExperienceChart />
+          </div>
 
           {/* Training Progress */}
           <Card>
