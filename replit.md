@@ -37,6 +37,10 @@ The frontend is built with React + Vite, utilizing Material Design 3 for a moder
 - **AI Extraction:** Enhanced AI for detailed employment and aircraft experience data extraction from documents.
 - **Personal & Team Dashboards:** For tracking progress and analytics.
   - **Employee Information Display:** Dashboard hero card displays admin-managed employee data (job title, technician level, employee number, hire date) replacing previous stats cards.
+  - **Interactive Dashboard Charts:** Two animated, tabbed chart visualizations built with Recharts and Framer Motion:
+    - **Equipment Experience Chart:** Shows Make/Series/Model breakdown for airframes, powerplants, and avionics with horizontal bar charts displaying years of experience. Three tabs allow switching between categories with smooth 300ms fade transitions.
+    - **Skills & Capabilities Chart:** Aggregates checkbox states (Sheet Metal Repair, Hot Section Inspection, FAR 91 Checks, etc.) across all experience entries, displaying total years of experience for each skill. Data sorted by experience level with custom tooltips showing exact years and months.
+    - Backend endpoints (`/api/dashboard/equipment-chart`, `/api/dashboard/skills-chart`) aggregate data from the user's active work history form, consolidating entries and converting months to years for display.
 - **Hierarchical Training Checklists:** System for managing and tracking training progress.
 - **AI Prompt Management System:** Admins can customize AI prompts for document processing via a dedicated UI.
 
