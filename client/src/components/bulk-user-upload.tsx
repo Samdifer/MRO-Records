@@ -311,20 +311,14 @@ export function BulkUserUpload({ open, onOpenChange, onSuccess }: {
 
       setUploadResult(result);
 
+      // Invalidate query to refresh user list
+      onSuccess();
+
       if (result.successful && result.successful.length > 0) {
         toast({
           title: "Upload Complete",
           description: `Successfully created ${result.successful.length} user${result.successful.length > 1 ? "s" : ""}`,
         });
-        
-        // Close dialog immediately if all users were successful to trigger UI refresh
-        if (result.failed.length === 0) {
-          handleClose();
-          onSuccess();
-        } else {
-          // If there were failures, keep dialog open to show results
-          onSuccess();
-        }
       }
 
       if (result.failed && result.failed.length > 0) {
@@ -333,6 +327,15 @@ export function BulkUserUpload({ open, onOpenChange, onSuccess }: {
           description: result.successful.length > 0
             ? `${result.successful.length} user${result.successful.length > 1 ? "s" : ""} created, ${result.failed.length} failed`
             : `${result.failed.length} user${result.failed.length > 1 ? "s" : ""} failed validation`,
+          variant: "destructive",
+        });
+      }
+
+      // If no users were processed at all (shouldn't happen but handle it)
+      if (result.successful.length === 0 && result.failed.length === 0) {
+        toast({
+          title: "No Results",
+          description: "No users were processed",
           variant: "destructive",
         });
       }
