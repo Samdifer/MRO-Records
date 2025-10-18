@@ -9,6 +9,12 @@ import { storage } from "./storage";
 import { User } from "@shared/schema";
 import { sendVerificationEmail, generateVerificationCode } from "./emailService";
 
+declare module "express-session" {
+  interface SessionData {
+    impersonatedUserId?: string;
+  }
+}
+
 declare global {
   namespace Express {
     interface User extends Omit<import("@shared/schema").User, "password"> {}
@@ -181,9 +187,66 @@ export function setupAuth(app: Express) {
     });
   });
 
-  app.get("/api/user", (req, res) => {
+  app.get("/api/user", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
+    
+    // If admin is impersonating another user, return the impersonated user
+    if (req.session.impersonatedUserId && req.user!.role === "admin") {
+      try {
+        const impersonatedUser = await storage.getUser(req.session.impersonatedUserId);
+        if (impersonatedUser) {
+          const { password: _, ...userWithoutPassword } = impersonatedUser;
+          return res.json({
+            ...userWithoutPassword,
+            isImpersonating: true,
+            realAdminId: req.user!.id,
+          });
+        }
+      } catch (err) {
+        console.error("Error fetching impersonated user:", err);
+      }
+    }
+    
     res.json(req.user);
+  });
+
+  // Admin impersonation endpoints
+  app.post("/api/admin/impersonate/:userId", isAdmin, async (req, res, next) => {
+    try {
+      const targetUser = await storage.getUser(req.params.userId);
+      if (!targetUser) {
+        return res.status(404).send("User not found");
+      }
+      
+      // Store the impersonated user ID in session
+      req.session.impersonatedUserId = req.params.userId;
+      
+      // Save session and return the impersonated user
+      req.session.save((err) => {
+        if (err) return next(err);
+        const { password: _, ...userWithoutPassword } = targetUser;
+        res.json({
+          ...userWithoutPassword,
+          isImpersonating: true,
+          realAdminId: req.user!.id,
+        });
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/admin/stop-impersonation", isAdmin, async (req, res, next) => {
+    try {
+      delete req.session.impersonatedUserId;
+      
+      req.session.save((err) => {
+        if (err) return next(err);
+        res.json(req.user);
+      });
+    } catch (error) {
+      next(error);
+    }
   });
 }
 
@@ -195,10 +258,34 @@ export function isAuthenticated(req: any, res: any, next: any) {
   res.sendStatus(401);
 }
 
-// Middleware to check if user is admin
+// Middleware to check if user is admin (checks real user, not impersonated)
 export function isAdmin(req: any, res: any, next: any) {
   if (req.isAuthenticated() && req.user.role === "admin") {
     return next();
   }
   res.sendStatus(403);
+}
+
+// Middleware to set effective user (impersonated user if admin is impersonating)
+export async function setEffectiveUser(req: any, res: any, next: any) {
+  if (!req.isAuthenticated()) {
+    return next();
+  }
+  
+  // If admin is impersonating, use the impersonated user
+  if (req.session.impersonatedUserId && req.user.role === "admin") {
+    const impersonatedUser = await storage.getUser(req.session.impersonatedUserId);
+    if (impersonatedUser) {
+      req.effectiveUser = impersonatedUser;
+      req.isImpersonating = true;
+    } else {
+      req.effectiveUser = req.user;
+      req.isImpersonating = false;
+    }
+  } else {
+    req.effectiveUser = req.user;
+    req.isImpersonating = false;
+  }
+  
+  next();
 }

@@ -10,7 +10,9 @@ import {
   Users,
   Settings,
   CheckSquare,
-  Shield
+  Shield,
+  UserCog,
+  X
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import {
@@ -22,6 +24,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import type { User } from "@shared/schema";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 export function AppHeader() {
   const { user, logoutMutation } = useAuth();
@@ -36,14 +48,54 @@ export function AppHeader() {
       .slice(0, 2);
   };
 
+  const isImpersonating = (user as any)?.isImpersonating === true;
+  const isRealAdmin = isImpersonating || user?.role === "admin";
+
+  // Fetch all users for admin impersonation (only fetch if real admin)
+  const { data: allUsers = [] } = useQuery<Omit<User, 'password'>[]>({
+    queryKey: ['/api/admin/users'],
+    enabled: isRealAdmin,
+  });
+
+  // Impersonation mutations
+  const impersonateMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      const res = await apiRequest('POST', `/api/admin/impersonate/${userId}`, undefined);
+      return await res.json();
+    },
+    onSuccess: (impersonatedUser) => {
+      queryClient.setQueryData(['/api/user'], impersonatedUser);
+      queryClient.invalidateQueries();
+    },
+  });
+
+  const stopImpersonationMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', '/api/admin/stop-impersonation', undefined);
+      return await res.json();
+    },
+    onSuccess: (adminUser) => {
+      queryClient.setQueryData(['/api/user'], adminUser);
+      queryClient.invalidateQueries();
+    },
+  });
+
+  const handleImpersonation = (userId: string) => {
+    if (userId === 'stop') {
+      stopImpersonationMutation.mutate();
+    } else {
+      impersonateMutation.mutate(userId);
+    }
+  };
+
   const navItems = [
     { path: "/", icon: Home, label: "Home" },
     { path: "/upload", icon: Upload, label: "Upload" },
     { path: "/forms", icon: FileText, label: "Work History" },
     { path: "/checklists", icon: CheckSquare, label: "Checklists" },
     { path: "/dashboard", icon: BarChart3, label: "Dashboard" },
-    ...(user?.role === "admin" ? [{ path: "/team", icon: Users, label: "Team" }] : []),
-    ...(user?.role === "admin" ? [{ path: "/admin", icon: Settings, label: "Admin" }] : []),
+    ...(isRealAdmin ? [{ path: "/team", icon: Users, label: "Team" }] : []),
+    ...(isRealAdmin ? [{ path: "/admin", icon: Settings, label: "Admin" }] : []),
   ];
 
   return (
@@ -81,11 +133,72 @@ export function AppHeader() {
               </Link>
             );
           })}
+          
+          {/* Admin Impersonation Selector */}
+          {isRealAdmin && user && (
+            <div className="ml-4 flex items-center gap-2">
+              <Select
+                value={isImpersonating ? user.id : 'none'}
+                onValueChange={handleImpersonation}
+                disabled={impersonateMutation.isPending || stopImpersonationMutation.isPending}
+              >
+                <SelectTrigger 
+                  className="w-[200px] bg-primary-foreground/10 text-primary-foreground border-primary-foreground/20 hover-elevate"
+                  data-testid="select-impersonate-user"
+                >
+                  <UserCog className="h-4 w-4 mr-2" />
+                  <SelectValue placeholder="Select user..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none" disabled>
+                    Select user to impersonate
+                  </SelectItem>
+                  {isImpersonating && (
+                    <SelectItem value="stop" data-testid="option-stop-impersonation">
+                      Stop Impersonating
+                    </SelectItem>
+                  )}
+                  {allUsers
+                    .filter(u => u.role !== 'admin')
+                    .map((u) => (
+                      <SelectItem 
+                        key={u.id} 
+                        value={u.id}
+                        data-testid={`option-impersonate-${u.id}`}
+                      >
+                        {u.fullName} ({u.email})
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
         </nav>
 
         <div className="flex items-center gap-3 ml-auto">
           {user && (
             <>
+              {/* Impersonation Warning Badge */}
+              {isImpersonating && (
+                <Badge 
+                  variant="destructive"
+                  className="hidden sm:inline-flex gap-1.5 animate-pulse"
+                  data-testid="badge-impersonating"
+                >
+                  <Shield className="h-3 w-3" />
+                  Viewing as {user.fullName}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-4 w-4 ml-1 hover:bg-destructive-foreground/20"
+                    onClick={() => stopImpersonationMutation.mutate()}
+                    data-testid="button-stop-impersonating-inline"
+                  >
+                    <X className="h-3 w-3" />
+                  </Button>
+                </Badge>
+              )}
+              
               <Badge 
                 variant="secondary" 
                 className="hidden sm:inline-flex bg-primary-foreground/10 text-primary-foreground border-primary-foreground/20"
@@ -116,7 +229,7 @@ export function AppHeader() {
                     </div>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  {user.role === "admin" && (
+                  {isRealAdmin && (
                     <>
                       <Link href="/admin">
                         <DropdownMenuItem

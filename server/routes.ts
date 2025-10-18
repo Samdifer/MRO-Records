@@ -1,6 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { setupAuth, isAuthenticated, isAdmin, hashPassword } from "./auth";
+import { setupAuth, isAuthenticated, isAdmin, hashPassword, setEffectiveUser } from "./auth";
 import { storage } from "./storage";
 import { objectStorage } from "./objectStorage";
 import { extractTextFromPDF, findMatchingUser } from "./documentProcessor";
@@ -18,11 +18,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication routes
   setupAuth(app);
 
+  // Apply effective user middleware to all authenticated routes
+  app.use(setEffectiveUser);
+
   // ===== Work History Form Routes =====
   
   app.get("/api/forms", isAuthenticated, async (req, res, next) => {
     try {
-      const forms = await storage.getWorkHistoryFormsByUser(req.user!.id);
+      const forms = await storage.getWorkHistoryFormsByUser((req as any).effectiveUser.id);
       res.json(forms);
     } catch (error) {
       next(error);
@@ -35,7 +38,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!form) {
         return res.status(404).send("Form not found");
       }
-      if (form.userId !== req.user!.id && req.user!.role !== "admin") {
+      if (form.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
         return res.status(403).send("Access denied");
       }
       res.json(form);
@@ -48,7 +51,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const form = await storage.createWorkHistoryForm({
         ...req.body,
-        userId: req.user!.id,
+        userId: (req as any).effectiveUser.id,
       });
       res.status(201).json(form);
     } catch (error) {
@@ -62,7 +65,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!existing) {
         return res.status(404).send("Form not found");
       }
-      if (existing.userId !== req.user!.id && req.user!.role !== "admin") {
+      if (existing.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
         return res.status(403).send("Access denied");
       }
       const updated = await storage.updateWorkHistoryForm(req.params.id, req.body);
@@ -78,7 +81,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!existing) {
         return res.status(404).send("Form not found");
       }
-      if (existing.userId !== req.user!.id && req.user!.role !== "admin") {
+      if (existing.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
         return res.status(403).send("Access denied");
       }
       await storage.deleteWorkHistoryForm(req.params.id);
@@ -90,7 +93,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/work-history/active", isAuthenticated, async (req, res, next) => {
     try {
-      const activeForm = await storage.getActiveWorkHistoryForm(req.user!.id);
+      const activeForm = await storage.getActiveWorkHistoryForm((req as any).effectiveUser.id);
       if (!activeForm) {
         return res.status(404).json({ error: "No active work history form found" });
       }
@@ -108,7 +111,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!form) {
         return res.status(404).send("Form not found");
       }
-      if (form.userId !== req.user!.id && req.user!.role !== "admin") {
+      if (form.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
         return res.status(403).send("Access denied");
       }
       const entries = await storage.getEmploymentEntriesByForm(req.params.formId);
@@ -124,7 +127,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!form) {
         return res.status(404).send("Form not found");
       }
-      if (form.userId !== req.user!.id && req.user!.role !== "admin") {
+      if (form.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
         return res.status(403).send("Access denied");
       }
       const entry = await storage.createEmploymentEntry(req.body);
@@ -142,7 +145,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).send("Entry not found");
       }
       const form = await storage.getWorkHistoryForm(entry.formId);
-      if (!form || (form.userId !== req.user!.id && req.user!.role !== "admin")) {
+      if (!form || (form.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin")) {
         return res.status(403).send("Access denied");
       }
       const updated = await storage.updateEmploymentEntry(req.params.id, req.body);
@@ -154,7 +157,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/employment-entries/:id", isAuthenticated, async (req, res, next) => {
     try {
-      const allForms = await storage.getWorkHistoryFormsByUser(req.user!.id);
+      const allForms = await storage.getWorkHistoryFormsByUser((req as any).effectiveUser.id);
       let entryForm = null;
       for (const form of allForms) {
         const entries = await storage.getEmploymentEntriesByForm(form.id);
@@ -190,7 +193,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!form) {
         return res.status(404).send("Form not found");
       }
-      if (form.userId !== req.user!.id && req.user!.role !== "admin") {
+      if (form.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
         return res.status(403).send("Access denied");
       }
       const entries = await storage.getAirframeExperienceByForm(req.params.formId);
@@ -206,7 +209,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!form) {
         return res.status(404).send("Form not found");
       }
-      if (form.userId !== req.user!.id && req.user!.role !== "admin") {
+      if (form.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
         return res.status(403).send("Access denied");
       }
       const entry = await storage.createAirframeExperience(req.body);
@@ -219,7 +222,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch("/api/airframe-experience/:id", isAuthenticated, async (req, res, next) => {
     try {
       // Get all entries to find the one being updated and verify its formId
-      const userForms = await storage.getWorkHistoryFormsByUser(req.user!.id);
+      const userForms = await storage.getWorkHistoryFormsByUser((req as any).effectiveUser.id);
       let existingEntry = null;
       for (const form of userForms) {
         const entries = await storage.getAirframeExperienceByForm(form.id);
@@ -249,7 +252,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/airframe-experience/:id", isAuthenticated, async (req, res, next) => {
     try {
-      const userForms = await storage.getWorkHistoryFormsByUser(req.user!.id);
+      const userForms = await storage.getWorkHistoryFormsByUser((req as any).effectiveUser.id);
       let existingEntry = null;
       for (const form of userForms) {
         const entries = await storage.getAirframeExperienceByForm(form.id);
@@ -284,7 +287,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!form) {
         return res.status(404).send("Form not found");
       }
-      if (form.userId !== req.user!.id && req.user!.role !== "admin") {
+      if (form.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
         return res.status(403).send("Access denied");
       }
       const entries = await storage.getPowerplantExperienceByForm(req.params.formId);
@@ -300,7 +303,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!form) {
         return res.status(404).send("Form not found");
       }
-      if (form.userId !== req.user!.id && req.user!.role !== "admin") {
+      if (form.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
         return res.status(403).send("Access denied");
       }
       const entry = await storage.createPowerplantExperience(req.body);
@@ -312,7 +315,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/powerplant-experience/:id", isAuthenticated, async (req, res, next) => {
     try {
-      const userForms = await storage.getWorkHistoryFormsByUser(req.user!.id);
+      const userForms = await storage.getWorkHistoryFormsByUser((req as any).effectiveUser.id);
       let existingEntry = null;
       for (const form of userForms) {
         const entries = await storage.getPowerplantExperienceByForm(form.id);
@@ -341,7 +344,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/powerplant-experience/:id", isAuthenticated, async (req, res, next) => {
     try {
-      const userForms = await storage.getWorkHistoryFormsByUser(req.user!.id);
+      const userForms = await storage.getWorkHistoryFormsByUser((req as any).effectiveUser.id);
       let existingEntry = null;
       for (const form of userForms) {
         const entries = await storage.getPowerplantExperienceByForm(form.id);
@@ -376,7 +379,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!form) {
         return res.status(404).send("Form not found");
       }
-      if (form.userId !== req.user!.id && req.user!.role !== "admin") {
+      if (form.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
         return res.status(403).send("Access denied");
       }
       const entries = await storage.getAvionicsExperienceByForm(req.params.formId);
@@ -392,7 +395,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!form) {
         return res.status(404).send("Form not found");
       }
-      if (form.userId !== req.user!.id && req.user!.role !== "admin") {
+      if (form.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
         return res.status(403).send("Access denied");
       }
       const entry = await storage.createAvionicsExperience(req.body);
@@ -404,7 +407,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/avionics-experience/:id", isAuthenticated, async (req, res, next) => {
     try {
-      const userForms = await storage.getWorkHistoryFormsByUser(req.user!.id);
+      const userForms = await storage.getWorkHistoryFormsByUser((req as any).effectiveUser.id);
       let existingEntry = null;
       for (const form of userForms) {
         const entries = await storage.getAvionicsExperienceByForm(form.id);
@@ -433,7 +436,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/avionics-experience/:id", isAuthenticated, async (req, res, next) => {
     try {
-      const userForms = await storage.getWorkHistoryFormsByUser(req.user!.id);
+      const userForms = await storage.getWorkHistoryFormsByUser((req as any).effectiveUser.id);
       let existingEntry = null;
       for (const form of userForms) {
         const entries = await storage.getAvionicsExperienceByForm(form.id);
@@ -484,7 +487,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (documentType === "resume") {
         // Create resume upload record
         const upload = await storage.createResumeUpload({
-          userId: req.user!.id,
+          userId: (req as any).effectiveUser.id,
           filename,
           fileUrl: objectPath,
           fileSize,
@@ -494,7 +497,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         // Create processing queue task
         await storage.createProcessingTask({
-          userId: req.user!.id,
+          userId: (req as any).effectiveUser.id,
           documentType: "resume",
           documentId: upload.id,
           status: "queued",
@@ -505,7 +508,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else if (documentType === "training") {
         // Create training upload record
         const upload = await storage.createTrainingUpload({
-          userId: req.user!.id,
+          userId: (req as any).effectiveUser.id,
           filename,
           fileUrl: objectPath,
           fileSize,
@@ -515,7 +518,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         // Create processing queue task
         await storage.createProcessingTask({
-          userId: req.user!.id,
+          userId: (req as any).effectiveUser.id,
           documentType: "training",
           documentId: upload.id,
           status: "queued",
@@ -534,8 +537,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get user's uploaded documents
   app.get("/api/uploads", isAuthenticated, async (req, res, next) => {
     try {
-      const resumeUploads = await storage.getResumeUploadsByUser(req.user!.id);
-      const trainingUploads = await storage.getTrainingUploadsByUser(req.user!.id);
+      const resumeUploads = await storage.getResumeUploadsByUser((req as any).effectiveUser.id);
+      const trainingUploads = await storage.getTrainingUploadsByUser((req as any).effectiveUser.id);
       
       // Get processing tasks for each upload
       const queue = await storage.getProcessingQueue();
@@ -569,7 +572,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (!upload) {
           return res.status(404).send("Upload not found");
         }
-        if (upload.userId !== req.user!.id && req.user!.role !== "admin") {
+        if (upload.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
           return res.status(403).send("Access denied");
         }
         
@@ -594,7 +597,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (!upload) {
           return res.status(404).send("Upload not found");
         }
-        if (upload.userId !== req.user!.id && req.user!.role !== "admin") {
+        if (upload.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
           return res.status(403).send("Access denied");
         }
         
@@ -634,7 +637,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (!upload) {
           return res.status(404).send("Upload not found");
         }
-        if (upload.userId !== req.user!.id && req.user!.role !== "admin") {
+        if (upload.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
           return res.status(403).send("Access denied");
         }
         
@@ -666,7 +669,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (!upload) {
           return res.status(404).send("Upload not found");
         }
-        if (upload.userId !== req.user!.id && req.user!.role !== "admin") {
+        if (upload.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
           return res.status(403).send("Access denied");
         }
         
@@ -885,7 +888,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/checklists", isAuthenticated, async (req, res, next) => {
     try {
       const tabs = await storage.getAllChecklistTabs();
-      const completions = await storage.getUserChecklistCompletions(req.user!.id);
+      const completions = await storage.getUserChecklistCompletions((req as any).effectiveUser.id);
       
       const result = [];
       for (const tab of tabs) {
@@ -923,7 +926,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/checklists/complete", isAuthenticated, async (req, res, next) => {
     try {
       const { itemId, completed } = req.body;
-      await storage.updateChecklistCompletion(req.user!.id, itemId, completed);
+      await storage.updateChecklistCompletion((req as any).effectiveUser.id, itemId, completed);
       res.json({ success: true });
     } catch (error) {
       next(error);
@@ -1158,7 +1161,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   app.get("/api/dashboard/stats", isAuthenticated, async (req, res, next) => {
     try {
-      const userId = req.user!.id;
+      const userId = (req as any).effectiveUser.id;
       
       // Get user's ACTIVE work history form only
       const activeForm = await storage.getActiveWorkHistoryForm(userId);
@@ -1227,7 +1230,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   app.get("/api/experience-summary", isAuthenticated, async (req, res, next) => {
     try {
-      const userId = req.user!.id;
+      const userId = (req as any).effectiveUser.id;
       const summary = await storage.getExperienceSummary(userId);
       
       if (!summary) {
