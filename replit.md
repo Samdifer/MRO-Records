@@ -31,6 +31,7 @@ The frontend is built with React + Vite, utilizing Material Design 3 for a moder
   - **Admin-Managed Employee Data:** Work history forms display job title, technician level, employee number, and date of hire as read-only fields managed exclusively by administrators.
 - **Admin Panel:** User management, processing queue monitoring, and AI prompt management.
   - **Comprehensive User Management:** Administrators control employee data (job title, technician level, employee number, date of hire) through edit dialogs with validated dropdowns (12 job titles, 4 technician levels).
+  - **Bulk User Upload:** Admins can upload CSV/XLSX spreadsheets to create multiple users at once. Downloadable template includes all required fields. System validates each row independently, creates valid users while reporting failures with detailed error messages.
 - **AI Extraction:** Enhanced AI for detailed employment and aircraft experience data extraction from documents.
 - **Personal & Team Dashboards:** For tracking progress and analytics.
   - **Employee Information Display:** Dashboard hero card displays admin-managed employee data (job title, technician level, employee number, hire date) replacing previous stats cards.
