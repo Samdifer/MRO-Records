@@ -687,6 +687,12 @@ export default function FormEditPage() {
                     </div>
                   </div>
                   <div className="space-y-2">
+                    <Label>Base of Operations</Label>
+                    <div className="flex items-center h-9 px-3 rounded-md border border-input bg-muted/50 text-muted-foreground" data-testid="readonly-base-of-operations">
+                      {user?.baseOfOperations || "Not set by admin"}
+                    </div>
+                  </div>
+                  <div className="space-y-2">
                     <Label htmlFor="apCertificate">A&P Certificate Number</Label>
                     <Input
                       id="apCertificate"

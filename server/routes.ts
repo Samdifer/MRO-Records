@@ -1027,6 +1027,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             technicianLevel: z.string().nullable().optional(),
             employeeNumber: z.string().nullable().optional(),
             dateOfHire: z.string().nullable().optional(),
+            baseOfOperations: z.string().nullable().optional(),
           });
 
           const validated = validationSchema.parse(userData);
@@ -1081,9 +1082,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/admin/users/template", isAdmin, async (req, res, next) => {
     try {
       const csv = [
-        ["Email", "Password", "Full Name", "Role", "Job Title", "Technician Level", "Employee Number", "Date of Hire"],
-        ["user1@example.com", "TempPass123!", "John Doe", "user", "A&P Mechanic", "Level 2", "EMP001", "2024-01-15"],
-        ["user2@example.com", "TempPass123!", "Jane Smith", "user", "Avionics Technician", "Level 3", "EMP002", "2024-02-01"],
+        ["Email", "Password", "Full Name", "Role", "Job Title", "Technician Level", "Employee Number", "Date of Hire", "Base of Operations"],
+        ["user1@example.com", "TempPass123!", "John Doe", "user", "A&P Mechanic", "Level 2", "EMP001", "2024-01-15", "SLC"],
+        ["user2@example.com", "TempPass123!", "Jane Smith", "user", "Avionics Technician", "Level 3", "EMP002", "2024-02-01", "BJC"],
       ].map(row => row.join(",")).join("\n");
 
       res.setHeader("Content-Type", "text/csv");

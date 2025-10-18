@@ -25,6 +25,7 @@ type ParsedUser = {
   "Technician Level"?: string;
   "Employee Number"?: string;
   "Date of Hire"?: string;
+  "Base of Operations"?: string;
   // Support camelCase versions too
   email?: string;
   password?: string;
@@ -34,6 +35,7 @@ type ParsedUser = {
   technicianLevel?: string;
   employeeNumber?: string;
   dateOfHire?: string;
+  baseOfOperations?: string;
 };
 
 type UploadResult = {
@@ -298,6 +300,7 @@ export function BulkUserUpload({ open, onOpenChange, onSuccess }: {
         technicianLevel: row["Technician Level"] || row.technicianLevel || null,
         employeeNumber: row["Employee Number"] || row.employeeNumber || null,
         dateOfHire: row["Date of Hire"] || row.dateOfHire || null,
+        baseOfOperations: row["Base of Operations"] || row.baseOfOperations || null,
       }));
 
       const response = await apiRequest("POST", "/api/admin/users/bulk-upload", {

@@ -62,6 +62,7 @@ type User = {
   technicianLevel?: string | null;
   employeeNumber?: string | null;
   dateOfHire?: string | null;
+  baseOfOperations?: string | null;
   createdAt: string;
 };
 
@@ -282,7 +283,8 @@ export default function AdminPage() {
     roleTitle: "",
     technicianLevel: "",
     employeeNumber: "",
-    dateOfHire: ""
+    dateOfHire: "",
+    baseOfOperations: ""
   });
 
   // Redirect non-admin users (using useEffect to avoid React render violations)
@@ -343,7 +345,17 @@ export default function AdminPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
       setAddDialogOpen(false);
-      setFormData({ fullName: "", email: "", password: "", role: "user" });
+      setFormData({ 
+        fullName: "", 
+        email: "", 
+        password: "", 
+        role: "user",
+        roleTitle: "",
+        technicianLevel: "",
+        employeeNumber: "",
+        dateOfHire: "",
+        baseOfOperations: ""
+      });
       toast({
         title: "User created",
         description: "New user has been added successfully.",
@@ -411,7 +423,8 @@ export default function AdminPage() {
       roleTitle: "NONE",
       technicianLevel: "NONE",
       employeeNumber: "",
-      dateOfHire: ""
+      dateOfHire: "",
+      baseOfOperations: "NONE"
     });
     setAddDialogOpen(true);
   };
@@ -426,7 +439,8 @@ export default function AdminPage() {
       roleTitle: user.roleTitle || "NONE",
       technicianLevel: user.technicianLevel || "NONE",
       employeeNumber: user.employeeNumber || "",
-      dateOfHire: user.dateOfHire || ""
+      dateOfHire: user.dateOfHire || "",
+      baseOfOperations: user.baseOfOperations || "NONE"
     });
     setEditDialogOpen(true);
   };
@@ -966,6 +980,23 @@ export default function AdminPage() {
                     value={formData.dateOfHire}
                     onChange={(e) => setFormData({ ...formData, dateOfHire: e.target.value })}
                   />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="edit-baseOfOperations">Base of Operations</Label>
+                  <Select
+                    value={formData.baseOfOperations}
+                    onValueChange={(value) => setFormData({ ...formData, baseOfOperations: value })}
+                  >
+                    <SelectTrigger id="edit-baseOfOperations" data-testid="select-edit-base-of-operations">
+                      <SelectValue placeholder="Select base" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="NONE">None</SelectItem>
+                      <SelectItem value="SLC">SLC - Salt Lake City</SelectItem>
+                      <SelectItem value="BJC">BJC - Broomfield</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
             </div>

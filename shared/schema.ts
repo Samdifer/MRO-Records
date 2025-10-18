@@ -61,6 +61,7 @@ export const users = pgTable("users", {
   technicianLevel: text("technician_level"),
   employeeNumber: text("employee_number"),
   dateOfHire: text("date_of_hire"),
+  baseOfOperations: text("base_of_operations"),
   
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

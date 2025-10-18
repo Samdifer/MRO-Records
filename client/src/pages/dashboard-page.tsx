@@ -49,6 +49,11 @@ export default function DashboardPage() {
                 <div className="space-y-2">
                   <CardTitle className="text-3xl">
                     {user?.fullName}
+                    {user?.baseOfOperations && (
+                      <span className="text-xl ml-3 text-primary-foreground/70" data-testid="text-base-of-operations">
+                        ({user.baseOfOperations})
+                      </span>
+                    )}
                   </CardTitle>
                   <CardDescription className="text-primary-foreground/80 text-base">
                     Aviation Maintenance Professional
