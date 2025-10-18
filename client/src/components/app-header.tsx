@@ -160,6 +160,7 @@ export function AppHeader() {
                   )}
                   {allUsers
                     .filter(u => u.role !== 'admin')
+                    .sort((a, b) => a.fullName.localeCompare(b.fullName))
                     .map((u) => (
                       <SelectItem 
                         key={u.id} 
