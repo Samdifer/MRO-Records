@@ -6,6 +6,12 @@ const pdfModule = require("pdf-parse");
 // Import mammoth for Word documents
 import mammoth from "mammoth";
 
+// Import word-extractor for legacy .doc files
+const WordExtractor = require("word-extractor");
+
+// Import rtf-stream-parser for RTF files
+const { deEncapsulate } = require("rtf-stream-parser");
+
 export async function extractTextFromPDF(buffer: Buffer): Promise<string> {
   try {
     // Convert Buffer to Uint8Array as pdf-parse requires
@@ -36,6 +42,30 @@ export async function extractTextFromPlainText(buffer: Buffer): Promise<string> 
   }
 }
 
+export async function extractTextFromLegacyDoc(buffer: Buffer): Promise<string> {
+  try {
+    const extractor = new WordExtractor();
+    const extracted = await extractor.extract(buffer);
+    return extracted.getBody();
+  } catch (error: any) {
+    throw new Error(`Failed to extract text from legacy Word document (.doc): ${error.message}`);
+  }
+}
+
+export async function extractTextFromRTF(buffer: Buffer): Promise<string> {
+  try {
+    const result = deEncapsulate(buffer);
+    if (result.mode === 'html') {
+      const htmlText = result.text;
+      const plainText = htmlText.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+      return plainText;
+    }
+    return result.text;
+  } catch (error: any) {
+    throw new Error(`Failed to extract text from RTF document: ${error.message}`);
+  }
+}
+
 export async function extractTextFromDocument(buffer: Buffer, mimeType: string): Promise<string> {
   // Normalize MIME type by extracting base type (remove parameters like charset)
   const baseMimeType = mimeType.split(';')[0].trim().toLowerCase();
@@ -44,15 +74,18 @@ export async function extractTextFromDocument(buffer: Buffer, mimeType: string):
   if (baseMimeType === 'application/pdf') {
     return extractTextFromPDF(buffer);
   } else if (baseMimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
-    // Only .docx is supported (mammoth doesn't support legacy .doc format)
+    // Modern .docx files (Office Open XML format)
     return extractTextFromWord(buffer);
+  } else if (baseMimeType === 'application/msword') {
+    // Legacy .doc files (Microsoft Word 97-2003)
+    return extractTextFromLegacyDoc(buffer);
+  } else if (baseMimeType === 'application/rtf' || baseMimeType === 'text/rtf') {
+    // Rich Text Format files
+    return extractTextFromRTF(buffer);
   } else if (baseMimeType === 'text/plain') {
     return extractTextFromPlainText(buffer);
-  } else if (baseMimeType === 'application/msword') {
-    // Legacy .doc format is not supported
-    throw new Error('Legacy .doc files are not supported. Please convert to .docx format or use PDF.');
   } else {
-    throw new Error(`Unsupported file type: ${baseMimeType}. Supported types are: PDF, Word (.docx), and plain text (.txt)`);
+    throw new Error(`Unsupported file type: ${baseMimeType}. Supported types are: PDF (.pdf), Word (.doc, .docx), RTF (.rtf), and plain text (.txt). Please ensure your file has the correct extension.`);
   }
 }
 

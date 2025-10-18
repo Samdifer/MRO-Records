@@ -41,6 +41,8 @@ export default function UploadPage() {
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
+  const [showErrorDialog, setShowErrorDialog] = useState(false);
+  const [errorMessage, setErrorMessage] = useState({ title: "", description: "" });
   const { toast } = useToast();
   const [, navigate] = useLocation();
   const previousDocumentsRef = useRef<any[]>([]);
@@ -86,6 +88,28 @@ export default function UploadPage() {
     // Update reference
     previousDocumentsRef.current = documents;
   }, [documents]);
+
+  // Validate file type
+  const validateFileType = (file: File): { valid: boolean; error?: { title: string; description: string } } => {
+    const allowedExtensions = ['.pdf', '.doc', '.docx', '.rtf', '.txt'];
+    const fileName = file.name.toLowerCase();
+    const fileExtension = '.' + fileName.split('.').pop();
+    
+    if (!allowedExtensions.includes(fileExtension)) {
+      const isLegacyDoc = fileExtension === '.doc';
+      return {
+        valid: false,
+        error: {
+          title: "Unsupported File Type",
+          description: isLegacyDoc 
+            ? `The file "${file.name}" appears to be a legacy Word document. While .doc files are supported, please ensure it's a valid Microsoft Word 97-2003 document. If you continue to experience issues, try converting it to .docx or PDF format.`
+            : `The file "${file.name}" has an unsupported file type (${fileExtension}). Please upload one of the following formats: PDF (.pdf), Word (.doc, .docx), RTF (.rtf), or plain text (.txt).`
+        }
+      };
+    }
+    
+    return { valid: true };
+  };
 
   const uploadMutation = useMutation({
     mutationFn: async (file: File) => {
@@ -177,12 +201,21 @@ export default function UploadPage() {
     
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       const file = e.dataTransfer.files[0];
+      
+      // Validate file type first
+      const validation = validateFileType(file);
+      if (!validation.valid && validation.error) {
+        setErrorMessage(validation.error);
+        setShowErrorDialog(true);
+        return;
+      }
+      
       if (file.size > 10 * 1024 * 1024) {
-        toast({
-          title: "File too large",
-          description: "Maximum file size is 10MB",
-          variant: "destructive",
+        setErrorMessage({
+          title: "File Too Large",
+          description: `The file "${file.name}" exceeds the maximum size limit of 10MB. Please reduce the file size or split it into smaller documents.`
         });
+        setShowErrorDialog(true);
         return;
       }
       
@@ -199,12 +232,23 @@ export default function UploadPage() {
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
+      
+      // Validate file type first
+      const validation = validateFileType(file);
+      if (!validation.valid && validation.error) {
+        setErrorMessage(validation.error);
+        setShowErrorDialog(true);
+        e.target.value = '';
+        return;
+      }
+      
       if (file.size > 10 * 1024 * 1024) {
-        toast({
-          title: "File too large",
-          description: "Maximum file size is 10MB",
-          variant: "destructive",
+        setErrorMessage({
+          title: "File Too Large",
+          description: `The file "${file.name}" exceeds the maximum size limit of 10MB. Please reduce the file size or split it into smaller documents.`
         });
+        setShowErrorDialog(true);
+        e.target.value = '';
         return;
       }
       
@@ -341,7 +385,7 @@ export default function UploadPage() {
                   type="file"
                   id="file-upload"
                   className="hidden"
-                  accept=".pdf,.docx,.txt"
+                  accept=".pdf,.doc,.docx,.rtf,.txt"
                   onChange={handleFileSelect}
                   disabled={uploading}
                   data-testid="input-file-upload"
@@ -358,7 +402,7 @@ export default function UploadPage() {
                       Drop your {documentType === "resume" ? "resume" : "training document"} here or click to browse
                     </p>
                     <p className="text-sm text-muted-foreground">
-                      Supports PDF, DOCX, and TXT files (max 10MB)
+                      Supports PDF, Word (DOC/DOCX), RTF, and TXT files (max 10MB)
                     </p>
                   </div>
                   <Button 
@@ -520,6 +564,31 @@ export default function UploadPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* File Validation Error Dialog */}
+      <AlertDialog open={showErrorDialog} onOpenChange={setShowErrorDialog}>
+        <AlertDialogContent data-testid="dialog-file-error">
+          <AlertDialogHeader>
+            <div className="flex items-center justify-center mb-4">
+              <div className="h-16 w-16 rounded-full bg-destructive/10 flex items-center justify-center">
+                <XCircle className="h-10 w-10 text-destructive" />
+              </div>
+            </div>
+            <AlertDialogTitle className="text-center">{errorMessage.title}</AlertDialogTitle>
+            <AlertDialogDescription className="text-center">
+              {errorMessage.description}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="sm:justify-center">
+            <AlertDialogAction 
+              onClick={() => setShowErrorDialog(false)}
+              data-testid="button-close-error"
+            >
+              OK
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
