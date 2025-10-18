@@ -1002,6 +1002,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { users } = req.body;
       
+      console.log("[BULK UPLOAD] Received request with", users?.length, "users");
+      
       if (!Array.isArray(users) || users.length === 0) {
         return res.status(400).json({ error: "Invalid request: users array is required" });
       }
@@ -1016,20 +1018,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const userData = users[i];
         const rowNumber = i + 2; // +2 because row 1 is headers and array is 0-indexed
 
+        console.log(`[BULK UPLOAD] Processing row ${rowNumber}:`, JSON.stringify(userData));
+
         try {
           // Validate user data
           const validationSchema = insertUserSchema.extend({
-            roleTitle: z.string().optional(),
-            technicianLevel: z.string().optional(),
-            employeeNumber: z.string().optional(),
-            dateOfHire: z.string().optional(),
+            roleTitle: z.string().nullable().optional(),
+            technicianLevel: z.string().nullable().optional(),
+            employeeNumber: z.string().nullable().optional(),
+            dateOfHire: z.string().nullable().optional(),
           });
 
           const validated = validationSchema.parse(userData);
+          console.log(`[BULK UPLOAD] Row ${rowNumber} validated successfully`);
 
           // Check if user with this email already exists
           const existingUsers = await storage.getAllUsers();
           if (existingUsers.some(u => u.email === validated.email)) {
+            console.log(`[BULK UPLOAD] Row ${rowNumber} failed: duplicate email`);
             results.failed.push({
               row: rowNumber,
               email: userData.email,
@@ -1046,22 +1052,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
             verifiedAt: new Date(),
           } as any);
 
+          console.log(`[BULK UPLOAD] Row ${rowNumber} created successfully:`, user.email);
           results.successful.push({
             row: rowNumber,
             email: user.email,
             fullName: user.fullName,
           });
         } catch (error) {
+          const errorMessage = error instanceof Error ? error.message : "Validation failed";
+          console.log(`[BULK UPLOAD] Row ${rowNumber} validation error:`, errorMessage);
           results.failed.push({
             row: rowNumber,
             email: userData.email,
-            error: error instanceof Error ? error.message : "Validation failed",
+            error: errorMessage,
           });
         }
       }
 
+      console.log(`[BULK UPLOAD] Complete. Success: ${results.successful.length}, Failed: ${results.failed.length}`);
       res.json(results);
     } catch (error) {
+      console.error("[BULK UPLOAD] Fatal error:", error);
       next(error);
     }
   });
