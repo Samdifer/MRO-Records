@@ -1615,8 +1615,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ? allUsers.filter(u => u.baseOfOperations === baseOfOperations)
         : allUsers;
       
-      console.log(`[Equipment Chart] Total users: ${allUsers.length}, Filtered users: ${filteredUsers.length}, Filter: ${baseOfOperations || 'ALL'}`);
-      
       // Aggregate equipment experience across all filtered users
       const airframeMap = new Map<string, { name: string; count: number; months: number }>();
       const powerplantMap = new Map<string, { name: string; count: number; months: number }>();
@@ -1632,10 +1630,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
           storage.getPowerplantExperienceByForm(activeForm.id),
           storage.getAvionicsExperienceByForm(activeForm.id),
         ]);
-        
-        if (powerplantEntries.length > 0) {
-          console.log(`[Equipment Chart] User ${user.fullName} has ${powerplantEntries.length} powerplant entries`);
-        }
         
         // Aggregate airframe data
         for (const entry of airframeEntries) {
@@ -1653,15 +1647,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Aggregate powerplant data
         for (const entry of powerplantEntries) {
           const key = `${entry.powerplantMake || 'Unknown'}|${entry.powerplantSeries || ''}|${entry.powerplantModel || 'Unknown'}`;
-          const name = [entry.powerplantMake, entry.powerplantSeries, entry.powerplantModel].filter(Boolean).join(' - ');
           const existing = powerplantMap.get(key) || { 
-            name, 
+            name: [entry.powerplantMake, entry.powerplantSeries, entry.powerplantModel].filter(Boolean).join(' - '), 
             count: 0, 
             months: 0 
           };
           existing.count += 1;
           existing.months += entry.calculatedDurationMonths || 0;
-          console.log(`[Equipment Chart] Adding powerplant: ${name}, key: ${key}, months: ${entry.calculatedDurationMonths}, total months: ${existing.months}`);
           powerplantMap.set(key, existing);
         }
         
@@ -1684,16 +1676,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .sort((a, b) => b.months - a.months)
         .slice(0, 15); // Limit to top 15
       
-      console.log(`[Equipment Chart] Powerplant map size: ${powerplantMap.size}`);
-      powerplantMap.forEach((value, key) => {
-        console.log(`[Equipment Chart] Powerplant map entry - key: ${key}, name: ${value.name}, count: ${value.count}, months: ${value.months}`);
-      });
-      
       const powerplants = Array.from(powerplantMap.values())
         .sort((a, b) => b.months - a.months)
         .slice(0, 15);
-      
-      console.log(`[Equipment Chart] Final powerplants array:`, powerplants);
       
       const avionics = Array.from(avionicsMap.values())
         .sort((a, b) => b.months - a.months)

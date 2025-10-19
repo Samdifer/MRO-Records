@@ -17,7 +17,7 @@ import {
 export default function DashboardPage() {
   const { user } = useAuth();
 
-  // Fetch dashboard stats
+  // Fetch dashboard stats - always refetch on page load
   const { data: stats = {
     totalCertifications: 0,
     activeCertifications: 0,
@@ -36,6 +36,8 @@ export default function DashboardPage() {
     totalForms: number;
   }>({
     queryKey: ["/api/dashboard/stats"],
+    refetchOnMount: 'always',
+    staleTime: 0,
   });
 
   return (

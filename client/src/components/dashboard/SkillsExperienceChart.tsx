@@ -17,6 +17,8 @@ export function SkillsExperienceChart() {
 
   const { data, isLoading } = useQuery<SkillsData>({
     queryKey: ["/api/dashboard/skills-chart"],
+    refetchOnMount: 'always',
+    staleTime: 0,
   });
 
   if (isLoading) {

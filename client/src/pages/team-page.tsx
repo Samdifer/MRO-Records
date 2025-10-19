@@ -66,7 +66,7 @@ export default function TeamPage() {
   const [baseOfOperations, setBaseOfOperations] = useState<BaseOfOperations>("ALL");
   const [selectedEquipment, setSelectedEquipment] = useState<SelectedEquipment | null>(null);
 
-  // Fetch team stats with filter
+  // Fetch team stats with filter - always refetch on page load
   const { data: stats, isLoading: statsLoading } = useQuery<TeamStats>({
     queryKey: ["/api/team-dashboard/stats", baseOfOperations],
     queryFn: async () => {
@@ -78,9 +78,11 @@ export default function TeamPage() {
       if (!res.ok) throw new Error("Failed to fetch team stats");
       return res.json();
     },
+    refetchOnMount: 'always',
+    staleTime: 0,
   });
 
-  // Fetch team equipment data with filter
+  // Fetch team equipment data with filter - always refetch on page load
   const { data: equipmentData, isLoading: equipmentLoading } = useQuery<EquipmentData>({
     queryKey: ["/api/team-dashboard/equipment-chart", baseOfOperations],
     queryFn: async () => {
@@ -92,6 +94,8 @@ export default function TeamPage() {
       if (!res.ok) throw new Error("Failed to fetch equipment data");
       return res.json();
     },
+    refetchOnMount: 'always',
+    staleTime: 0,
   });
 
   // Fetch breakdown data when equipment is selected
@@ -116,6 +120,8 @@ export default function TeamPage() {
       return res.json();
     },
     enabled: !!selectedEquipment,
+    refetchOnMount: 'always',
+    staleTime: 0,
   });
 
   const chartColors = ["#3b82f6", "#8b5cf6", "#ec4899", "#f59e0b", "#10b981", "#06b6d4", "#6366f1"];

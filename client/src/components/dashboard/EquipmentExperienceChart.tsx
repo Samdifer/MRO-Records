@@ -17,6 +17,8 @@ export function EquipmentExperienceChart() {
 
   const { data, isLoading } = useQuery<EquipmentData>({
     queryKey: ["/api/dashboard/equipment-chart"],
+    refetchOnMount: 'always',
+    staleTime: 0,
   });
 
   if (isLoading) {
