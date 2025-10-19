@@ -35,6 +35,14 @@ The frontend is built with React + Vite, utilizing Material Design 3 for a moder
   - **Comprehensive User Management:** Administrators control employee data (job title, technician level, employee number, date of hire, base of operations) through edit dialogs with validated dropdowns (12 job titles, 4 technician levels, 2 base locations).
   - **Bulk User Upload:** Admins can upload CSV/XLSX spreadsheets to create multiple users at once. Downloadable template includes all required fields. System validates each row independently, creates valid users while reporting failures with detailed error messages.
 - **AI Extraction:** Enhanced AI for detailed employment and aircraft experience data extraction from documents.
+  - **Intelligent Capability Detection:** AI automatically identifies and checks maintenance capability checkboxes based on resume content using keyword analysis:
+    - **Airframe Capabilities:** Sheet Metal Repair (detects "sheet metal repair", "structural repair", "composite repair"), Engine Runs (detects "engine run-ups", "ground runs"), Taxi Operations (detects "taxi testing", "aircraft taxi")
+    - **Powerplant Capabilities:** Hot Section Inspection (detects "HSI", "hot section inspection", "turbine inspection")
+    - **Avionics Capabilities:** FAR 91 Checks (detects "FAR 91", "Part 91 checks"), RVSM (detects "RVSM certification"), Installer (detects "avionics installation"), Line Maintenance (detects "line maintenance", "flight line work")
+    - **Common:** Factory Training detection across all categories (detects "factory training", "OEM training")
+    - Conservative approach: Capabilities only checked when explicitly mentioned in resume text
+    - Enhanced logging tracks which capabilities are detected for QA purposes
+    - Backward compatible: Resumes without capability mentions default all checkboxes to false
 - **Personal & Team Dashboards:** For tracking progress and analytics.
   - **Employee Information Display:** Dashboard hero card displays admin-managed employee data (job title, technician level, employee number, hire date) replacing previous stats cards.
   - **Interactive Dashboard Charts:** Two animated, tabbed chart visualizations built with Recharts and Framer Motion:
