@@ -113,7 +113,10 @@ AVIONICS CAPABILITIES:
 COMMON CAPABILITY:
 - hasFactoryTraining (boolean): Set to true if the resume mentions: factory training, OEM training, manufacturer training, certified by [manufacturer], or factory-authorized training
 
-IMPORTANT: Only set these boolean flags to true if there is explicit evidence in the resume text. If not mentioned, omit the field or set to false.
+IMPORTANT: For each capability checkbox:
+- Set to true ONLY if there is explicit evidence in the resume text
+- Set to false if the capability is clearly not applicable or not mentioned
+- When in doubt, set to false rather than omitting the field
 
 Please extract this information from the following document (which may include both a cover letter and resume):`;
 

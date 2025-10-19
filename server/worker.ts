@@ -238,6 +238,15 @@ async function processResumeTask(task: any) {
 
       for (let i = 0; i < airframeEntries.length; i++) {
         const exp = airframeEntries[i];
+        const capabilities = [];
+        if (exp.sheetMetalRepair) capabilities.push('sheetMetalRepair');
+        if (exp.engineRuns) capabilities.push('engineRuns');
+        if (exp.taxi) capabilities.push('taxi');
+        if (exp.hasFactoryTraining) capabilities.push('factoryTraining');
+        if (capabilities.length > 0) {
+          console.log(`AI detected airframe capabilities for ${exp.make} ${exp.model}:`, capabilities);
+        }
+        
         await storage.createAirframeExperience({
           formId: form.id,
           entryNumber: i + 1,
@@ -255,6 +264,13 @@ async function processResumeTask(task: any) {
 
       for (let i = 0; i < powerplantEntries.length; i++) {
         const exp = powerplantEntries[i];
+        const capabilities = [];
+        if (exp.hotSectionInspection) capabilities.push('hotSectionInspection');
+        if (exp.hasFactoryTraining) capabilities.push('factoryTraining');
+        if (capabilities.length > 0) {
+          console.log(`AI detected powerplant capabilities for ${exp.make} ${exp.model}:`, capabilities);
+        }
+        
         await storage.createPowerplantExperience({
           formId: form.id,
           entryNumber: i + 1,
@@ -270,6 +286,16 @@ async function processResumeTask(task: any) {
 
       for (let i = 0; i < avionicsEntries.length; i++) {
         const exp = avionicsEntries[i];
+        const capabilities = [];
+        if (exp.far91Checks) capabilities.push('far91Checks');
+        if (exp.rvsm) capabilities.push('rvsm');
+        if (exp.installer) capabilities.push('installer');
+        if (exp.lineMaintenance) capabilities.push('lineMaintenance');
+        if (exp.hasFactoryTraining) capabilities.push('factoryTraining');
+        if (capabilities.length > 0) {
+          console.log(`AI detected avionics capabilities for ${exp.make} ${exp.model}:`, capabilities);
+        }
+        
         await storage.createAvionicsExperience({
           formId: form.id,
           entryNumber: i + 1,
