@@ -51,7 +51,7 @@ export default function DashboardPage() {
           {/* Hero Section */}
           <Card className="bg-gradient-to-br from-primary via-primary/95 to-primary/90 text-primary-foreground border-0">
             <CardHeader>
-              <div className="flex items-start justify-between">
+              <div className="flex items-start justify-between gap-4">
                 <div className="space-y-2">
                   <CardTitle className="text-3xl">
                     {user?.fullName}
@@ -65,13 +65,25 @@ export default function DashboardPage() {
                     Aviation Maintenance Professional
                   </CardDescription>
                 </div>
-                <Badge 
-                  variant="secondary" 
-                  className="bg-primary-foreground/10 text-primary-foreground border-primary-foreground/20 text-base px-4 py-2"
-                  data-testid="badge-experience"
-                >
-                  {stats.experienceText} Experience
-                </Badge>
+                <div className="flex flex-col gap-2">
+                  <Badge 
+                    variant="secondary" 
+                    className="bg-primary-foreground/10 text-primary-foreground border-primary-foreground/20 text-base px-4 py-2"
+                    data-testid="badge-experience"
+                  >
+                    {stats.experienceText} Experience
+                  </Badge>
+                  {user?.dateOfHire && (
+                    <Badge 
+                      variant="secondary" 
+                      className="bg-primary-foreground/10 text-primary-foreground border-primary-foreground/20 text-base px-4 py-2 flex items-center gap-2"
+                      data-testid="badge-time-employed"
+                    >
+                      <Clock className="h-4 w-4" />
+                      {formatDuration(calculateDurationInMonths(user.dateOfHire, null))} at Elevate MRO
+                    </Badge>
+                  )}
+                </div>
               </div>
             </CardHeader>
             <CardContent>
@@ -103,26 +115,6 @@ export default function DashboardPage() {
               </div>
             </CardContent>
           </Card>
-
-          {/* Time at Elevate MRO Card */}
-          {user?.dateOfHire && (
-            <Card className="border-primary/20" data-testid="card-time-employed">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-xl flex items-center gap-2">
-                  <Clock className="h-5 w-5 text-primary" />
-                  Time at Elevate MRO
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-3xl font-bold text-primary" data-testid="text-employment-duration">
-                  {formatDuration(calculateDurationInMonths(user.dateOfHire, null))}
-                </div>
-                <p className="text-sm text-muted-foreground mt-2">
-                  Since {new Date(user.dateOfHire).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
-                </p>
-              </CardContent>
-            </Card>
-          )}
 
           {/* Experience Summary Cards */}
           <ExperienceSummaryCards />
