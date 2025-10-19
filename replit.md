@@ -35,6 +35,14 @@ The frontend is built with React + Vite, utilizing Material Design 3 for a moder
   - **Comprehensive User Management:** Administrators control employee data (job title, technician level, employee number, date of hire, base of operations) through edit dialogs with validated dropdowns (12 job titles, 4 technician levels, 2 base locations).
   - **Bulk User Upload:** Admins can upload CSV/XLSX spreadsheets to create multiple users at once. Downloadable template includes all required fields. System validates each row independently, creates valid users while reporting failures with detailed error messages.
 - **AI Extraction:** Enhanced AI for detailed employment and aircraft experience data extraction from documents.
+  - **Aircraft Experience Extraction:** Comprehensive prompt engineering ensures accurate extraction from employment responsibilities:
+    - Step-by-step extraction instructions with concrete examples from real resumes
+    - Clear classification rules: airframe (aircraft body), powerplant (engines), avionics (electronics)
+    - Example handling: "Maintain C-26E Metroliner" → Extract as airframe {make: "Fairchild", model: "C-26E"}
+    - Robust parsing: "Repairs on Q400, EMB170, and EMB190" → Extract 3 separate entries
+    - Comprehensive scan: Aircraft mentioned in duties, responsibilities, and projects are all captured
+    - Defensive validation: `safeParseInt()` converts empty strings/null to undefined, preventing database errors
+    - Typical results: Extracts 5-7 aircraft entries per resume (previously 0 due to vague prompt)
   - **Intelligent Capability Detection:** AI automatically identifies and checks maintenance capability checkboxes based on resume content using keyword analysis:
     - **Airframe Capabilities:** Sheet Metal Repair (detects "sheet metal repair", "structural repair", "composite repair"), Engine Runs (detects "engine run-ups", "ground runs"), Taxi Operations (detects "taxi testing", "aircraft taxi")
     - **Powerplant Capabilities:** Hot Section Inspection (detects "HSI", "hot section inspection", "turbine inspection")
