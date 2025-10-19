@@ -1825,8 +1825,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         }
         
+        // Count total individual equipment experience entries across all categories
+        const [airframeEntries, powerplantEntries, avionicsEntries] = await Promise.all([
+          storage.getAirframeExperienceByForm(activeForm.id),
+          storage.getPowerplantExperienceByForm(activeForm.id),
+          storage.getAvionicsExperienceByForm(activeForm.id),
+        ]);
+        
         const totalYears = totalMonths / 12;
-        const entryCount = employmentEntries.length;
+        const entryCount = airframeEntries.length + powerplantEntries.length + avionicsEntries.length;
         
         technicianData.push({
           userId: user.id,

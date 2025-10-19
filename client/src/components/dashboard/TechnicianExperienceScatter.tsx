@@ -105,7 +105,7 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
             {data.totalYears.toFixed(1)} years experience
           </p>
           <p className="text-xs text-muted-foreground">
-            {data.entryCount} employment {data.entryCount === 1 ? 'entry' : 'entries'}
+            {data.entryCount} equipment {data.entryCount === 1 ? 'entry' : 'entries'}
           </p>
           {data.baseOfOperations && (
             <Badge variant="secondary" className="mt-2 text-xs">
@@ -143,7 +143,7 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
             Technician Experience Analysis
           </CardTitle>
           <CardDescription>
-            Individual technician experience vs. employment history (click any dot for details)
+            Total years of experience vs. number of equipment entries (airframe + powerplant + avionics)
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -176,13 +176,13 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
                     <YAxis 
                       type="number" 
                       dataKey="entryCount" 
-                      name="Employment Entries"
+                      name="Equipment Entries"
                       stroke="hsl(var(--muted-foreground))"
                       tick={{ fill: 'hsl(var(--muted-foreground))' }}
                       allowDecimals={false}
                     >
                       <Label 
-                        value="Number of Work Experience Entries" 
+                        value="Number of Equipment Experience Entries" 
                         angle={-90} 
                         position="left" 
                         fill="hsl(var(--foreground))"
