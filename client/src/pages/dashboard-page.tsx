@@ -7,11 +7,13 @@ import { Badge } from "@/components/ui/badge";
 import { ExperienceSummaryCards } from "@/components/ExperienceSummaryCards";
 import { EquipmentExperienceChart } from "@/components/dashboard/EquipmentExperienceChart";
 import { SkillsExperienceChart } from "@/components/dashboard/SkillsExperienceChart";
+import { calculateDurationInMonths, formatDuration } from "@/lib/durationUtils";
 import { 
   Award, 
   GraduationCap, 
   FileCheck,
-  TrendingUp
+  TrendingUp,
+  Clock
 } from "lucide-react";
 
 export default function DashboardPage() {
@@ -101,6 +103,26 @@ export default function DashboardPage() {
               </div>
             </CardContent>
           </Card>
+
+          {/* Time at Elevate MRO Card */}
+          {user?.dateOfHire && (
+            <Card className="border-primary/20" data-testid="card-time-employed">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-xl flex items-center gap-2">
+                  <Clock className="h-5 w-5 text-primary" />
+                  Time at Elevate MRO
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-bold text-primary" data-testid="text-employment-duration">
+                  {formatDuration(calculateDurationInMonths(user.dateOfHire, null))}
+                </div>
+                <p className="text-sm text-muted-foreground mt-2">
+                  Since {new Date(user.dateOfHire).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+                </p>
+              </CardContent>
+            </Card>
+          )}
 
           {/* Experience Summary Cards */}
           <ExperienceSummaryCards />
