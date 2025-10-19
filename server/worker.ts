@@ -279,6 +279,9 @@ async function processResumeTask(task: any) {
     console.log(`Created employment mapping for ${companyToEmploymentIds.size} companies`);
 
     // Create aircraft experience entries from extracted data
+    console.log(`AI extracted aircraftExperience:`, JSON.stringify(extractedData.aircraftExperience, null, 2));
+    console.log(`Aircraft experience count: ${extractedData.aircraftExperience?.length || 0}`);
+    
     if (extractedData.aircraftExperience && extractedData.aircraftExperience.length > 0) {
       console.log(`Processing ${extractedData.aircraftExperience.length} aircraft experience entries:`, 
         extractedData.aircraftExperience.map(exp => ({ type: exp.type, make: exp.make, model: exp.model })));
