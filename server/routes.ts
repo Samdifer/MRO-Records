@@ -1694,6 +1694,103 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/team-dashboard/equipment-breakdown", isAuthenticated, isAdmin, async (req, res, next) => {
+    try {
+      const { equipmentType, equipmentName, baseOfOperations } = req.query as {
+        equipmentType: string;
+        equipmentName: string;
+        baseOfOperations?: string;
+      };
+
+      if (!equipmentType || !equipmentName) {
+        return res.status(400).json({ error: "equipmentType and equipmentName are required" });
+      }
+
+      // Get all users, filtered by base of operations if specified
+      const allUsers = await storage.getAllUsers();
+      const filteredUsers = baseOfOperations && baseOfOperations !== 'ALL'
+        ? allUsers.filter(u => u.baseOfOperations === baseOfOperations)
+        : allUsers;
+
+      // Collect user breakdown data
+      const userBreakdown: Array<{
+        userId: string;
+        fullName: string;
+        roleTitle: string | null;
+        baseOfOperations: string | null;
+        months: number;
+        years: number;
+        monthsRemainder: number;
+      }> = [];
+
+      for (const user of filteredUsers) {
+        const activeForm = await storage.getActiveWorkHistoryForm(user.id);
+        if (!activeForm) continue;
+
+        let userMonths = 0;
+
+        // Get the appropriate experience entries based on type
+        if (equipmentType === 'airframe') {
+          const entries = await storage.getAirframeExperienceByForm(activeForm.id);
+          for (const entry of entries) {
+            const entryName = [entry.aircraftMake, entry.aircraftSeries, entry.aircraftModel]
+              .filter(Boolean)
+              .join(' - ');
+            if (entryName === equipmentName) {
+              userMonths += entry.calculatedDurationMonths || 0;
+            }
+          }
+        } else if (equipmentType === 'powerplant') {
+          const entries = await storage.getPowerplantExperienceByForm(activeForm.id);
+          for (const entry of entries) {
+            const entryName = [entry.powerplantMake, entry.powerplantSeries, entry.powerplantModel]
+              .filter(Boolean)
+              .join(' - ');
+            if (entryName === equipmentName) {
+              userMonths += entry.calculatedDurationMonths || 0;
+            }
+          }
+        } else if (equipmentType === 'avionics') {
+          const entries = await storage.getAvionicsExperienceByForm(activeForm.id);
+          for (const entry of entries) {
+            const entryName = [entry.avionicsMake, entry.avionicsSeries, entry.avionicsModel]
+              .filter(Boolean)
+              .join(' - ');
+            if (entryName === equipmentName) {
+              userMonths += entry.calculatedDurationMonths || 0;
+            }
+          }
+        }
+
+        // Only include users who have experience with this equipment
+        if (userMonths > 0) {
+          userBreakdown.push({
+            userId: user.id,
+            fullName: user.fullName,
+            roleTitle: user.roleTitle,
+            baseOfOperations: user.baseOfOperations,
+            months: userMonths,
+            years: Math.floor(userMonths / 12),
+            monthsRemainder: userMonths % 12,
+          });
+        }
+      }
+
+      // Sort by total months descending
+      userBreakdown.sort((a, b) => b.months - a.months);
+
+      res.json({
+        equipmentType,
+        equipmentName,
+        users: userBreakdown,
+        totalUsers: userBreakdown.length,
+        totalMonths: userBreakdown.reduce((sum, u) => sum + u.months, 0),
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

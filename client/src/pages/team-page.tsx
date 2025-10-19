@@ -3,9 +3,26 @@ import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Users, Briefcase, Building2, BarChart3 } from "lucide-react";
+import { Users, Briefcase, Building2, BarChart3, X } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Cell } from "recharts";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 type BaseOfOperations = "ALL" | "SLC" | "BJC";
 
@@ -22,8 +39,32 @@ type EquipmentData = {
   avionics: { name: string; count: number; months: number }[];
 };
 
+type SelectedEquipment = {
+  type: "airframe" | "powerplant" | "avionics";
+  name: string;
+};
+
+type UserBreakdown = {
+  userId: string;
+  fullName: string;
+  roleTitle: string | null;
+  baseOfOperations: string | null;
+  months: number;
+  years: number;
+  monthsRemainder: number;
+};
+
+type BreakdownData = {
+  equipmentType: string;
+  equipmentName: string;
+  users: UserBreakdown[];
+  totalUsers: number;
+  totalMonths: number;
+};
+
 export default function TeamPage() {
   const [baseOfOperations, setBaseOfOperations] = useState<BaseOfOperations>("ALL");
+  const [selectedEquipment, setSelectedEquipment] = useState<SelectedEquipment | null>(null);
 
   // Fetch team stats with filter
   const { data: stats, isLoading: statsLoading } = useQuery<TeamStats>({
@@ -53,6 +94,30 @@ export default function TeamPage() {
     },
   });
 
+  // Fetch breakdown data when equipment is selected
+  const { data: breakdownData, isLoading: breakdownLoading } = useQuery<BreakdownData>({
+    queryKey: [
+      "/api/team-dashboard/equipment-breakdown",
+      selectedEquipment?.type,
+      selectedEquipment?.name,
+      baseOfOperations,
+    ],
+    queryFn: async () => {
+      if (!selectedEquipment) return null;
+      const params = new URLSearchParams({
+        equipmentType: selectedEquipment.type,
+        equipmentName: selectedEquipment.name,
+      });
+      if (baseOfOperations !== "ALL") {
+        params.set("baseOfOperations", baseOfOperations);
+      }
+      const res = await fetch(`/api/team-dashboard/equipment-breakdown?${params}`);
+      if (!res.ok) throw new Error("Failed to fetch equipment breakdown");
+      return res.json();
+    },
+    enabled: !!selectedEquipment,
+  });
+
   const chartColors = ["#3b82f6", "#8b5cf6", "#ec4899", "#f59e0b", "#10b981", "#06b6d4", "#6366f1"];
 
   const formatChartData = (data: { name: string; count: number; months: number }[] | undefined) => {
@@ -61,6 +126,22 @@ export default function TeamPage() {
       name: item.name,
       years: Math.round((item.months / 12) * 10) / 10,
     }));
+  };
+
+  const handleBarClick = (data: any, type: "airframe" | "powerplant" | "avionics") => {
+    if (data && data.name) {
+      setSelectedEquipment({ type, name: data.name });
+    }
+  };
+
+  const formatExperienceTime = (years: number, months: number) => {
+    if (years > 0 && months > 0) {
+      return `${years}y ${months}m`;
+    } else if (years > 0) {
+      return `${years}y`;
+    } else {
+      return `${months}m`;
+    }
   };
 
   return (
@@ -152,7 +233,7 @@ export default function TeamPage() {
             <CardHeader>
               <CardTitle>Team Equipment Experience</CardTitle>
               <CardDescription>
-                Aggregated equipment experience across all team members showing total years by make, series, and model
+                Click on any bar to see individual technician contributions
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -200,7 +281,12 @@ export default function TeamPage() {
                               borderRadius: '8px'
                             }}
                           />
-                          <Bar dataKey="years" radius={[0, 4, 4, 0]}>
+                          <Bar 
+                            dataKey="years" 
+                            radius={[0, 4, 4, 0]}
+                            onClick={(data) => handleBarClick(data, "airframe")}
+                            cursor="pointer"
+                          >
                             {formatChartData(equipmentData?.airframes).map((_, index) => (
                               <Cell key={`cell-${index}`} fill={chartColors[index % chartColors.length]} />
                             ))}
@@ -233,7 +319,12 @@ export default function TeamPage() {
                               borderRadius: '8px'
                             }}
                           />
-                          <Bar dataKey="years" radius={[0, 4, 4, 0]}>
+                          <Bar 
+                            dataKey="years" 
+                            radius={[0, 4, 4, 0]}
+                            onClick={(data) => handleBarClick(data, "powerplant")}
+                            cursor="pointer"
+                          >
                             {formatChartData(equipmentData?.powerplants).map((_, index) => (
                               <Cell key={`cell-${index}`} fill={chartColors[index % chartColors.length]} />
                             ))}
@@ -266,7 +357,12 @@ export default function TeamPage() {
                               borderRadius: '8px'
                             }}
                           />
-                          <Bar dataKey="years" radius={[0, 4, 4, 0]}>
+                          <Bar 
+                            dataKey="years" 
+                            radius={[0, 4, 4, 0]}
+                            onClick={(data) => handleBarClick(data, "avionics")}
+                            cursor="pointer"
+                          >
                             {formatChartData(equipmentData?.avionics).map((_, index) => (
                               <Cell key={`cell-${index}`} fill={chartColors[index % chartColors.length]} />
                             ))}
@@ -281,6 +377,92 @@ export default function TeamPage() {
           </Card>
         </div>
       </main>
+
+      {/* Equipment Breakdown Dialog */}
+      <Dialog open={!!selectedEquipment} onOpenChange={() => setSelectedEquipment(null)}>
+        <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto" data-testid="dialog-equipment-breakdown">
+          <DialogHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <DialogTitle className="text-xl" data-testid="dialog-title">
+                  {selectedEquipment?.name}
+                </DialogTitle>
+                <DialogDescription>
+                  Individual technician experience breakdown
+                </DialogDescription>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setSelectedEquipment(null)}
+                data-testid="button-close-dialog"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          </DialogHeader>
+
+          {breakdownLoading ? (
+            <div className="py-12 text-center">
+              <div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+              <p className="text-muted-foreground">Loading breakdown...</p>
+            </div>
+          ) : breakdownData && breakdownData.users.length > 0 ? (
+            <div className="space-y-4">
+              <div className="flex items-center gap-4 p-4 bg-muted/50 rounded-lg">
+                <div>
+                  <p className="text-sm text-muted-foreground">Total Technicians</p>
+                  <p className="text-2xl font-medium">{breakdownData.totalUsers}</p>
+                </div>
+                <div className="h-12 w-px bg-border" />
+                <div>
+                  <p className="text-sm text-muted-foreground">Combined Experience</p>
+                  <p className="text-2xl font-medium">
+                    {Math.floor(breakdownData.totalMonths / 12)}y {breakdownData.totalMonths % 12}m
+                  </p>
+                </div>
+              </div>
+
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Technician</TableHead>
+                    <TableHead>Job Title</TableHead>
+                    <TableHead>Location</TableHead>
+                    <TableHead className="text-right">Experience</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {breakdownData.users.map((user) => (
+                    <TableRow key={user.userId} data-testid={`row-user-${user.userId}`}>
+                      <TableCell className="font-medium">{user.fullName}</TableCell>
+                      <TableCell>
+                        <span className="text-sm text-muted-foreground">
+                          {user.roleTitle || 'N/A'}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        {user.baseOfOperations && (
+                          <Badge variant="secondary" className="text-xs">
+                            {user.baseOfOperations}
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right font-medium">
+                        {formatExperienceTime(user.years, user.monthsRemainder)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          ) : (
+            <div className="py-12 text-center text-muted-foreground">
+              <p>No technician data available for this equipment</p>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
