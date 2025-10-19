@@ -45,6 +45,42 @@ function normalizeDateForStorage(dateStr: string | undefined): string | undefine
   return undefined;
 }
 
+/**
+ * Match employment references from AI extraction to actual employment entry IDs
+ * Returns array of employment IDs that match the company names in employmentReferences
+ */
+function matchEmploymentReferences(
+  employmentReferences: string[] | undefined,
+  companyToEmploymentIds: Map<string, string[]>
+): string[] {
+  if (!employmentReferences || employmentReferences.length === 0) {
+    return [];
+  }
+  
+  const matchedIds: string[] = [];
+  
+  for (const reference of employmentReferences) {
+    const normalizedRef = reference.toLowerCase().trim();
+    
+    // Try exact match first
+    if (companyToEmploymentIds.has(normalizedRef)) {
+      matchedIds.push(...companyToEmploymentIds.get(normalizedRef)!);
+      continue;
+    }
+    
+    // Try partial matching (e.g., "Delta" matches "Delta Airlines")
+    for (const [companyName, ids] of Array.from(companyToEmploymentIds.entries())) {
+      if (companyName.includes(normalizedRef) || normalizedRef.includes(companyName)) {
+        matchedIds.push(...ids);
+        break; // Only match one company per reference
+      }
+    }
+  }
+  
+  // Remove duplicates
+  return Array.from(new Set(matchedIds));
+}
+
 export async function startProcessingWorker() {
   console.log("Background processing worker started");
   
@@ -224,6 +260,24 @@ async function processResumeTask(task: any) {
       });
     }
 
+    // Fetch created employment entries to get their IDs for mapping
+    const employmentEntries = await storage.getEmploymentEntriesByForm(form.id);
+    
+    // Create a mapping of company name -> employment ID(s)
+    // Multiple entries can have the same company name (re-hires)
+    const companyToEmploymentIds = new Map<string, string[]>();
+    for (const entry of employmentEntries) {
+      const companyName = entry.companyName?.toLowerCase().trim();
+      if (companyName) {
+        if (!companyToEmploymentIds.has(companyName)) {
+          companyToEmploymentIds.set(companyName, []);
+        }
+        companyToEmploymentIds.get(companyName)!.push(entry.id);
+      }
+    }
+    
+    console.log(`Created employment mapping for ${companyToEmploymentIds.size} companies`);
+
     // Create aircraft experience entries from extracted data
     if (extractedData.aircraftExperience && extractedData.aircraftExperience.length > 0) {
       console.log(`Processing ${extractedData.aircraftExperience.length} aircraft experience entries:`, 
@@ -247,6 +301,12 @@ async function processResumeTask(task: any) {
           console.log(`AI detected airframe capabilities for ${exp.make} ${exp.model}:`, capabilities);
         }
         
+        // Match employment references to employment IDs
+        const selectedEmploymentIds = matchEmploymentReferences(exp.employmentReferences, companyToEmploymentIds);
+        if (selectedEmploymentIds.length > 0) {
+          console.log(`Mapped ${exp.make} ${exp.model} airframe experience to ${selectedEmploymentIds.length} employment(s):`, exp.employmentReferences);
+        }
+        
         await storage.createAirframeExperience({
           formId: form.id,
           entryNumber: i + 1,
@@ -259,6 +319,7 @@ async function processResumeTask(task: any) {
           engineRuns: exp.engineRuns,
           taxi: exp.taxi,
           hasFactoryTraining: exp.hasFactoryTraining,
+          selectedEmploymentIds: selectedEmploymentIds,
         });
       }
 
@@ -271,6 +332,12 @@ async function processResumeTask(task: any) {
           console.log(`AI detected powerplant capabilities for ${exp.make} ${exp.model}:`, capabilities);
         }
         
+        // Match employment references to employment IDs
+        const selectedEmploymentIds = matchEmploymentReferences(exp.employmentReferences, companyToEmploymentIds);
+        if (selectedEmploymentIds.length > 0) {
+          console.log(`Mapped ${exp.make} ${exp.model} powerplant experience to ${selectedEmploymentIds.length} employment(s):`, exp.employmentReferences);
+        }
+        
         await storage.createPowerplantExperience({
           formId: form.id,
           entryNumber: i + 1,
@@ -281,6 +348,7 @@ async function processResumeTask(task: any) {
           monthsExperience: exp.monthsExperience,
           hotSectionInspection: exp.hotSectionInspection,
           hasFactoryTraining: exp.hasFactoryTraining,
+          selectedEmploymentIds: selectedEmploymentIds,
         });
       }
 
@@ -296,6 +364,12 @@ async function processResumeTask(task: any) {
           console.log(`AI detected avionics capabilities for ${exp.make} ${exp.model}:`, capabilities);
         }
         
+        // Match employment references to employment IDs
+        const selectedEmploymentIds = matchEmploymentReferences(exp.employmentReferences, companyToEmploymentIds);
+        if (selectedEmploymentIds.length > 0) {
+          console.log(`Mapped ${exp.make} ${exp.model} avionics experience to ${selectedEmploymentIds.length} employment(s):`, exp.employmentReferences);
+        }
+        
         await storage.createAvionicsExperience({
           formId: form.id,
           entryNumber: i + 1,
@@ -309,6 +383,7 @@ async function processResumeTask(task: any) {
           installer: exp.installer,
           lineMaintenance: exp.lineMaintenance,
           hasFactoryTraining: exp.hasFactoryTraining,
+          selectedEmploymentIds: selectedEmploymentIds,
         });
       }
     }

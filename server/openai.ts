@@ -30,6 +30,8 @@ interface ExtractedAircraftExperience {
   series?: string;
   yearsExperience?: number;
   monthsExperience?: number;
+  // Employment reference for duration calculation
+  employmentReferences?: string[]; // Array of company names where this experience was gained
   // Airframe-specific
   sheetMetalRepair?: boolean;
   engineRuns?: boolean;
@@ -118,6 +120,20 @@ IMPORTANT: For each capability checkbox:
 - Set to false if the capability is clearly not applicable or not mentioned
 - When in doubt, set to false rather than omitting the field
 
+EMPLOYMENT MAPPING - For each aircraft experience entry, identify which employment period(s) this experience was gained:
+
+- employmentReferences (array of strings): List the company names from the employmentHistory where this aircraft experience was gained
+- Example: If the resume says "worked on Boeing 737 at Delta Airlines from 2018-2020", include ["Delta Airlines"] in employmentReferences
+- If the aircraft experience spans multiple employers, include all relevant company names
+- If the employment context is unclear or not explicitly stated, you may omit this field or provide your best inference based on date overlap
+- Use the EXACT company names as they appear in the employmentHistory entries you extracted
+
+IMPORTANT: Employment mapping helps automatically calculate experience duration:
+- Match aircraft experience to the employment period(s) where it was gained
+- If a resume mentions "5 years of Boeing 737 experience at United Airlines", link that aircraft to the United Airlines employment entry
+- If dates suggest overlap between employment and aircraft experience, include that employer
+- This field should contain an array of company names (strings), not IDs
+
 Please extract this information from the following document (which may include both a cover letter and resume):`;
 
   const prompt = `${basePrompt}
@@ -159,6 +175,7 @@ Respond with a JSON object in this exact format:
       "series": "string (optional)",
       "yearsExperience": "number (optional)",
       "monthsExperience": "number (optional)",
+      "employmentReferences": "array of strings (optional - company names from employmentHistory where this experience was gained)",
       "sheetMetalRepair": "boolean (airframe only, optional - set to true if mentioned)",
       "engineRuns": "boolean (airframe only, optional - set to true if mentioned)",
       "taxi": "boolean (airframe only, optional - set to true if mentioned)",
