@@ -87,6 +87,8 @@ function AircraftExperienceSection({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [apiEndpoint, formId] });
       queryClient.invalidateQueries({ queryKey: ["/api/experience-summary"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/equipment-chart"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/skills-chart"] });
       toast({
         title: "Success",
         description: `${type.charAt(0).toUpperCase() + type.slice(1)} entry created`,
@@ -107,6 +109,8 @@ function AircraftExperienceSection({
         );
       });
       queryClient.invalidateQueries({ queryKey: ["/api/experience-summary"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/equipment-chart"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/skills-chart"] });
       // Don't clear local state - let it persist for smooth typing
       setSaveStatus((prev) => ({ ...prev, [variables.id]: "saved" }));
       setTimeout(() => {
@@ -122,6 +126,8 @@ function AircraftExperienceSection({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [apiEndpoint, formId] });
       queryClient.invalidateQueries({ queryKey: ["/api/experience-summary"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/equipment-chart"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/skills-chart"] });
       toast({
         title: "Success",
         description: `${type.charAt(0).toUpperCase() + type.slice(1)} entry deleted`,
