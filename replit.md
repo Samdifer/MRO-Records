@@ -33,6 +33,7 @@ The frontend is built with React + Vite, utilizing Material Design 3 for a moder
 
 ### Feature Specifications
 - **Authentication:** Email verification, scrypt hashing, role-based access, SendGrid for emails.
+  - **Admin Impersonation:** Admins can view the system as any user for support purposes. Strict data isolation enforced: impersonating admins can ONLY access the impersonated user's resources (forms, employment entries, aircraft experience, uploads). Permission checks updated across 23+ endpoints to respect impersonation context while preserving full admin access when not impersonating.
 - **Unified Upload Center:** Supports resume and training document uploads (PDF, DOCX, DOC, RTF, TXT) with comprehensive error handling and user-friendly validation dialogs.
 - **Work History Forms:** Comprehensive KA-310/TR-1005 forms with personal, employment, and detailed experience sections.
   - **Duration Calculation System:** Integrated duration calculator for airframe, powerplant, and avionics experience. Users can select employment periods or enter manual durations. Replaced legacy Years/Months Experience fields.
