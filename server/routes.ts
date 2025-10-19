@@ -38,7 +38,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!form) {
         return res.status(404).send("Form not found");
       }
-      if (form.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
+      // During impersonation: strict isolation (only effectiveUser's forms)
+      // Not impersonating: admin can access any form, non-admin only their own
+      const isImpersonating = (req as any).session?.impersonatedUserId;
+      if (form.userId !== (req as any).effectiveUser.id && (isImpersonating || req.user!.role !== "admin")) {
         return res.status(403).send("Access denied");
       }
       res.json(form);
@@ -65,7 +68,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!existing) {
         return res.status(404).send("Form not found");
       }
-      if (existing.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
+      const isImpersonating = (req as any).session?.impersonatedUserId;
+      if (existing.userId !== (req as any).effectiveUser.id && (isImpersonating || req.user!.role !== "admin")) {
         return res.status(403).send("Access denied");
       }
       const updated = await storage.updateWorkHistoryForm(req.params.id, req.body);
@@ -81,7 +85,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!existing) {
         return res.status(404).send("Form not found");
       }
-      if (existing.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
+      const isImpersonating = (req as any).session?.impersonatedUserId;
+      if (existing.userId !== (req as any).effectiveUser.id && (isImpersonating || req.user!.role !== "admin")) {
         return res.status(403).send("Access denied");
       }
       await storage.deleteWorkHistoryForm(req.params.id);
@@ -111,7 +116,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!form) {
         return res.status(404).send("Form not found");
       }
-      if (form.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
+      const isImpersonating = (req as any).session?.impersonatedUserId;
+      if (form.userId !== (req as any).effectiveUser.id && (isImpersonating || req.user!.role !== "admin")) {
         return res.status(403).send("Access denied");
       }
       const entries = await storage.getEmploymentEntriesByForm(req.params.formId);
@@ -127,7 +133,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!form) {
         return res.status(404).send("Form not found");
       }
-      if (form.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
+      const isImpersonating = (req as any).session?.impersonatedUserId;
+      if (form.userId !== (req as any).effectiveUser.id && (isImpersonating || req.user!.role !== "admin")) {
         return res.status(403).send("Access denied");
       }
       const entry = await storage.createEmploymentEntry(req.body);
@@ -145,7 +152,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).send("Entry not found");
       }
       const form = await storage.getWorkHistoryForm(entry.formId);
-      if (!form || (form.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin")) {
+      const isImpersonating = (req as any).session?.impersonatedUserId;
+      if (!form || (form.userId !== (req as any).effectiveUser.id && (isImpersonating || req.user!.role !== "admin"))) {
         return res.status(403).send("Access denied");
       }
       const updated = await storage.updateEmploymentEntry(req.params.id, req.body);
@@ -167,8 +175,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      // Allow admin to delete any entry
-      if (!entryForm && req.user!.role === "admin") {
+      // Allow admin to delete any entry (but not during impersonation)
+      const isImpersonating = (req as any).session?.impersonatedUserId;
+      if (!entryForm && !isImpersonating && req.user!.role === "admin") {
         await storage.deleteEmploymentEntry(req.params.id);
         return res.sendStatus(204);
       }
@@ -193,7 +202,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!form) {
         return res.status(404).send("Form not found");
       }
-      if (form.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
+      const isImpersonating = (req as any).session?.impersonatedUserId;
+      if (form.userId !== (req as any).effectiveUser.id && (isImpersonating || req.user!.role !== "admin")) {
         return res.status(403).send("Access denied");
       }
       const entries = await storage.getAirframeExperienceByForm(req.params.formId);
@@ -209,7 +219,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!form) {
         return res.status(404).send("Form not found");
       }
-      if (form.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
+      const isImpersonating = (req as any).session?.impersonatedUserId;
+      if (form.userId !== (req as any).effectiveUser.id && (isImpersonating || req.user!.role !== "admin")) {
         return res.status(403).send("Access denied");
       }
       const entry = await storage.createAirframeExperience(req.body);
@@ -233,8 +244,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      // Allow admin to update any entry
-      if (!existingEntry && req.user!.role === "admin") {
+      // Allow admin to update any entry (but not during impersonation)
+      const isImpersonating = (req as any).session?.impersonatedUserId;
+      if (!existingEntry && !isImpersonating && req.user!.role === "admin") {
         const updated = await storage.updateAirframeExperience(req.params.id, req.body);
         return res.json(updated);
       }
@@ -263,8 +275,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      // Allow admin to delete any entry
-      if (!existingEntry && req.user!.role === "admin") {
+      // Allow admin to delete any entry (but not during impersonation)
+      const isImpersonating = (req as any).session?.impersonatedUserId;
+      if (!existingEntry && !isImpersonating && req.user!.role === "admin") {
         await storage.deleteAirframeExperience(req.params.id);
         return res.sendStatus(204);
       }
@@ -287,7 +300,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!form) {
         return res.status(404).send("Form not found");
       }
-      if (form.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
+      const isImpersonating = (req as any).session?.impersonatedUserId;
+      if (form.userId !== (req as any).effectiveUser.id && (isImpersonating || req.user!.role !== "admin")) {
         return res.status(403).send("Access denied");
       }
       const entries = await storage.getPowerplantExperienceByForm(req.params.formId);
@@ -303,7 +317,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!form) {
         return res.status(404).send("Form not found");
       }
-      if (form.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
+      const isImpersonating = (req as any).session?.impersonatedUserId;
+      if (form.userId !== (req as any).effectiveUser.id && (isImpersonating || req.user!.role !== "admin")) {
         return res.status(403).send("Access denied");
       }
       const entry = await storage.createPowerplantExperience(req.body);
@@ -326,7 +341,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      if (!existingEntry && req.user!.role === "admin") {
+      const isImpersonating = (req as any).session?.impersonatedUserId;
+      if (!existingEntry && !isImpersonating && req.user!.role === "admin") {
         const updated = await storage.updatePowerplantExperience(req.params.id, req.body);
         return res.json(updated);
       }
@@ -355,8 +371,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      // Allow admin to delete any entry
-      if (!existingEntry && req.user!.role === "admin") {
+      // Allow admin to delete any entry (but not during impersonation)
+      const isImpersonating = (req as any).session?.impersonatedUserId;
+      if (!existingEntry && !isImpersonating && req.user!.role === "admin") {
         await storage.deletePowerplantExperience(req.params.id);
         return res.sendStatus(204);
       }
@@ -379,7 +396,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!form) {
         return res.status(404).send("Form not found");
       }
-      if (form.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
+      const isImpersonating = (req as any).session?.impersonatedUserId;
+      if (form.userId !== (req as any).effectiveUser.id && (isImpersonating || req.user!.role !== "admin")) {
         return res.status(403).send("Access denied");
       }
       const entries = await storage.getAvionicsExperienceByForm(req.params.formId);
@@ -395,7 +413,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!form) {
         return res.status(404).send("Form not found");
       }
-      if (form.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
+      const isImpersonating = (req as any).session?.impersonatedUserId;
+      if (form.userId !== (req as any).effectiveUser.id && (isImpersonating || req.user!.role !== "admin")) {
         return res.status(403).send("Access denied");
       }
       const entry = await storage.createAvionicsExperience(req.body);
@@ -418,7 +437,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      if (!existingEntry && req.user!.role === "admin") {
+      const isImpersonating = (req as any).session?.impersonatedUserId;
+      if (!existingEntry && !isImpersonating && req.user!.role === "admin") {
         const updated = await storage.updateAvionicsExperience(req.params.id, req.body);
         return res.json(updated);
       }
@@ -447,8 +467,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      // Allow admin to delete any entry
-      if (!existingEntry && req.user!.role === "admin") {
+      // Allow admin to delete any entry (but not during impersonation)
+      const isImpersonating = (req as any).session?.impersonatedUserId;
+      if (!existingEntry && !isImpersonating && req.user!.role === "admin") {
         await storage.deleteAvionicsExperience(req.params.id);
         return res.sendStatus(204);
       }
@@ -573,7 +594,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (!upload) {
           return res.status(404).send("Upload not found");
         }
-        if (upload.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
+        const isImpersonating = (req as any).session?.impersonatedUserId;
+        if (upload.userId !== (req as any).effectiveUser.id && (isImpersonating || req.user!.role !== "admin")) {
           return res.status(403).send("Access denied");
         }
         
@@ -598,7 +620,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (!upload) {
           return res.status(404).send("Upload not found");
         }
-        if (upload.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
+        const isImpersonating = (req as any).session?.impersonatedUserId;
+        if (upload.userId !== (req as any).effectiveUser.id && (isImpersonating || req.user!.role !== "admin")) {
           return res.status(403).send("Access denied");
         }
         
@@ -638,7 +661,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (!upload) {
           return res.status(404).send("Upload not found");
         }
-        if (upload.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
+        const isImpersonating = (req as any).session?.impersonatedUserId;
+        if (upload.userId !== (req as any).effectiveUser.id && (isImpersonating || req.user!.role !== "admin")) {
           return res.status(403).send("Access denied");
         }
         
@@ -670,7 +694,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (!upload) {
           return res.status(404).send("Upload not found");
         }
-        if (upload.userId !== (req as any).effectiveUser.id && req.user!.role !== "admin") {
+        const isImpersonating = (req as any).session?.impersonatedUserId;
+        if (upload.userId !== (req as any).effectiveUser.id && (isImpersonating || req.user!.role !== "admin")) {
           return res.status(403).send("Access denied");
         }
         

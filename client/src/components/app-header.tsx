@@ -67,7 +67,15 @@ export function AppHeader() {
     },
     onSuccess: (impersonatedUser) => {
       queryClient.setQueryData(['/api/user'], impersonatedUser);
-      queryClient.invalidateQueries();
+      // Invalidate all data queries to ensure clean state for impersonated user
+      queryClient.invalidateQueries({ queryKey: ['/api/forms'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/uploads'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/experience-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/employment-entries'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/airframe-experience'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/powerplant-experience'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/avionics-experience'] });
     },
   });
 
@@ -78,7 +86,15 @@ export function AppHeader() {
     },
     onSuccess: (adminUser) => {
       queryClient.setQueryData(['/api/user'], adminUser);
-      queryClient.invalidateQueries();
+      // Invalidate all data queries to ensure clean state when returning to admin
+      queryClient.invalidateQueries({ queryKey: ['/api/forms'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/uploads'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/experience-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/employment-entries'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/airframe-experience'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/powerplant-experience'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/avionics-experience'] });
     },
   });
 
