@@ -39,7 +39,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 
 export function AppHeader() {
   const { user, logoutMutation } = useAuth();
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
 
   const getInitials = (name: string) => {
     return name
@@ -70,12 +70,17 @@ export function AppHeader() {
       // Invalidate all data queries to ensure clean state for impersonated user
       queryClient.invalidateQueries({ queryKey: ['/api/forms'] });
       queryClient.invalidateQueries({ queryKey: ['/api/uploads'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/skills-chart'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/equipment-chart'] });
       queryClient.invalidateQueries({ queryKey: ['/api/experience-summary'] });
       queryClient.invalidateQueries({ queryKey: ['/api/employment-entries'] });
       queryClient.invalidateQueries({ queryKey: ['/api/airframe-experience'] });
       queryClient.invalidateQueries({ queryKey: ['/api/powerplant-experience'] });
       queryClient.invalidateQueries({ queryKey: ['/api/avionics-experience'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/processing-queue'] });
+      // Navigate to home page to avoid showing stale data
+      setLocation('/');
     },
   });
 
@@ -89,12 +94,17 @@ export function AppHeader() {
       // Invalidate all data queries to ensure clean state when returning to admin
       queryClient.invalidateQueries({ queryKey: ['/api/forms'] });
       queryClient.invalidateQueries({ queryKey: ['/api/uploads'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/skills-chart'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/equipment-chart'] });
       queryClient.invalidateQueries({ queryKey: ['/api/experience-summary'] });
       queryClient.invalidateQueries({ queryKey: ['/api/employment-entries'] });
       queryClient.invalidateQueries({ queryKey: ['/api/airframe-experience'] });
       queryClient.invalidateQueries({ queryKey: ['/api/powerplant-experience'] });
       queryClient.invalidateQueries({ queryKey: ['/api/avionics-experience'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/processing-queue'] });
+      // Navigate to home page to avoid showing stale data
+      setLocation('/');
     },
   });
 
