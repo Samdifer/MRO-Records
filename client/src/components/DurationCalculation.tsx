@@ -51,6 +51,41 @@ export function DurationCalculation({
   const hasCurrentEmployment = !!currentEmploymentHireDate;
 
   useEffect(() => {
+    const newIds = selectedEmploymentIds || [];
+    setLocalSelectedIds((current) => {
+      const idsMatch = 
+        newIds.length === current.length &&
+        newIds.every((id) => current.includes(id));
+      
+      return idsMatch ? current : newIds;
+    });
+  }, [selectedEmploymentIds]);
+
+  useEffect(() => {
+    setLocalIncludeCurrent((current) => 
+      includeCurrentEmployment === current ? current : includeCurrentEmployment
+    );
+  }, [includeCurrentEmployment]);
+
+  useEffect(() => {
+    setLocalUseManual((current) => 
+      useManualDuration === current ? current : useManualDuration
+    );
+  }, [useManualDuration]);
+
+  useEffect(() => {
+    setLocalManualYears((current) => 
+      manualYears === current ? current : manualYears
+    );
+  }, [manualYears]);
+
+  useEffect(() => {
+    setLocalManualMonths((current) => 
+      manualMonths === current ? current : manualMonths
+    );
+  }, [manualMonths]);
+
+  useEffect(() => {
     let totalMonths = 0;
 
     if (localUseManual) {
