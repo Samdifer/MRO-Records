@@ -11,6 +11,14 @@ I want iterative development. Ask before making major changes. I prefer detailed
 ### UI/UX Decisions
 The frontend is built with React + Vite, utilizing Material Design 3 for a modern and consistent user interface. The design emphasizes clarity, professionalism, with a primary blue color and neutral grey for secondary actions. Roboto is the primary font, with Roboto Mono for data and forms.
 
+**Navigation:** Organized header navigation with dropdown menus for better usability:
+- **Home** (standalone link)
+- **Record Tools** (dropdown) - Upload, Work History
+- **Checklists** (standalone link)
+- **Dashboards** (dropdown) - Personal Dashboard, Team Dashboard (admin only)
+- **Admin** (standalone link, admin only)
+- Mobile navigation flattens all items into horizontal scroll for touch-friendly access
+
 ### Technical Implementations
 - **Frontend:** React, Vite, Wouter (routing)
 - **Backend:** Express.js, Passport.js (authentication)
