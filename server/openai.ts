@@ -94,6 +94,27 @@ IMPORTANT:
 - For maintenance types, use: Inspection, Repair, Overhaul, Modification, Preventive Maintenance, Troubleshooting
 - If you find contact information (email, phone, address) in a cover letter header, use that for the personal information
 
+CAPABILITY DETECTION - For each aircraft experience entry, analyze the resume text to identify specific capabilities:
+
+AIRFRAME CAPABILITIES:
+- sheetMetalRepair (boolean): Set to true if the resume mentions: sheet metal repair, structural repair, composite repair, skin repair, corrosion repair, metal fabrication, or riveting work
+- engineRuns (boolean): Set to true if the resume mentions: engine runs, engine run-ups, ground runs, post-maintenance runs, operational checks involving engines, or run-up procedures
+- taxi (boolean): Set to true if the resume mentions: taxi operations, taxi testing, aircraft taxi, ground taxi, or operational taxi checks
+
+POWERPLANT CAPABILITIES:
+- hotSectionInspection (boolean): Set to true if the resume mentions: hot section inspection, HSI, turbine inspection, combustion section inspection, or hot section overhaul
+
+AVIONICS CAPABILITIES:
+- far91Checks (boolean): Set to true if the resume mentions: FAR 91, Part 91 checks, FAR Part 91 inspections, or 91.413/91.411 checks
+- rvsm (boolean): Set to true if the resume mentions: RVSM, reduced vertical separation minimum, RVSM certification, or RVSM inspections
+- installer (boolean): Set to true if the resume mentions: avionics installation, systems installation, equipment installation, new equipment install, or avionics installer
+- lineMaintenance (boolean): Set to true if the resume mentions: line maintenance, on-wing maintenance, flight line work, ramp maintenance, or quick-turn maintenance
+
+COMMON CAPABILITY:
+- hasFactoryTraining (boolean): Set to true if the resume mentions: factory training, OEM training, manufacturer training, certified by [manufacturer], or factory-authorized training
+
+IMPORTANT: Only set these boolean flags to true if there is explicit evidence in the resume text. If not mentioned, omit the field or set to false.
+
 Please extract this information from the following document (which may include both a cover letter and resume):`;
 
   const prompt = `${basePrompt}
@@ -132,11 +153,18 @@ Respond with a JSON object in this exact format:
       "type": "airframe|powerplant|avionics",
       "make": "string",
       "model": "string",
+      "series": "string (optional)",
       "yearsExperience": "number (optional)",
       "monthsExperience": "number (optional)",
-      "maintenanceTypes": ["array of maintenance types (optional)"],
-      "hasDocumentedTraining": "boolean (optional)",
-      "hasFactoryTraining": "boolean (optional)"
+      "sheetMetalRepair": "boolean (airframe only, optional - set to true if mentioned)",
+      "engineRuns": "boolean (airframe only, optional - set to true if mentioned)",
+      "taxi": "boolean (airframe only, optional - set to true if mentioned)",
+      "hotSectionInspection": "boolean (powerplant only, optional - set to true if mentioned)",
+      "far91Checks": "boolean (avionics only, optional - set to true if mentioned)",
+      "rvsm": "boolean (avionics only, optional - set to true if mentioned)",
+      "installer": "boolean (avionics only, optional - set to true if mentioned)",
+      "lineMaintenance": "boolean (avionics only, optional - set to true if mentioned)",
+      "hasFactoryTraining": "boolean (optional - set to true if factory/OEM training is mentioned)"
     }
   ],
   "certifications": [
