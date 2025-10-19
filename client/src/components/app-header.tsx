@@ -12,7 +12,9 @@ import {
   CheckSquare,
   Shield,
   UserCog,
-  X
+  X,
+  ChevronDown,
+  FolderOpen
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import {
@@ -88,14 +90,40 @@ export function AppHeader() {
     }
   };
 
-  const navItems = [
-    { path: "/", icon: Home, label: "Home" },
-    { path: "/upload", icon: Upload, label: "Upload" },
-    { path: "/forms", icon: FileText, label: "Work History" },
-    { path: "/checklists", icon: CheckSquare, label: "Checklists" },
-    { path: "/dashboard", icon: BarChart3, label: "Dashboard" },
-    ...(isRealAdmin ? [{ path: "/team", icon: Users, label: "Team" }] : []),
-    ...(isRealAdmin ? [{ path: "/admin", icon: Settings, label: "Admin" }] : []),
+  type NavItem = {
+    path: string;
+    icon: any;
+    label: string;
+    type?: 'link';
+  } | {
+    label: string;
+    icon: any;
+    type: 'dropdown';
+    items: { path: string; icon: any; label: string }[];
+  };
+
+  const navItems: NavItem[] = [
+    { path: "/", icon: Home, label: "Home", type: "link" },
+    {
+      label: "Record Tools",
+      icon: FolderOpen,
+      type: "dropdown",
+      items: [
+        { path: "/upload", icon: Upload, label: "Upload" },
+        { path: "/forms", icon: FileText, label: "Work History" },
+      ],
+    },
+    { path: "/checklists", icon: CheckSquare, label: "Checklists", type: "link" },
+    {
+      label: "Dashboards",
+      icon: BarChart3,
+      type: "dropdown",
+      items: [
+        { path: "/dashboard", icon: BarChart3, label: "Personal Dashboard" },
+        ...(isRealAdmin ? [{ path: "/team", icon: Users, label: "Team Dashboard" }] : []),
+      ],
+    },
+    ...(isRealAdmin ? [{ path: "/admin", icon: Settings, label: "Admin", type: "link" as const }] : []),
   ];
 
   return (
@@ -112,26 +140,67 @@ export function AppHeader() {
         </div>
 
         <nav className="hidden md:flex items-center gap-1 ml-6 flex-1">
-          {navItems.map((item) => {
+          {navItems.map((item, index) => {
             const Icon = item.icon;
-            const isActive = location === item.path;
-            return (
-              <Link key={item.path} href={item.path}>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className={`gap-2 hover-elevate ${
-                    isActive 
-                      ? "bg-primary-foreground/10 text-primary-foreground" 
-                      : "text-primary-foreground/80 hover:text-primary-foreground"
-                  }`}
-                  data-testid={`nav-${item.label.toLowerCase()}`}
-                >
-                  <Icon className="h-4 w-4" />
-                  {item.label}
-                </Button>
-              </Link>
-            );
+            
+            if (item.type === 'dropdown') {
+              const isAnyActive = item.items.some(subItem => location === subItem.path);
+              return (
+                <DropdownMenu key={index}>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className={`gap-2 hover-elevate ${
+                        isAnyActive 
+                          ? "bg-primary-foreground/10 text-primary-foreground" 
+                          : "text-primary-foreground/80 hover:text-primary-foreground"
+                      }`}
+                      data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, '-')}`}
+                    >
+                      <Icon className="h-4 w-4" />
+                      {item.label}
+                      <ChevronDown className="h-3 w-3" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    {item.items.map((subItem) => {
+                      const SubIcon = subItem.icon;
+                      return (
+                        <Link key={subItem.path} href={subItem.path}>
+                          <DropdownMenuItem 
+                            className="cursor-pointer"
+                            data-testid={`nav-${subItem.label.toLowerCase().replace(/\s+/g, '-')}`}
+                          >
+                            <SubIcon className="mr-2 h-4 w-4" />
+                            {subItem.label}
+                          </DropdownMenuItem>
+                        </Link>
+                      );
+                    })}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              );
+            } else {
+              const isActive = location === item.path;
+              return (
+                <Link key={item.path} href={item.path}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={`gap-2 hover-elevate ${
+                      isActive 
+                        ? "bg-primary-foreground/10 text-primary-foreground" 
+                        : "text-primary-foreground/80 hover:text-primary-foreground"
+                    }`}
+                    data-testid={`nav-${item.label.toLowerCase()}`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {item.label}
+                  </Button>
+                </Link>
+              );
+            }
           })}
           
           {/* Admin Impersonation Selector */}
@@ -262,25 +331,48 @@ export function AppHeader() {
       {/* Mobile Navigation */}
       <div className="md:hidden border-t border-primary-foreground/10">
         <nav className="flex items-center gap-1 px-2 py-2 overflow-x-auto">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = location === item.path;
-            return (
-              <Link key={item.path} href={item.path}>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className={`gap-1.5 text-xs hover-elevate ${
-                    isActive 
-                      ? "bg-primary-foreground/10 text-primary-foreground" 
-                      : "text-primary-foreground/80"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {item.label}
-                </Button>
-              </Link>
-            );
+          {navItems.flatMap((item, index) => {
+            if (item.type === 'dropdown') {
+              return item.items.map((subItem) => {
+                const SubIcon = subItem.icon;
+                const isActive = location === subItem.path;
+                return (
+                  <Link key={subItem.path} href={subItem.path}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className={`gap-1.5 text-xs hover-elevate whitespace-nowrap ${
+                        isActive 
+                          ? "bg-primary-foreground/10 text-primary-foreground" 
+                          : "text-primary-foreground/80"
+                      }`}
+                    >
+                      <SubIcon className="h-3.5 w-3.5" />
+                      {subItem.label}
+                    </Button>
+                  </Link>
+                );
+              });
+            } else {
+              const Icon = item.icon;
+              const isActive = location === item.path;
+              return (
+                <Link key={item.path} href={item.path}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={`gap-1.5 text-xs hover-elevate whitespace-nowrap ${
+                      isActive 
+                        ? "bg-primary-foreground/10 text-primary-foreground" 
+                        : "text-primary-foreground/80"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    {item.label}
+                  </Button>
+                </Link>
+              );
+            }
           })}
         </nav>
       </div>
