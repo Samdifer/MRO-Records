@@ -70,6 +70,7 @@ The frontend is built with React + Vite, utilizing Material Design 3 for a moder
     - Graceful degradation: if AI can't determine employment context, checkboxes remain unselected (user can manually select)
     - Backward compatible: existing functionality unchanged if employment references not provided
 - **Personal & Team Dashboards:** For tracking progress and analytics.
+  - **Reusable Dashboard Architecture:** Standardized pattern for building interactive, filterable dashboards documented in `DASHBOARD_ARCHITECTURE.md`. Team dashboard features Power BI-style filtering with base of operations toggle (SLC/BJC/ALL) that reactively updates all widgets. Pattern enables easy addition of new dashboard metrics following consistent API/frontend conventions.
   - **Employee Information Display:** Dashboard hero card displays admin-managed employee data (job title, technician level, employee number, hire date) replacing previous stats cards.
   - **Interactive Dashboard Charts:** Two animated, tabbed chart visualizations built with Recharts and Framer Motion:
     - **Equipment Experience Chart:** Shows Make/Series/Model breakdown for airframes, powerplants, and avionics with horizontal bar charts displaying years of experience. Three tabs allow switching between categories with smooth 300ms fade transitions.

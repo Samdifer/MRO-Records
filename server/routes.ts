@@ -1551,6 +1551,149 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ===== Team Dashboard Routes =====
+  
+  app.get("/api/team-dashboard/stats", isAuthenticated, isAdmin, async (req, res, next) => {
+    try {
+      const baseOfOperations = req.query.baseOfOperations as string | undefined;
+      
+      // Get all users, filtered by base of operations if specified
+      const allUsers = await storage.getAllUsers();
+      const filteredUsers = baseOfOperations && baseOfOperations !== 'ALL'
+        ? allUsers.filter(u => u.baseOfOperations === baseOfOperations)
+        : allUsers;
+      
+      // Calculate total technicians
+      const totalTechnicians = filteredUsers.length;
+      
+      // Calculate total years of experience across all filtered users
+      let totalMonths = 0;
+      
+      for (const user of filteredUsers) {
+        const activeForm = await storage.getActiveWorkHistoryForm(user.id);
+        if (activeForm) {
+          const employmentEntries = await storage.getEmploymentEntriesByForm(activeForm.id);
+          
+          for (const entry of employmentEntries) {
+            if (entry.startDate) {
+              const start = new Date(entry.startDate);
+              const end = entry.endDate ? new Date(entry.endDate) : new Date();
+              
+              if (!isNaN(start.getTime()) && !isNaN(end.getTime())) {
+                const months = (end.getFullYear() - start.getFullYear()) * 12 + 
+                              (end.getMonth() - start.getMonth());
+                totalMonths += Math.max(0, months);
+              }
+            }
+          }
+        }
+      }
+      
+      const years = Math.floor(totalMonths / 12);
+      const months = totalMonths % 12;
+      
+      res.json({
+        totalTechnicians,
+        totalExperienceYears: years,
+        totalExperienceMonths: months,
+        totalExperienceText: years > 0 
+          ? (months > 0 ? `${years} years ${months} months` : `${years} years`)
+          : (months > 0 ? `${months} months` : '0 months'),
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+  
+  app.get("/api/team-dashboard/equipment-chart", isAuthenticated, isAdmin, async (req, res, next) => {
+    try {
+      const baseOfOperations = req.query.baseOfOperations as string | undefined;
+      
+      // Get all users, filtered by base of operations if specified
+      const allUsers = await storage.getAllUsers();
+      const filteredUsers = baseOfOperations && baseOfOperations !== 'ALL'
+        ? allUsers.filter(u => u.baseOfOperations === baseOfOperations)
+        : allUsers;
+      
+      // Aggregate equipment experience across all filtered users
+      const airframeMap = new Map<string, { name: string; count: number; months: number }>();
+      const powerplantMap = new Map<string, { name: string; count: number; months: number }>();
+      const avionicsMap = new Map<string, { name: string; count: number; months: number }>();
+      
+      for (const user of filteredUsers) {
+        const activeForm = await storage.getActiveWorkHistoryForm(user.id);
+        if (!activeForm) continue;
+        
+        // Get experience entries for this user
+        const [airframeEntries, powerplantEntries, avionicsEntries] = await Promise.all([
+          storage.getAirframeExperienceByForm(activeForm.id),
+          storage.getPowerplantExperienceByForm(activeForm.id),
+          storage.getAvionicsExperienceByForm(activeForm.id),
+        ]);
+        
+        // Aggregate airframe data
+        for (const entry of airframeEntries) {
+          const key = `${entry.aircraftMake || 'Unknown'}|${entry.aircraftSeries || ''}|${entry.aircraftModel || 'Unknown'}`;
+          const existing = airframeMap.get(key) || { 
+            name: [entry.aircraftMake, entry.aircraftSeries, entry.aircraftModel].filter(Boolean).join(' - '), 
+            count: 0, 
+            months: 0 
+          };
+          existing.count += 1;
+          existing.months += entry.calculatedDurationMonths || 0;
+          airframeMap.set(key, existing);
+        }
+        
+        // Aggregate powerplant data
+        for (const entry of powerplantEntries) {
+          const key = `${entry.powerplantMake || 'Unknown'}|${entry.powerplantSeries || ''}|${entry.powerplantModel || 'Unknown'}`;
+          const existing = powerplantMap.get(key) || { 
+            name: [entry.powerplantMake, entry.powerplantSeries, entry.powerplantModel].filter(Boolean).join(' - '), 
+            count: 0, 
+            months: 0 
+          };
+          existing.count += 1;
+          existing.months += entry.calculatedDurationMonths || 0;
+          powerplantMap.set(key, existing);
+        }
+        
+        // Aggregate avionics data
+        for (const entry of avionicsEntries) {
+          const key = `${entry.avionicsMake || 'Unknown'}|${entry.avionicsSeries || ''}|${entry.avionicsModel || 'Unknown'}`;
+          const existing = avionicsMap.get(key) || { 
+            name: [entry.avionicsMake, entry.avionicsSeries, entry.avionicsModel].filter(Boolean).join(' - '), 
+            count: 0, 
+            months: 0 
+          };
+          existing.count += 1;
+          existing.months += entry.calculatedDurationMonths || 0;
+          avionicsMap.set(key, existing);
+        }
+      }
+      
+      // Convert maps to sorted arrays
+      const airframes = Array.from(airframeMap.values())
+        .sort((a, b) => b.months - a.months)
+        .slice(0, 15); // Limit to top 15
+      
+      const powerplants = Array.from(powerplantMap.values())
+        .sort((a, b) => b.months - a.months)
+        .slice(0, 15);
+      
+      const avionics = Array.from(avionicsMap.values())
+        .sort((a, b) => b.months - a.months)
+        .slice(0, 15);
+      
+      res.json({
+        airframes,
+        powerplants,
+        avionics,
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

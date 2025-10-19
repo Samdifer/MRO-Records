@@ -1,28 +1,66 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
-import { Users, Award, Briefcase, TrendingUp } from "lucide-react";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Users, Briefcase, Building2, BarChart3 } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Cell } from "recharts";
+
+type BaseOfOperations = "ALL" | "SLC" | "BJC";
+
+type TeamStats = {
+  totalTechnicians: number;
+  totalExperienceYears: number;
+  totalExperienceMonths: number;
+  totalExperienceText: string;
+};
+
+type EquipmentData = {
+  airframes: { name: string; count: number; months: number }[];
+  powerplants: { name: string; count: number; months: number }[];
+  avionics: { name: string; count: number; months: number }[];
+};
 
 export default function TeamPage() {
-  // Placeholder data
-  const teamStats = {
-    totalMembers: 0,
-    avgCertifications: 0,
-    avgExperience: 0,
-    avgTrainingCompletion: 0,
-  };
+  const [baseOfOperations, setBaseOfOperations] = useState<BaseOfOperations>("ALL");
 
-  const teamMembers = [];
+  // Fetch team stats with filter
+  const { data: stats, isLoading: statsLoading } = useQuery<TeamStats>({
+    queryKey: ["/api/team-dashboard/stats", baseOfOperations],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (baseOfOperations !== "ALL") {
+        params.set("baseOfOperations", baseOfOperations);
+      }
+      const res = await fetch(`/api/team-dashboard/stats?${params}`);
+      if (!res.ok) throw new Error("Failed to fetch team stats");
+      return res.json();
+    },
+  });
 
-  const getInitials = (name: string) => {
-    return name
-      .split(' ')
-      .map(n => n[0])
-      .join('')
-      .toUpperCase()
-      .slice(0, 2);
+  // Fetch team equipment data with filter
+  const { data: equipmentData, isLoading: equipmentLoading } = useQuery<EquipmentData>({
+    queryKey: ["/api/team-dashboard/equipment-chart", baseOfOperations],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (baseOfOperations !== "ALL") {
+        params.set("baseOfOperations", baseOfOperations);
+      }
+      const res = await fetch(`/api/team-dashboard/equipment-chart?${params}`);
+      if (!res.ok) throw new Error("Failed to fetch equipment data");
+      return res.json();
+    },
+  });
+
+  const chartColors = ["#3b82f6", "#8b5cf6", "#ec4899", "#f59e0b", "#10b981", "#06b6d4", "#6366f1"];
+
+  const formatChartData = (data: { name: string; count: number; months: number }[] | undefined) => {
+    if (!data) return [];
+    return data.map(item => ({
+      name: item.name,
+      years: Math.round((item.months / 12) * 10) / 10,
+    }));
   };
 
   return (
@@ -31,24 +69,53 @@ export default function TeamPage() {
       
       <main className="py-8 px-4 md:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto space-y-6">
-          <div>
-            <h1 className="text-3xl font-medium mb-2">Team Dashboard</h1>
-            <p className="text-muted-foreground">
-              View team analytics, skills matrix, and certification status
-            </p>
+          {/* Header with Filter Toggle */}
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+              <h1 className="text-3xl font-medium mb-2">Team Dashboard</h1>
+              <p className="text-muted-foreground">
+                View team analytics, equipment experience, and capability composition
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <Building2 className="h-5 w-5 text-muted-foreground" />
+              <ToggleGroup 
+                type="single" 
+                value={baseOfOperations} 
+                onValueChange={(value) => value && setBaseOfOperations(value as BaseOfOperations)}
+                data-testid="toggle-base-of-operations"
+              >
+                <ToggleGroupItem value="ALL" data-testid="toggle-all">
+                  All Locations
+                </ToggleGroupItem>
+                <ToggleGroupItem value="SLC" data-testid="toggle-slc">
+                  SLC
+                </ToggleGroupItem>
+                <ToggleGroupItem value="BJC" data-testid="toggle-bjc">
+                  BJC
+                </ToggleGroupItem>
+              </ToggleGroup>
+            </div>
           </div>
 
-          {/* Team Stats */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          {/* Team Stats KPIs */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Card>
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm text-muted-foreground mb-1">Team Members</p>
-                    <p className="text-3xl font-medium">{teamStats.totalMembers}</p>
+                    <p className="text-sm text-muted-foreground mb-1">Total Technicians</p>
+                    {statsLoading ? (
+                      <div className="h-10 w-20 bg-muted animate-pulse rounded" />
+                    ) : (
+                      <p className="text-4xl font-medium" data-testid="stat-total-technicians">
+                        {stats?.totalTechnicians || 0}
+                      </p>
+                    )}
                   </div>
-                  <div className="h-12 w-12 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-                    <Users className="h-6 w-6" />
+                  <div className="h-14 w-14 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                    <Users className="h-7 w-7" />
                   </div>
                 </div>
               </CardContent>
@@ -58,127 +125,162 @@ export default function TeamPage() {
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm text-muted-foreground mb-1">Avg Certifications</p>
-                    <p className="text-3xl font-medium">{teamStats.avgCertifications.toFixed(1)}</p>
+                    <p className="text-sm text-muted-foreground mb-1">Total Experience</p>
+                    {statsLoading ? (
+                      <div className="h-10 w-32 bg-muted animate-pulse rounded" />
+                    ) : (
+                      <>
+                        <p className="text-4xl font-medium" data-testid="stat-total-experience-years">
+                          {stats?.totalExperienceYears || 0}
+                        </p>
+                        <p className="text-sm text-muted-foreground mt-1" data-testid="stat-total-experience-text">
+                          {stats?.totalExperienceText || '0 years'}
+                        </p>
+                      </>
+                    )}
                   </div>
-                  <div className="h-12 w-12 rounded-lg bg-chart-2/10 text-chart-2 flex items-center justify-center">
-                    <Award className="h-6 w-6" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground mb-1">Avg Experience</p>
-                    <p className="text-3xl font-medium">{teamStats.avgExperience.toFixed(1)}y</p>
-                  </div>
-                  <div className="h-12 w-12 rounded-lg bg-chart-4/10 text-chart-4 flex items-center justify-center">
-                    <Briefcase className="h-6 w-6" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground mb-1">Avg Training</p>
-                    <p className="text-3xl font-medium">{teamStats.avgTrainingCompletion}%</p>
-                  </div>
-                  <div className="h-12 w-12 rounded-lg bg-chart-3/10 text-chart-3 flex items-center justify-center">
-                    <TrendingUp className="h-6 w-6" />
+                  <div className="h-14 w-14 rounded-lg bg-chart-4/10 text-chart-4 flex items-center justify-center">
+                    <Briefcase className="h-7 w-7" />
                   </div>
                 </div>
               </CardContent>
             </Card>
           </div>
 
-          {/* Team Members List */}
+          {/* Team Equipment Experience Chart */}
           <Card>
             <CardHeader>
-              <CardTitle>Team Members</CardTitle>
-              <CardDescription>Overview of all team members and their progress</CardDescription>
+              <CardTitle>Team Equipment Experience</CardTitle>
+              <CardDescription>
+                Aggregated equipment experience across all team members showing total years by make, series, and model
+              </CardDescription>
             </CardHeader>
             <CardContent>
-              {teamMembers.length === 0 ? (
-                <div className="text-center py-12 text-muted-foreground">
-                  <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                  <p>No team members to display</p>
-                  <p className="text-sm mt-1">Team member data will appear here</p>
+              {equipmentLoading ? (
+                <div className="h-96 flex items-center justify-center">
+                  <div className="text-center">
+                    <BarChart3 className="h-12 w-12 mx-auto mb-4 text-muted-foreground animate-pulse" />
+                    <p className="text-muted-foreground">Loading equipment data...</p>
+                  </div>
                 </div>
               ) : (
-                <div className="space-y-4">
-                  {teamMembers.map((member: any) => (
-                    <div
-                      key={member.id}
-                      className="flex items-center gap-4 p-4 rounded-lg border hover-elevate transition-all"
-                      data-testid={`team-member-${member.id}`}
-                    >
-                      <Avatar className="h-12 w-12">
-                        <AvatarFallback className="bg-primary/10 text-primary font-medium">
-                          {getInitials(member.fullName)}
-                        </AvatarFallback>
-                      </Avatar>
-                      
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1">
-                          <h4 className="font-medium">{member.fullName}</h4>
-                          <Badge variant="secondary" className="text-xs">
-                            {member.role}
-                          </Badge>
-                        </div>
-                        <p className="text-sm text-muted-foreground">{member.email}</p>
-                      </div>
+                <Tabs defaultValue="airframe" className="w-full">
+                  <TabsList className="grid w-full grid-cols-3">
+                    <TabsTrigger value="airframe" data-testid="tab-airframe">
+                      Airframe
+                    </TabsTrigger>
+                    <TabsTrigger value="powerplant" data-testid="tab-powerplant">
+                      Powerplant
+                    </TabsTrigger>
+                    <TabsTrigger value="avionics" data-testid="tab-avionics">
+                      Avionics
+                    </TabsTrigger>
+                  </TabsList>
 
-                      <div className="hidden md:flex items-center gap-6">
-                        <div className="text-center">
-                          <p className="text-sm text-muted-foreground mb-1">Certs</p>
-                          <p className="font-medium">{member.certCount || 0}</p>
-                        </div>
-                        <div className="text-center">
-                          <p className="text-sm text-muted-foreground mb-1">Experience</p>
-                          <p className="font-medium">{member.experience || 0}y</p>
-                        </div>
-                        <div className="min-w-[120px]">
-                          <p className="text-sm text-muted-foreground mb-1">Training</p>
-                          <Progress value={member.trainingCompletion || 0} className="h-2" />
-                        </div>
+                  <TabsContent value="airframe" className="mt-6">
+                    {formatChartData(equipmentData?.airframes).length === 0 ? (
+                      <div className="h-64 flex items-center justify-center text-muted-foreground">
+                        <p>No airframe experience data available</p>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ) : (
+                      <ResponsiveContainer width="100%" height={400}>
+                        <BarChart data={formatChartData(equipmentData?.airframes)} layout="vertical">
+                          <XAxis type="number" />
+                          <YAxis 
+                            type="category" 
+                            dataKey="name" 
+                            width={200}
+                            tick={{ fontSize: 12 }}
+                          />
+                          <Tooltip 
+                            formatter={(value: number) => [`${value} years`, 'Experience']}
+                            contentStyle={{ 
+                              backgroundColor: 'hsl(var(--card))', 
+                              border: '1px solid hsl(var(--border))',
+                              borderRadius: '8px'
+                            }}
+                          />
+                          <Bar dataKey="years" radius={[0, 4, 4, 0]}>
+                            {formatChartData(equipmentData?.airframes).map((_, index) => (
+                              <Cell key={`cell-${index}`} fill={chartColors[index % chartColors.length]} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    )}
+                  </TabsContent>
+
+                  <TabsContent value="powerplant" className="mt-6">
+                    {formatChartData(equipmentData?.powerplants).length === 0 ? (
+                      <div className="h-64 flex items-center justify-center text-muted-foreground">
+                        <p>No powerplant experience data available</p>
+                      </div>
+                    ) : (
+                      <ResponsiveContainer width="100%" height={400}>
+                        <BarChart data={formatChartData(equipmentData?.powerplants)} layout="vertical">
+                          <XAxis type="number" />
+                          <YAxis 
+                            type="category" 
+                            dataKey="name" 
+                            width={200}
+                            tick={{ fontSize: 12 }}
+                          />
+                          <Tooltip 
+                            formatter={(value: number) => [`${value} years`, 'Experience']}
+                            contentStyle={{ 
+                              backgroundColor: 'hsl(var(--card))', 
+                              border: '1px solid hsl(var(--border))',
+                              borderRadius: '8px'
+                            }}
+                          />
+                          <Bar dataKey="years" radius={[0, 4, 4, 0]}>
+                            {formatChartData(equipmentData?.powerplants).map((_, index) => (
+                              <Cell key={`cell-${index}`} fill={chartColors[index % chartColors.length]} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    )}
+                  </TabsContent>
+
+                  <TabsContent value="avionics" className="mt-6">
+                    {formatChartData(equipmentData?.avionics).length === 0 ? (
+                      <div className="h-64 flex items-center justify-center text-muted-foreground">
+                        <p>No avionics experience data available</p>
+                      </div>
+                    ) : (
+                      <ResponsiveContainer width="100%" height={400}>
+                        <BarChart data={formatChartData(equipmentData?.avionics)} layout="vertical">
+                          <XAxis type="number" />
+                          <YAxis 
+                            type="category" 
+                            dataKey="name" 
+                            width={200}
+                            tick={{ fontSize: 12 }}
+                          />
+                          <Tooltip 
+                            formatter={(value: number) => [`${value} years`, 'Experience']}
+                            contentStyle={{ 
+                              backgroundColor: 'hsl(var(--card))', 
+                              border: '1px solid hsl(var(--border))',
+                              borderRadius: '8px'
+                            }}
+                          />
+                          <Bar dataKey="years" radius={[0, 4, 4, 0]}>
+                            {formatChartData(equipmentData?.avionics).map((_, index) => (
+                              <Cell key={`cell-${index}`} fill={chartColors[index % chartColors.length]} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    )}
+                  </TabsContent>
+                </Tabs>
               )}
-            </CardContent>
-          </Card>
-
-          {/* Skills Matrix Placeholder */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Skills Matrix</CardTitle>
-              <CardDescription>Team capability overview across different skill areas</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="text-center py-12 text-muted-foreground">
-                <BarChart3 className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p>Skills matrix will be displayed here</p>
-                <p className="text-sm mt-1">Visualize team expertise across aviation maintenance disciplines</p>
-              </div>
             </CardContent>
           </Card>
         </div>
       </main>
     </div>
-  );
-}
-
-function BarChart3({ className }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-    </svg>
   );
 }
