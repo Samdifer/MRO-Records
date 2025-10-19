@@ -43,6 +43,15 @@ The frontend is built with React + Vite, utilizing Material Design 3 for a moder
     - Conservative approach: Capabilities only checked when explicitly mentioned in resume text
     - Enhanced logging tracks which capabilities are detected for QA purposes
     - Backward compatible: Resumes without capability mentions default all checkboxes to false
+  - **Automatic Employment Mapping:** AI intelligently pre-selects employment period checkboxes for duration calculation:
+    - AI extracts `employmentReferences` for each aircraft experience, identifying which employers apply
+    - Example: "worked on Boeing 737 at Delta Airlines" → system auto-selects Delta Airlines employment checkbox
+    - Matching logic: exact company name match + fuzzy partial matching (e.g., "Delta" matches "Delta Airlines")
+    - Handles multi-employer scenarios (same aircraft experience across multiple jobs)
+    - Duration automatically calculated based on pre-selected employment periods
+    - Enhanced logging: "Mapped [Aircraft] experience to X employment(s): [company names]"
+    - Graceful degradation: if AI can't determine employment context, checkboxes remain unselected (user can manually select)
+    - Backward compatible: existing functionality unchanged if employment references not provided
 - **Personal & Team Dashboards:** For tracking progress and analytics.
   - **Employee Information Display:** Dashboard hero card displays admin-managed employee data (job title, technician level, employee number, hire date) replacing previous stats cards.
   - **Interactive Dashboard Charts:** Two animated, tabbed chart visualizations built with Recharts and Framer Motion:
