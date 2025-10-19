@@ -1791,6 +1791,166 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/team-dashboard/technician-scatter", isAuthenticated, isAdmin, async (req, res, next) => {
+    try {
+      const baseOfOperations = req.query.baseOfOperations as string | undefined;
+      
+      // Get all users, filtered by base of operations if specified
+      const allUsers = await storage.getAllUsers();
+      const filteredUsers = baseOfOperations && baseOfOperations !== 'ALL'
+        ? allUsers.filter(u => u.baseOfOperations === baseOfOperations)
+        : allUsers;
+      
+      // Calculate scatter plot data for each technician
+      const technicianData = [];
+      
+      for (const user of filteredUsers) {
+        const activeForm = await storage.getActiveWorkHistoryForm(user.id);
+        if (!activeForm) continue;
+        
+        // Calculate total years of experience from employment entries
+        let totalMonths = 0;
+        const employmentEntries = await storage.getEmploymentEntriesByForm(activeForm.id);
+        
+        for (const entry of employmentEntries) {
+          if (entry.startDate) {
+            const start = new Date(entry.startDate);
+            const end = entry.endDate ? new Date(entry.endDate) : new Date();
+            
+            if (!isNaN(start.getTime()) && !isNaN(end.getTime())) {
+              const months = (end.getFullYear() - start.getFullYear()) * 12 + 
+                            (end.getMonth() - start.getMonth());
+              totalMonths += Math.max(0, months);
+            }
+          }
+        }
+        
+        const totalYears = totalMonths / 12;
+        const entryCount = employmentEntries.length;
+        
+        technicianData.push({
+          userId: user.id,
+          name: user.fullName,
+          employeeNumber: user.employeeNumber || null,
+          baseOfOperations: user.baseOfOperations || null,
+          totalYears: parseFloat(totalYears.toFixed(1)),
+          entryCount,
+        });
+      }
+      
+      res.json(technicianData);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get("/api/team-dashboard/technician-detail/:userId", isAuthenticated, isAdmin, async (req, res, next) => {
+    try {
+      const { userId } = req.params;
+      
+      // Get user details
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      
+      // Get active form
+      const activeForm = await storage.getActiveWorkHistoryForm(userId);
+      if (!activeForm) {
+        return res.json({
+          name: user.fullName,
+          employeeNumber: user.employeeNumber || null,
+          baseOfOperations: user.baseOfOperations || null,
+          workExperience: [],
+        });
+      }
+      
+      // Get all employment entries
+      const employmentEntries = await storage.getEmploymentEntriesByForm(activeForm.id);
+      
+      // Get all experience entries
+      const [airframeEntries, powerplantEntries, avionicsEntries] = await Promise.all([
+        storage.getAirframeExperienceByForm(activeForm.id),
+        storage.getPowerplantExperienceByForm(activeForm.id),
+        storage.getAvionicsExperienceByForm(activeForm.id),
+      ]);
+      
+      // Build work experience summary grouped by employment entry
+      const workExperience = employmentEntries.map(entry => {
+        // Calculate duration
+        let duration = "Unknown";
+        if (entry.startDate) {
+          const start = new Date(entry.startDate);
+          const end = entry.endDate ? new Date(entry.endDate) : new Date();
+          
+          if (!isNaN(start.getTime()) && !isNaN(end.getTime())) {
+            const months = (end.getFullYear() - start.getFullYear()) * 12 + 
+                          (end.getMonth() - start.getMonth());
+            const years = Math.floor(months / 12);
+            const remainderMonths = months % 12;
+            
+            if (years > 0 && remainderMonths > 0) {
+              duration = `${years} years ${remainderMonths} months`;
+            } else if (years > 0) {
+              duration = `${years} years`;
+            } else {
+              duration = `${remainderMonths} months`;
+            }
+          }
+        }
+        
+        // Collect equipment for this entry
+        const equipment: string[] = [];
+        
+        // Add airframes
+        airframeEntries.forEach(exp => {
+          if (exp.selectedEmploymentIds?.includes(entry.id)) {
+            const parts = [exp.aircraftMake, exp.aircraftSeries, exp.aircraftModel].filter(Boolean);
+            if (parts.length > 0) {
+              equipment.push(parts.join(' '));
+            }
+          }
+        });
+        
+        // Add powerplants
+        powerplantEntries.forEach(exp => {
+          if (exp.selectedEmploymentIds?.includes(entry.id)) {
+            const parts = [exp.powerplantMake, exp.powerplantSeries, exp.powerplantModel].filter(Boolean);
+            if (parts.length > 0) {
+              equipment.push(parts.join(' '));
+            }
+          }
+        });
+        
+        // Add avionics
+        avionicsEntries.forEach(exp => {
+          if (exp.selectedEmploymentIds?.includes(entry.id)) {
+            const parts = [exp.avionicsMake, exp.avionicsSeries, exp.avionicsModel].filter(Boolean);
+            if (parts.length > 0) {
+              equipment.push(parts.join(' '));
+            }
+          }
+        });
+        
+        return {
+          companyName: entry.companyName || "Unknown Company",
+          positionTitle: entry.positionTitle || null,
+          duration,
+          equipment: Array.from(new Set(equipment)), // Remove duplicates
+        };
+      });
+      
+      res.json({
+        name: user.fullName,
+        employeeNumber: user.employeeNumber || null,
+        baseOfOperations: user.baseOfOperations || null,
+        workExperience,
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

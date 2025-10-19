@@ -6,6 +6,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Users, Briefcase, Building2, BarChart3, X } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Cell } from "recharts";
+import { TechnicianExperienceScatter } from "@/components/dashboard/TechnicianExperienceScatter";
 import {
   Dialog,
   DialogContent,
@@ -381,6 +382,9 @@ export default function TeamPage() {
               )}
             </CardContent>
           </Card>
+
+          {/* Technician Experience Scatter Plot */}
+          <TechnicianExperienceScatter baseOfOperations={baseOfOperations} />
         </div>
       </main>
 
