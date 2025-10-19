@@ -50,7 +50,8 @@ function AircraftExperienceSection({
   type,
   apiEndpoint,
   form,
-  employmentEntries
+  employmentEntries,
+  userHireDate
 }: { 
   formId: string; 
   entries: AircraftExperienceEntry[];
@@ -58,6 +59,7 @@ function AircraftExperienceSection({
   apiEndpoint: string;
   form: WorkHistoryForm;
   employmentEntries: EmploymentEntry[];
+  userHireDate?: string | null;
 }) {
   const { toast } = useToast();
   const [saveStatus, setSaveStatus] = useState<Record<string, "idle" | "saving" | "saved">>({});
@@ -241,7 +243,7 @@ function AircraftExperienceSection({
 
             <DurationCalculation
               employmentEntries={employmentEntries}
-              currentEmploymentHireDate={form?.dateOfHire}
+              currentEmploymentHireDate={userHireDate}
               selectedEmploymentIds={effectiveEntry.selectedEmploymentIds || []}
               includeCurrentEmployment={effectiveEntry.includeCurrentEmployment || false}
               useManualDuration={effectiveEntry.useManualDuration || false}
@@ -786,6 +788,7 @@ export default function FormEditPage() {
                   apiEndpoint="/api/airframe-experience"
                   form={form!}
                   employmentEntries={employmentEntries}
+                  userHireDate={user?.dateOfHire}
                 />
               </AccordionContent>
             </AccordionItem>
@@ -810,6 +813,7 @@ export default function FormEditPage() {
                   apiEndpoint="/api/powerplant-experience"
                   form={form!}
                   employmentEntries={employmentEntries}
+                  userHireDate={user?.dateOfHire}
                 />
               </AccordionContent>
             </AccordionItem>
@@ -834,6 +838,7 @@ export default function FormEditPage() {
                   apiEndpoint="/api/avionics-experience"
                   form={form!}
                   employmentEntries={employmentEntries}
+                  userHireDate={user?.dateOfHire}
                 />
               </AccordionContent>
             </AccordionItem>
