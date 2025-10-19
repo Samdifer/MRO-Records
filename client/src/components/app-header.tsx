@@ -356,7 +356,7 @@ export function AppHeader() {
             } else {
               const Icon = item.icon;
               const isActive = location === item.path;
-              return (
+              return [
                 <Link key={item.path} href={item.path}>
                   <Button
                     variant="ghost"
@@ -371,7 +371,7 @@ export function AppHeader() {
                     {item.label}
                   </Button>
                 </Link>
-              );
+              ];
             }
           })}
         </nav>
