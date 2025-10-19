@@ -120,6 +120,7 @@ export interface IStorage {
 
   // Processing Queue operations
   getProcessingQueue(): Promise<ProcessingQueue[]>;
+  getProcessingQueueByUser(userId: string): Promise<ProcessingQueue[]>;
   createProcessingTask(task: InsertProcessingQueue): Promise<ProcessingQueue>;
   updateProcessingTask(id: string, task: Partial<InsertProcessingQueue> & { startedAt?: Date; completedAt?: Date }): Promise<ProcessingQueue | undefined>;
 
@@ -449,6 +450,12 @@ export class DatabaseStorage implements IStorage {
   // Processing Queue operations
   async getProcessingQueue(): Promise<ProcessingQueue[]> {
     return await db.select().from(processingQueue)
+      .orderBy(desc(processingQueue.createdAt));
+  }
+
+  async getProcessingQueueByUser(userId: string): Promise<ProcessingQueue[]> {
+    return await db.select().from(processingQueue)
+      .where(eq(processingQueue.userId, userId))
       .orderBy(desc(processingQueue.createdAt));
   }
 

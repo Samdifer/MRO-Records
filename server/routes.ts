@@ -537,11 +537,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get user's uploaded documents
   app.get("/api/uploads", isAuthenticated, async (req, res, next) => {
     try {
-      const resumeUploads = await storage.getResumeUploadsByUser((req as any).effectiveUser.id);
-      const trainingUploads = await storage.getTrainingUploadsByUser((req as any).effectiveUser.id);
+      const userId = (req as any).effectiveUser.id;
+      const resumeUploads = await storage.getResumeUploadsByUser(userId);
+      const trainingUploads = await storage.getTrainingUploadsByUser(userId);
       
-      // Get processing tasks for each upload
-      const queue = await storage.getProcessingQueue();
+      // Get processing tasks for THIS USER ONLY
+      const queue = await storage.getProcessingQueueByUser(userId);
       
       const uploads = [
         ...resumeUploads.map(upload => ({
