@@ -49,6 +49,16 @@ function normalizeDateForStorage(dateStr: string | undefined): string | undefine
  * Match employment references from AI extraction to actual employment entry IDs
  * Returns array of employment IDs that match the company names in employmentReferences
  */
+// Helper function to safely parse integer values from AI extraction
+// Converts empty strings, null, undefined, or invalid values to undefined
+function safeParseInt(value: any): number | undefined {
+  if (value === null || value === undefined || value === '') {
+    return undefined;
+  }
+  const parsed = parseInt(String(value), 10);
+  return isNaN(parsed) ? undefined : parsed;
+}
+
 function matchEmploymentReferences(
   employmentReferences: string[] | undefined,
   companyToEmploymentIds: Map<string, string[]>
@@ -316,8 +326,8 @@ async function processResumeTask(task: any) {
           aircraftMake: exp.make,
           aircraftModel: exp.model,
           aircraftSeries: exp.series,
-          yearsExperience: exp.yearsExperience,
-          monthsExperience: exp.monthsExperience,
+          yearsExperience: safeParseInt(exp.yearsExperience),
+          monthsExperience: safeParseInt(exp.monthsExperience),
           sheetMetalRepair: exp.sheetMetalRepair,
           engineRuns: exp.engineRuns,
           taxi: exp.taxi,
@@ -347,8 +357,8 @@ async function processResumeTask(task: any) {
           powerplantMake: exp.make,
           powerplantModel: exp.model,
           powerplantSeries: exp.series,
-          yearsExperience: exp.yearsExperience,
-          monthsExperience: exp.monthsExperience,
+          yearsExperience: safeParseInt(exp.yearsExperience),
+          monthsExperience: safeParseInt(exp.monthsExperience),
           hotSectionInspection: exp.hotSectionInspection,
           hasFactoryTraining: exp.hasFactoryTraining,
           selectedEmploymentIds: selectedEmploymentIds,
@@ -379,8 +389,8 @@ async function processResumeTask(task: any) {
           avionicsMake: exp.make,
           avionicsModel: exp.model,
           avionicsSeries: exp.series,
-          yearsExperience: exp.yearsExperience,
-          monthsExperience: exp.monthsExperience,
+          yearsExperience: safeParseInt(exp.yearsExperience),
+          monthsExperience: safeParseInt(exp.monthsExperience),
           far91Checks: exp.far91Checks,
           rvsm: exp.rvsm,
           installer: exp.installer,

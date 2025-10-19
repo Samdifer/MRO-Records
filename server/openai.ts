@@ -90,11 +90,39 @@ IMPORTANT:
 - If a field is not found, omit it from the response
 - Dates should be in YYYY-MM-DD format or YYYY-MM if only month/year is available
 - For employment history, extract ALL positions mentioned with complete details
-- Extract aircraft experience (airframe/powerplant/avionics) separately from employment
-- For operation category, classify as: part_145_repair_station, part_135_air_carrier, part_121_air_carrier, general_aviation, corporate_aviation, military_aviation, or other
-- For aircraft experience type, use: airframe, powerplant, or avionics
-- For maintenance types, use: Inspection, Repair, Overhaul, Modification, Preventive Maintenance, Troubleshooting
 - If you find contact information (email, phone, address) in a cover letter header, use that for the personal information
+
+CRITICAL: AIRCRAFT EXPERIENCE EXTRACTION
+You MUST extract aircraft experience separately from employment history. Aircraft are typically mentioned in the job responsibilities/duties sections. Here's how to extract them:
+
+1. Read each employment entry's responsibilities carefully
+2. Identify ALL aircraft makes and models mentioned (e.g., "Boeing 737", "C-26E Metroliner", "EMB170")
+3. Create a SEPARATE aircraft experience entry for EACH distinct aircraft mentioned
+4. Classify each aircraft as "airframe", "powerplant", or "avionics" based on context:
+   - If responsibilities mention airframe/structural work, inspections, or general maintenance → "airframe"
+   - If responsibilities mention engines, powerplants, or engine-specific work → "powerplant"  
+   - If responsibilities mention avionics, electronics, or instruments → "avionics"
+   - If unclear or general maintenance mentioned → "airframe" (most common)
+
+EXAMPLES:
+- Responsibility says: "Maintain C-26E Metroliner aircraft at Buckley Air Force Base"
+  → Extract: {type: "airframe", make: "Fairchild", model: "C-26E Metroliner", employmentReferences: ["Amentum"]}
+
+- Responsibility says: "Completed maintenance and repairs on Q400, EMB170, and EMB190"
+  → Extract THREE entries:
+    {type: "airframe", make: "Bombardier", model: "Q400", employmentReferences: ["Lynx Aviation / Frontier Airlines"]}
+    {type: "airframe", make: "Embraer", model: "EMB170", employmentReferences: ["Lynx Aviation / Frontier Airlines"]}
+    {type: "airframe", make: "Embraer", model: "EMB190", employmentReferences: ["Lynx Aviation / Frontier Airlines"]}
+
+- Responsibility says: "Performed aircraft maintenance on Fairchild Merlin Aircraft, Piper Chieftains PA31-350, and Piper PA32R-300"
+  → Extract THREE entries:
+    {type: "airframe", make: "Fairchild", model: "Merlin", employmentReferences: ["Wester Aviators"]}
+    {type: "airframe", make: "Piper", model: "PA31-350", employmentReferences: ["Wester Aviators"]}
+    {type: "airframe", make: "Piper", model: "PA32R-300", employmentReferences: ["Wester Aviators"]}
+
+The aircraftExperience array should contain one entry per unique aircraft mentioned anywhere in the resume.
+
+- For operation category, classify as: part_145_repair_station, part_135_air_carrier, part_121_air_carrier, general_aviation, corporate_aviation, military_aviation, or other
 
 CAPABILITY DETECTION - For each aircraft experience entry, analyze the resume text to identify specific capabilities:
 
