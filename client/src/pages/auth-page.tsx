@@ -168,6 +168,16 @@ export default function AuthPage() {
                     >
                       {loginMutation.isPending ? "Signing in..." : "Sign in"}
                     </Button>
+                    
+                    <div className="text-right">
+                      <Link 
+                        href="/forgot-password"
+                        className="text-sm font-medium text-primary hover:underline"
+                        data-testid="link-forgot-password"
+                      >
+                        Forgot password?
+                      </Link>
+                    </div>
                   </form>
 
                   <div className="mt-4 text-center">

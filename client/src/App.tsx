@@ -9,6 +9,8 @@ import { ProtectedRoute } from "@/lib/protected-route";
 import NotFound from "@/pages/not-found";
 import AuthPage from "@/pages/auth-page";
 import VerifyEmailPage from "@/pages/verify-email-page";
+import ForgotPasswordPage from "@/pages/forgot-password-page";
+import ResetPasswordPage from "@/pages/reset-password-page";
 import HomePage from "@/pages/home-page";
 import UploadPage from "@/pages/upload-page";
 import FormsPage from "@/pages/forms-page";
@@ -23,6 +25,8 @@ function Router() {
     <Switch>
       <Route path="/auth" component={AuthPage} />
       <Route path="/verify-email" component={VerifyEmailPage} />
+      <Route path="/forgot-password" component={ForgotPasswordPage} />
+      <Route path="/reset-password" component={ResetPasswordPage} />
       <ProtectedRoute path="/" component={HomePage} />
       <ProtectedRoute path="/upload" component={UploadPage} />
       <ProtectedRoute path="/forms" component={FormsPage} />
