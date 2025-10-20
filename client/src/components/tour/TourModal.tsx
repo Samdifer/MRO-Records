@@ -17,6 +17,7 @@ type TourModalProps = {
   showSkipOption?: boolean;
   isFirstStep?: boolean;
   isLastStep?: boolean;
+  onComplete?: () => void;
 };
 
 export function TourModal({
@@ -31,11 +32,17 @@ export function TourModal({
   showSkipOption = true,
   isFirstStep = false,
   isLastStep = false,
+  onComplete,
 }: TourModalProps) {
   const [dontShowAgain, setDontShowAgain] = useState(false);
 
   const handleSkip = () => {
-    onSkip(dontShowAgain);
+    // On the last step, any dismissal should mark as completed
+    if (isLastStep && onComplete) {
+      onComplete();
+    } else {
+      onSkip(dontShowAgain);
+    }
   };
 
   const progressPercentage = ((currentStep + 1) / totalSteps) * 100;

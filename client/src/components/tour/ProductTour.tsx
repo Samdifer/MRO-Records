@@ -14,21 +14,18 @@ export function ProductTour() {
     nextStep,
     previousStep,
     skipTour,
+    completeTour,
   } = useProductTour();
 
   const [location] = useLocation();
   const navigationTimerRef = useRef<NodeJS.Timeout | null>(null);
   const processedStepRef = useRef<number | null>(null);
 
-  if (!isActive || !currentStepData) return null;
-
-  const isFirstStep = currentStep === 0;
-  const isLastStep = currentStep === totalSteps - 1;
-
   // Handle navigation step auto-advance
+  // MUST be before any conditional returns (Rules of Hooks)
   useEffect(() => {
     // Only process navigation steps
-    if (currentStepData.type !== "navigation") {
+    if (!isActive || !currentStepData || currentStepData.type !== "navigation") {
       return;
     }
 
@@ -63,14 +60,21 @@ export function ProductTour() {
         navigationTimerRef.current = null;
       }
     };
-  }, [currentStep, currentStepData, location, nextStep]);
+  }, [isActive, currentStep, currentStepData, location, nextStep]);
 
   // Reset processed step when step changes
+  // MUST be before any conditional returns (Rules of Hooks)
   useEffect(() => {
-    if (currentStepData.type !== "navigation") {
+    if (!currentStepData || currentStepData.type !== "navigation") {
       processedStepRef.current = null;
     }
-  }, [currentStep, currentStepData.type]);
+  }, [currentStep, currentStepData]);
+
+  // NOW we can do conditional returns after all hooks are called
+  if (!isActive || !currentStepData) return null;
+
+  const isFirstStep = currentStep === 0;
+  const isLastStep = currentStep === totalSteps - 1;
 
   // Render modal steps
   if (currentStepData.type === "modal") {
@@ -86,6 +90,7 @@ export function ProductTour() {
         onBack={!isFirstStep ? previousStep : undefined}
         isFirstStep={isFirstStep}
         isLastStep={isLastStep}
+        onComplete={completeTour}
       />
     );
   }
