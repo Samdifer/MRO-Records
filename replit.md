@@ -33,6 +33,11 @@ The frontend is built with React + Vite, utilizing Material Design 3 for a moder
 
 ### Feature Specifications
 - **Authentication:** Email verification, scrypt hashing, role-based access, SendGrid for emails.
+  - **Email Domain Restriction:** Registration limited to approved company email domains (@elevate-mro.com, @elevatejet.com, @eag.aero) to ensure only authorized personnel can create accounts.
+  - **Password Management:** Comprehensive self-service and administrative password management system:
+    - **User Self-Service:** Users can change their own passwords via "Password Management" option in user dropdown menu. Requires verification of current password before setting new password (minimum 8 characters). Graceful error handling for invalid password formats prevents server crashes.
+    - **Admin Password Reset:** Administrators can reset any user's password through the User Management table. Opens dedicated reset dialog that sets new password without requiring knowledge of current password. All password changes use scrypt hashing for enterprise-grade security.
+    - **Improved Login Feedback:** Failed login attempts now display user-friendly "Incorrect username or password" message instead of generic "Unauthorized" error, improving security (prevents username enumeration) and user experience.
   - **Admin Impersonation:** Admins can view the system as any user for support purposes. Strict data isolation enforced: impersonating admins can ONLY access the impersonated user's resources (forms, employment entries, aircraft experience, uploads). Permission checks updated across 23+ endpoints to respect impersonation context while preserving full admin access when not impersonating.
 - **Unified Upload Center:** Supports resume and training document uploads (PDF, DOCX, DOC, RTF, TXT) with comprehensive error handling and user-friendly validation dialogs.
 - **Work History Forms:** Comprehensive KA-310/TR-1005 forms with personal, employment, and detailed experience sections.
