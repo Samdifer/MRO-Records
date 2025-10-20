@@ -1625,7 +1625,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ===== Team Dashboard Routes =====
   
-  app.get("/api/team-dashboard/stats", isAuthenticated, isAdmin, async (req, res, next) => {
+  app.get("/api/team-dashboard/stats", isAuthenticated, async (req, res, next) => {
     try {
       const baseOfOperations = req.query.baseOfOperations as string | undefined;
       
@@ -1677,7 +1677,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.get("/api/team-dashboard/equipment-chart", isAuthenticated, isAdmin, async (req, res, next) => {
+  app.get("/api/team-dashboard/equipment-chart", isAuthenticated, async (req, res, next) => {
     try {
       const baseOfOperations = req.query.baseOfOperations as string | undefined;
       
@@ -1863,7 +1863,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/team-dashboard/technician-scatter", isAuthenticated, isAdmin, async (req, res, next) => {
+  app.get("/api/team-dashboard/technician-scatter", isAuthenticated, async (req, res, next) => {
     try {
       const baseOfOperations = req.query.baseOfOperations as string | undefined;
       
