@@ -63,6 +63,10 @@ export const users = pgTable("users", {
   dateOfHire: text("date_of_hire"),
   baseOfOperations: text("base_of_operations"),
   
+  // Onboarding preferences
+  onboardingCompleted: boolean("onboarding_completed").notNull().default(false),
+  skipOnboardingTour: boolean("skip_onboarding_tour").notNull().default(false),
+  
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
