@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, Label, LabelList } from "recharts";
+import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, ReferenceArea, LabelList } from "recharts";
 import { motion, AnimatePresence } from "framer-motion";
-import { Users, Loader2, X } from "lucide-react";
+import { Users, Loader2, X, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import * as d3 from "d3-force";
 
 interface TechnicianScatterData {
   userId: string;
@@ -41,6 +42,10 @@ interface TechnicianExperienceScatterProps {
 
 export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExperienceScatterProps) {
   const [selectedTechnician, setSelectedTechnician] = useState<string | null>(null);
+  const [xDomain, setXDomain] = useState<[number | string, number | string]>(["auto", "auto"]);
+  const [yDomain, setYDomain] = useState<[number | string, number | string]>(["auto", "auto"]);
+  const [zoomArea, setZoomArea] = useState<{ x1: number; y1: number; x2?: number; y2?: number; startTime: number } | null>(null);
+  const [labelPositions, setLabelPositions] = useState<Map<string, { x: number; y: number; visible: boolean }>>(new Map());
 
   const { data, isLoading } = useQuery<TechnicianScatterData[]>({
     queryKey: ["/api/team-dashboard/technician-scatter", baseOfOperations],
@@ -69,6 +74,192 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
     refetchOnMount: 'always',
     staleTime: 0,
   });
+
+  // Calculate domain bounds from data
+  const dataBounds = useMemo(() => {
+    if (!data || data.length === 0) return null;
+    const xValues = data.map(d => d.totalYears);
+    const yValues = data.map(d => d.entryCount);
+    return {
+      xMin: Math.min(...xValues),
+      xMax: Math.max(...xValues),
+      yMin: Math.min(...yValues),
+      yMax: Math.max(...yValues),
+    };
+  }, [data]);
+
+  // Simple label collision detection - hide labels that are too close
+  useEffect(() => {
+    if (!data || data.length === 0) {
+      setLabelPositions(new Map());
+      return;
+    }
+
+    // Sort by entryCount descending to prioritize showing labels for high-value points
+    const sortedData = [...data].sort((a, b) => b.entryCount - a.entryCount);
+    const visibleLabels = new Map<string, { x: number; y: number; visible: boolean }>();
+    const threshold = 1.5; // Minimum distance in data space
+
+    sortedData.forEach((point) => {
+      let shouldShow = true;
+      
+      // Check if this label would overlap with any already-visible label
+      for (const existing of Array.from(visibleLabels.values())) {
+        if (existing.visible) {
+          const dx = Math.abs(point.totalYears - existing.x);
+          const dy = Math.abs(point.entryCount - existing.y);
+          if (dx < threshold && dy < threshold / 2) {
+            shouldShow = false;
+            break;
+          }
+        }
+      }
+      
+      visibleLabels.set(point.name, {
+        x: point.totalYears,
+        y: point.entryCount,
+        visible: shouldShow
+      });
+    });
+
+    setLabelPositions(visibleLabels);
+  }, [data, xDomain, yDomain]); // Re-calculate when zoom changes
+
+  // Reset zoom when filter changes
+  useEffect(() => {
+    handleResetZoom();
+  }, [baseOfOperations]);
+
+  const handleResetZoom = () => {
+    setXDomain(["auto", "auto"]);
+    setYDomain(["auto", "auto"]);
+    setZoomArea(null);
+  };
+
+  const handleMouseDown = (e: any) => {
+    // Only start zoom if clicking in empty space (not on a data point)
+    if (e && e.xValue !== undefined && e.yValue !== undefined) {
+      if (e.activeTooltipIndex === undefined) {
+        // Record start position and time
+        setZoomArea({ x1: e.xValue, y1: e.yValue, startTime: Date.now() });
+      }
+    }
+  };
+
+  const handleMouseMove = (e: any) => {
+    if (zoomArea && e && e.xValue !== undefined && e.yValue !== undefined) {
+      setZoomArea(prev => prev ? { ...prev, x2: e.xValue, y2: e.yValue } : null);
+    }
+  };
+
+  const handleMouseUp = () => {
+    if (zoomArea) {
+      // Only zoom if there was actual drag movement and some time elapsed
+      const timeDiff = Date.now() - zoomArea.startTime;
+      const isDrag = zoomArea.x2 !== undefined && zoomArea.y2 !== undefined;
+      const hasMovement = isDrag && (
+        Math.abs(zoomArea.x2 - zoomArea.x1) > 0.5 ||
+        Math.abs(zoomArea.y2 - zoomArea.y1) > 0.5
+      );
+      
+      if (isDrag && hasMovement && timeDiff > 100) {
+        // This was a drag, apply zoom
+        const { x1, x2, y1, y2 } = zoomArea;
+        const newXMin = Math.min(x1, x2 || x1);
+        const newXMax = Math.max(x1, x2 || x1);
+        const newYMin = Math.min(y1, y2 || y1);
+        const newYMax = Math.max(y1, y2 || y1);
+        
+        // Ensure minimum range to prevent domain collapse
+        if (newXMax - newXMin > 0.1 && newYMax - newYMin > 0.1) {
+          setXDomain([newXMin, newXMax]);
+          setYDomain([newYMin, newYMax]);
+        }
+      }
+    }
+    setZoomArea(null);
+  };
+
+  const handleWheel = (e: React.WheelEvent) => {
+    e.preventDefault();
+    if (!dataBounds) return;
+
+    const zoomFactor = e.deltaY > 0 ? 1.1 : 0.9;
+    
+    // Get current domain or use data bounds
+    const currentXMin = xDomain[0] === "auto" ? dataBounds.xMin : Number(xDomain[0]);
+    const currentXMax = xDomain[1] === "auto" ? dataBounds.xMax : Number(xDomain[1]);
+    const currentYMin = yDomain[0] === "auto" ? dataBounds.yMin : Number(yDomain[0]);
+    const currentYMax = yDomain[1] === "auto" ? dataBounds.yMax : Number(yDomain[1]);
+
+    const xCenter = (currentXMin + currentXMax) / 2;
+    const yCenter = (currentYMin + currentYMax) / 2;
+    let xRange = (currentXMax - currentXMin) * zoomFactor;
+    let yRange = (currentYMax - currentYMin) * zoomFactor;
+
+    // Enforce minimum range to prevent domain collapse
+    const minXRange = (dataBounds.xMax - dataBounds.xMin) * 0.05; // 5% of data range
+    const minYRange = (dataBounds.yMax - dataBounds.yMin) * 0.05;
+    xRange = Math.max(xRange, minXRange);
+    yRange = Math.max(yRange, minYRange);
+
+    // Enforce maximum range to prevent excessive zoom out
+    const maxXRange = (dataBounds.xMax - dataBounds.xMin) * 3;
+    const maxYRange = (dataBounds.yMax - dataBounds.yMin) * 3;
+    xRange = Math.min(xRange, maxXRange);
+    yRange = Math.min(yRange, maxYRange);
+
+    setXDomain([xCenter - xRange / 2, xCenter + xRange / 2]);
+    setYDomain([yCenter - yRange / 2, yCenter + yRange / 2]);
+  };
+
+  const handleZoomIn = () => {
+    if (!dataBounds) return;
+    const zoomFactor = 0.8;
+    
+    const currentXMin = xDomain[0] === "auto" ? dataBounds.xMin : Number(xDomain[0]);
+    const currentXMax = xDomain[1] === "auto" ? dataBounds.xMax : Number(xDomain[1]);
+    const currentYMin = yDomain[0] === "auto" ? dataBounds.yMin : Number(yDomain[0]);
+    const currentYMax = yDomain[1] === "auto" ? dataBounds.yMax : Number(yDomain[1]);
+
+    const xCenter = (currentXMin + currentXMax) / 2;
+    const yCenter = (currentYMin + currentYMax) / 2;
+    let xRange = (currentXMax - currentXMin) * zoomFactor;
+    let yRange = (currentYMax - currentYMin) * zoomFactor;
+
+    // Enforce minimum range
+    const minXRange = (dataBounds.xMax - dataBounds.xMin) * 0.05;
+    const minYRange = (dataBounds.yMax - dataBounds.yMin) * 0.05;
+    xRange = Math.max(xRange, minXRange);
+    yRange = Math.max(yRange, minYRange);
+
+    setXDomain([xCenter - xRange / 2, xCenter + xRange / 2]);
+    setYDomain([yCenter - yRange / 2, yCenter + yRange / 2]);
+  };
+
+  const handleZoomOut = () => {
+    if (!dataBounds) return;
+    const zoomFactor = 1.25;
+    
+    const currentXMin = xDomain[0] === "auto" ? dataBounds.xMin : Number(xDomain[0]);
+    const currentXMax = xDomain[1] === "auto" ? dataBounds.xMax : Number(xDomain[1]);
+    const currentYMin = yDomain[0] === "auto" ? dataBounds.yMin : Number(yDomain[0]);
+    const currentYMax = yDomain[1] === "auto" ? dataBounds.yMax : Number(yDomain[1]);
+
+    const xCenter = (currentXMin + currentXMax) / 2;
+    const yCenter = (currentYMin + currentYMax) / 2;
+    let xRange = (currentXMax - currentXMin) * zoomFactor;
+    let yRange = (currentYMax - currentYMin) * zoomFactor;
+
+    // Enforce maximum range
+    const maxXRange = (dataBounds.xMax - dataBounds.xMin) * 3;
+    const maxYRange = (dataBounds.yMax - dataBounds.yMin) * 3;
+    xRange = Math.min(xRange, maxXRange);
+    yRange = Math.min(yRange, maxYRange);
+
+    setXDomain([xCenter - xRange / 2, xCenter + xRange / 2]);
+    setYDomain([yCenter - yRange / 2, yCenter + yRange / 2]);
+  };
 
   if (isLoading) {
     return (
@@ -118,8 +309,15 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
     return null;
   };
 
-  const CustomLabel = (props: any) => {
+  const IntelligentLabel = (props: any) => {
     const { x, y, value } = props;
+    const labelInfo = labelPositions.get(value);
+    
+    // Only show label if it's marked as visible
+    if (!labelInfo || !labelInfo.visible) {
+      return null;
+    }
+
     return (
       <text 
         x={x} 
@@ -138,13 +336,46 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
     <>
       <Card data-testid="card-technician-scatter">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Users className="h-5 w-5" />
-            Technician Experience Analysis
-          </CardTitle>
-          <CardDescription>
-            Total years of experience vs. number of equipment entries (airframe + powerplant + avionics)
-          </CardDescription>
+          <div className="flex items-center justify-between">
+            <div className="flex-1">
+              <CardTitle className="flex items-center gap-2">
+                <Users className="h-5 w-5" />
+                Technician Experience Analysis
+              </CardTitle>
+              <CardDescription>
+                Total years of experience vs. number of equipment entries (airframe + powerplant + avionics)
+              </CardDescription>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={handleZoomIn}
+                data-testid="button-zoom-in"
+                title="Zoom In"
+              >
+                <ZoomIn className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={handleZoomOut}
+                data-testid="button-zoom-out"
+                title="Zoom Out"
+              >
+                <ZoomOut className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={handleResetZoom}
+                data-testid="button-reset-zoom"
+                title="Reset Zoom"
+              >
+                <RotateCcw className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           <AnimatePresence mode="wait">
@@ -156,56 +387,66 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
               transition={{ duration: 0.2 }}
             >
               {data && data.length > 0 ? (
-                <ResponsiveContainer width="100%" height={400}>
-                  <ScatterChart margin={{ top: 30, right: 20, bottom: 20, left: 20 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                    <XAxis 
-                      type="number" 
-                      dataKey="totalYears" 
-                      name="Years of Experience"
-                      stroke="hsl(var(--muted-foreground))"
-                      tick={{ fill: 'hsl(var(--muted-foreground))' }}
+                <div onWheel={handleWheel}>
+                  <ResponsiveContainer width="100%" height={400}>
+                    <ScatterChart 
+                      margin={{ top: 30, right: 20, bottom: 20, left: 20 }}
+                      onMouseDown={handleMouseDown}
+                      onMouseMove={handleMouseMove}
+                      onMouseUp={handleMouseUp}
                     >
-                      <Label 
-                        value="Total Years of Experience" 
-                        position="bottom" 
-                        fill="hsl(var(--foreground))"
-                        offset={0}
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                      <XAxis 
+                        type="number" 
+                        dataKey="totalYears" 
+                        name="Years of Experience"
+                        stroke="hsl(var(--muted-foreground))"
+                        tick={{ fill: 'hsl(var(--muted-foreground))' }}
+                        domain={xDomain}
+                        allowDataOverflow
                       />
-                    </XAxis>
-                    <YAxis 
-                      type="number" 
-                      dataKey="entryCount" 
-                      name="Equipment Entries"
-                      stroke="hsl(var(--muted-foreground))"
-                      tick={{ fill: 'hsl(var(--muted-foreground))' }}
-                      allowDecimals={false}
-                    >
-                      <Label 
-                        value="Number of Equipment Experience Entries" 
-                        angle={-90} 
-                        position="left" 
-                        fill="hsl(var(--foreground))"
-                        offset={0}
-                        style={{ textAnchor: 'middle' }}
+                      <YAxis 
+                        type="number" 
+                        dataKey="entryCount" 
+                        name="Equipment Entries"
+                        stroke="hsl(var(--muted-foreground))"
+                        tick={{ fill: 'hsl(var(--muted-foreground))' }}
+                        allowDecimals={false}
+                        domain={yDomain}
+                        allowDataOverflow
                       />
-                    </YAxis>
-                    <Tooltip content={<CustomTooltip />} cursor={{ strokeDasharray: '3 3' }} />
-                    <Scatter 
-                      data={data} 
-                      className="cursor-pointer"
-                      onClick={(data: TechnicianScatterData) => setSelectedTechnician(data.userId)}
-                    >
-                      {data.map((entry, index) => (
-                        <Cell 
-                          key={`cell-${index}`} 
-                          fill={getColorByBase(entry.baseOfOperations)}
+                      <Tooltip content={<CustomTooltip />} cursor={{ strokeDasharray: '3 3' }} />
+                      {zoomArea && zoomArea.x2 !== undefined && zoomArea.y2 !== undefined && (
+                        <ReferenceArea
+                          x1={zoomArea.x1}
+                          x2={zoomArea.x2}
+                          y1={zoomArea.y1}
+                          y2={zoomArea.y2}
+                          strokeOpacity={0.5}
+                          fillOpacity={0.1}
+                          fill="hsl(var(--primary))"
+                          stroke="hsl(var(--primary))"
                         />
-                      ))}
-                      <LabelList dataKey="name" content={<CustomLabel />} />
-                    </Scatter>
-                  </ScatterChart>
-                </ResponsiveContainer>
+                      )}
+                      <Scatter 
+                        data={data} 
+                        className="cursor-pointer"
+                        onClick={(clickedData: TechnicianScatterData) => setSelectedTechnician(clickedData.userId)}
+                      >
+                        {data.map((entry, index) => (
+                          <Cell 
+                            key={`cell-${index}`} 
+                            fill={getColorByBase(entry.baseOfOperations)}
+                          />
+                        ))}
+                        <LabelList dataKey="name" content={<IntelligentLabel />} />
+                      </Scatter>
+                    </ScatterChart>
+                  </ResponsiveContainer>
+                  <p className="text-xs text-muted-foreground text-center mt-2">
+                    Drag to zoom • Scroll to zoom • Click dots for details
+                  </p>
+                </div>
               ) : (
                 <div className="py-12 text-center text-muted-foreground">
                   <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
