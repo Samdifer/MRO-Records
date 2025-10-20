@@ -453,6 +453,8 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
                         name="Years of Experience"
                         stroke="hsl(var(--muted-foreground))"
                         tick={{ fill: 'hsl(var(--muted-foreground))' }}
+                        allowDecimals={false}
+                        tickFormatter={(value) => Math.round(value).toString()}
                         domain={xDomain}
                         allowDataOverflow
                       />
@@ -463,6 +465,7 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
                         stroke="hsl(var(--muted-foreground))"
                         tick={{ fill: 'hsl(var(--muted-foreground))' }}
                         allowDecimals={false}
+                        tickFormatter={(value) => Math.round(value).toString()}
                         domain={yDomain}
                         allowDataOverflow
                       />
