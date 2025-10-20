@@ -551,7 +551,7 @@ export default function AdminPage() {
     const userIds = Array.from(selectedUserIds);
     bulkUpdateMutation.mutate({ 
       userIds, 
-      updates: { roleTitle: bulkJobTitle === "NONE" ? null : bulkJobTitle } 
+      updates: { roleTitle: bulkJobTitle === "NONE" ? undefined : bulkJobTitle } 
     });
   };
 
@@ -567,7 +567,7 @@ export default function AdminPage() {
     const userIds = Array.from(selectedUserIds);
     bulkUpdateMutation.mutate({ 
       userIds, 
-      updates: { technicianLevel: bulkTechnicianLevel === "NONE" ? null : bulkTechnicianLevel } 
+      updates: { technicianLevel: bulkTechnicianLevel === "NONE" ? undefined : bulkTechnicianLevel } 
     });
   };
 
@@ -663,6 +663,58 @@ export default function AdminPage() {
                 </div>
               </div>
 
+              {/* Bulk Action Toolbar */}
+              {selectedUserIds.size > 0 && (
+                <Card className="border-primary/50 bg-primary/5">
+                  <CardContent className="py-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-4">
+                        <Badge variant="default" className="px-3 py-1">
+                          {selectedUserIds.size} user(s) selected
+                        </Badge>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setSelectedUserIds(new Set())}
+                          data-testid="button-clear-selection"
+                        >
+                          Clear selection
+                        </Button>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setBulkJobTitleDialogOpen(true)}
+                          data-testid="button-bulk-job-title"
+                        >
+                          <Pencil className="h-4 w-4 mr-2" />
+                          Change Job Title
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setBulkLevelDialogOpen(true)}
+                          data-testid="button-bulk-level"
+                        >
+                          <Pencil className="h-4 w-4 mr-2" />
+                          Change Level
+                        </Button>
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => setBulkDeleteDialogOpen(true)}
+                          data-testid="button-bulk-delete"
+                        >
+                          <Trash2 className="h-4 w-4 mr-2" />
+                          Delete Users
+                        </Button>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
               <Card>
                 <CardContent className="p-0">
                   {usersLoading ? (
@@ -679,6 +731,13 @@ export default function AdminPage() {
                       <table className="w-full">
                         <thead className="bg-muted/50 border-b">
                           <tr>
+                            <th className="p-4 w-12">
+                              <Checkbox
+                                checked={selectedUserIds.size > 0 && selectedUserIds.size === users.filter(u => u.id !== user?.id).length}
+                                onCheckedChange={handleToggleAll}
+                                data-testid="checkbox-select-all"
+                              />
+                            </th>
                             <th className="text-left p-4 font-medium">Name</th>
                             <th className="text-left p-4 font-medium">Email</th>
                             <th className="text-left p-4 font-medium">Role</th>
@@ -692,6 +751,14 @@ export default function AdminPage() {
                         <tbody className="divide-y">
                           {users.map((u: User) => (
                             <tr key={u.id} className="hover:bg-muted/30" data-testid={`user-row-${u.id}`}>
+                              <td className="p-4">
+                                <Checkbox
+                                  checked={selectedUserIds.has(u.id)}
+                                  onCheckedChange={() => handleToggleUser(u.id)}
+                                  disabled={u.id === user?.id}
+                                  data-testid={`checkbox-user-${u.id}`}
+                                />
+                              </td>
                               <td className="p-4 font-medium">{u.fullName}</td>
                               <td className="p-4 text-muted-foreground">{u.email}</td>
                               <td className="p-4">
@@ -1192,6 +1259,133 @@ export default function AdminPage() {
         userId={selectedUser?.id || null}
         userName={selectedUser?.fullName || null}
       />
+
+      {/* Bulk Delete Confirmation Dialog */}
+      <AlertDialog open={bulkDeleteDialogOpen} onOpenChange={setBulkDeleteDialogOpen}>
+        <AlertDialogContent data-testid="dialog-bulk-delete">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Multiple Users</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete <strong>{selectedUserIds.size} user(s)</strong>? 
+              This action cannot be undone and will remove all associated data for these users.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-bulk-delete">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleBulkDelete}
+              data-testid="button-confirm-bulk-delete"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {bulkDeleteMutation.isPending ? "Deleting..." : `Delete ${selectedUserIds.size} User(s)`}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Bulk Job Title Change Dialog */}
+      <Dialog open={bulkJobTitleDialogOpen} onOpenChange={setBulkJobTitleDialogOpen}>
+        <DialogContent data-testid="dialog-bulk-job-title">
+          <DialogHeader>
+            <DialogTitle>Change Job Title</DialogTitle>
+            <DialogDescription>
+              Update the job title for <strong>{selectedUserIds.size} selected user(s)</strong>.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="bulk-job-title">Job Title</Label>
+              <Select
+                value={bulkJobTitle}
+                onValueChange={setBulkJobTitle}
+              >
+                <SelectTrigger id="bulk-job-title" data-testid="select-bulk-job-title">
+                  <SelectValue placeholder="Select job title" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="NONE">None</SelectItem>
+                  <SelectItem value="Aircraft Maintenance Technician">Aircraft Maintenance Technician</SelectItem>
+                  <SelectItem value="Lead Aircraft Maintenance Technician">Lead Aircraft Maintenance Technician</SelectItem>
+                  <SelectItem value="Senior Aircraft Maintenance Technician">Senior Aircraft Maintenance Technician</SelectItem>
+                  <SelectItem value="Avionics Technician">Avionics Technician</SelectItem>
+                  <SelectItem value="Lead Avionics Technician">Lead Avionics Technician</SelectItem>
+                  <SelectItem value="Aircraft Inspector">Aircraft Inspector</SelectItem>
+                  <SelectItem value="Quality Assurance Inspector">Quality Assurance Inspector</SelectItem>
+                  <SelectItem value="Maintenance Supervisor">Maintenance Supervisor</SelectItem>
+                  <SelectItem value="Maintenance Manager">Maintenance Manager</SelectItem>
+                  <SelectItem value="Director of Maintenance">Director of Maintenance</SelectItem>
+                  <SelectItem value="Chief Inspector">Chief Inspector</SelectItem>
+                  <SelectItem value="Technical Records Specialist">Technical Records Specialist</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setBulkJobTitleDialogOpen(false)}
+              data-testid="button-cancel-bulk-job-title"
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleBulkJobTitleChange}
+              data-testid="button-submit-bulk-job-title"
+              disabled={bulkUpdateMutation.isPending}
+            >
+              {bulkUpdateMutation.isPending ? "Updating..." : `Update ${selectedUserIds.size} User(s)`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk Technician Level Change Dialog */}
+      <Dialog open={bulkLevelDialogOpen} onOpenChange={setBulkLevelDialogOpen}>
+        <DialogContent data-testid="dialog-bulk-level">
+          <DialogHeader>
+            <DialogTitle>Change Technician Level</DialogTitle>
+            <DialogDescription>
+              Update the technician level for <strong>{selectedUserIds.size} selected user(s)</strong>.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="bulk-technician-level">Technician Level</Label>
+              <Select
+                value={bulkTechnicianLevel}
+                onValueChange={setBulkTechnicianLevel}
+              >
+                <SelectTrigger id="bulk-technician-level" data-testid="select-bulk-level">
+                  <SelectValue placeholder="Select technician level" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="NONE">None</SelectItem>
+                  <SelectItem value="I">I</SelectItem>
+                  <SelectItem value="II">II</SelectItem>
+                  <SelectItem value="III">III</SelectItem>
+                  <SelectItem value="IV">IV</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setBulkLevelDialogOpen(false)}
+              data-testid="button-cancel-bulk-level"
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleBulkLevelChange}
+              data-testid="button-submit-bulk-level"
+              disabled={bulkUpdateMutation.isPending}
+            >
+              {bulkUpdateMutation.isPending ? "Updating..." : `Update ${selectedUserIds.size} User(s)`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
