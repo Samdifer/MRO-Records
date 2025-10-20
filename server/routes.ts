@@ -1766,7 +1766,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/team-dashboard/equipment-breakdown", isAuthenticated, isAdmin, async (req, res, next) => {
+  app.get("/api/team-dashboard/equipment-breakdown", isAuthenticated, async (req, res, next) => {
     try {
       const { equipmentType, equipmentName, baseOfOperations } = req.query as {
         equipmentType: string;
