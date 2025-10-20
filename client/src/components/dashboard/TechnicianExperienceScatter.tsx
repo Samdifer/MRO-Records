@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo, type WheelEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, ReferenceArea, LabelList } from "recharts";
@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import * as d3 from "d3-force";
 
 interface TechnicianScatterData {
   userId: string;
@@ -88,17 +87,30 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
     };
   }, [data]);
 
-  // Simple label collision detection - hide labels that are too close
+  // Domain-aware label collision detection - hide labels that are too close
   useEffect(() => {
     if (!data || data.length === 0) {
       setLabelPositions(new Map());
       return;
     }
 
+    // Calculate current visible domain range
+    const currentXMin = xDomain[0] === "auto" ? (dataBounds?.xMin || 0) : Number(xDomain[0]);
+    const currentXMax = xDomain[1] === "auto" ? (dataBounds?.xMax || 0) : Number(xDomain[1]);
+    const currentYMin = yDomain[0] === "auto" ? (dataBounds?.yMin || 0) : Number(yDomain[0]);
+    const currentYMax = yDomain[1] === "auto" ? (dataBounds?.yMax || 0) : Number(yDomain[1]);
+    
+    const xRange = currentXMax - currentXMin;
+    const yRange = currentYMax - currentYMin;
+    
+    // Dynamic threshold based on current zoom level
+    // At default zoom, use ~5% of range; as you zoom in, threshold stays proportional
+    const xThreshold = xRange * 0.08; // 8% of visible X range
+    const yThreshold = yRange * 0.15; // 15% of visible Y range (labels are taller than wide)
+
     // Sort by entryCount descending to prioritize showing labels for high-value points
     const sortedData = [...data].sort((a, b) => b.entryCount - a.entryCount);
     const visibleLabels = new Map<string, { x: number; y: number; visible: boolean }>();
-    const threshold = 1.5; // Minimum distance in data space
 
     sortedData.forEach((point) => {
       let shouldShow = true;
@@ -108,7 +120,7 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
         if (existing.visible) {
           const dx = Math.abs(point.totalYears - existing.x);
           const dy = Math.abs(point.entryCount - existing.y);
-          if (dx < threshold && dy < threshold / 2) {
+          if (dx < xThreshold && dy < yThreshold) {
             shouldShow = false;
             break;
           }
@@ -123,7 +135,7 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
     });
 
     setLabelPositions(visibleLabels);
-  }, [data, xDomain, yDomain]); // Re-calculate when zoom changes
+  }, [data, xDomain, yDomain, dataBounds]); // Re-calculate when zoom changes
 
   // Reset zoom when filter changes
   useEffect(() => {
@@ -180,7 +192,7 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
     setZoomArea(null);
   };
 
-  const handleWheel = (e: React.WheelEvent) => {
+  const handleWheel = (e: WheelEvent<HTMLDivElement>) => {
     e.preventDefault();
     if (!dataBounds) return;
 
