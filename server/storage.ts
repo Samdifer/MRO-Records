@@ -144,7 +144,7 @@ export interface IStorage {
   updateAiPrompt(promptType: "resume" | "training", prompt: Partial<AiPrompt>): Promise<AiPrompt | undefined>;
 
   // Experience Summary operations
-  getExperienceSummary(userId: string): Promise<{ airframeTotalMonths: number; powerplantTotalMonths: number; avionicsTotalMonths: number } | null>;
+  getExperienceSummary(userId: string): Promise<{ airframeCount: number; powerplantCount: number; avionicsCount: number } | null>;
 
   sessionStore: session.SessionStore;
 }
@@ -569,7 +569,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Experience Summary operations
-  async getExperienceSummary(userId: string): Promise<{ airframeTotalMonths: number; powerplantTotalMonths: number; avionicsTotalMonths: number } | null> {
+  async getExperienceSummary(userId: string): Promise<{ airframeCount: number; powerplantCount: number; avionicsCount: number } | null> {
     // Get the active work history form for the user
     const activeForm = await this.getActiveWorkHistoryForm(userId);
     if (!activeForm) {
@@ -583,15 +583,15 @@ export class DatabaseStorage implements IStorage {
       this.getAvionicsExperienceByForm(activeForm.id),
     ]);
 
-    // Sum up the calculated duration months for each category
-    const airframeTotalMonths = airframeEntries.reduce((total, entry) => total + (entry.calculatedDurationMonths || 0), 0);
-    const powerplantTotalMonths = powerplantEntries.reduce((total, entry) => total + (entry.calculatedDurationMonths || 0), 0);
-    const avionicsTotalMonths = avionicsEntries.reduce((total, entry) => total + (entry.calculatedDurationMonths || 0), 0);
+    // Count the number of entries for each category
+    const airframeCount = airframeEntries.length;
+    const powerplantCount = powerplantEntries.length;
+    const avionicsCount = avionicsEntries.length;
 
     return {
-      airframeTotalMonths,
-      powerplantTotalMonths,
-      avionicsTotalMonths,
+      airframeCount,
+      powerplantCount,
+      avionicsCount,
     };
   }
 }

@@ -1,12 +1,11 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, Plane, Cog, Radio } from "lucide-react";
-import { formatDuration } from "@/lib/durationUtils";
 
 interface ExperienceSummary {
-  airframeTotalMonths: number;
-  powerplantTotalMonths: number;
-  avionicsTotalMonths: number;
+  airframeCount: number;
+  powerplantCount: number;
+  avionicsCount: number;
 }
 
 export function ExperienceSummaryCards() {
@@ -28,9 +27,9 @@ export function ExperienceSummaryCards() {
     );
   }
 
-  const airframeTime = summary ? formatDuration(summary.airframeTotalMonths) : "0 months";
-  const powerplantTime = summary ? formatDuration(summary.powerplantTotalMonths) : "0 months";
-  const avionicsTime = summary ? formatDuration(summary.avionicsTotalMonths) : "0 months";
+  const airframeCount = summary?.airframeCount ?? 0;
+  const powerplantCount = summary?.powerplantCount ?? 0;
+  const avionicsCount = summary?.avionicsCount ?? 0;
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -40,15 +39,15 @@ export function ExperienceSummaryCards() {
             <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
               <Plane className="h-5 w-5 text-primary" />
             </div>
-            Airframe Experience
+            Airframe Aircraft
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-3xl font-medium" data-testid="text-airframe-duration">
-            {airframeTime}
+          <p className="text-3xl font-medium" data-testid="text-airframe-count">
+            {airframeCount}
           </p>
           <p className="text-sm text-muted-foreground mt-1">
-            Total aircraft structure experience
+            {airframeCount === 1 ? 'Aircraft entry' : 'Aircraft entries'}
           </p>
         </CardContent>
       </Card>
@@ -63,11 +62,11 @@ export function ExperienceSummaryCards() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-3xl font-medium" data-testid="text-powerplant-duration">
-            {powerplantTime}
+          <p className="text-3xl font-medium" data-testid="text-powerplant-count">
+            {powerplantCount}
           </p>
           <p className="text-sm text-muted-foreground mt-1">
-            Total engine maintenance experience
+            {powerplantCount === 1 ? 'Engine entry' : 'Engine entries'}
           </p>
         </CardContent>
       </Card>
@@ -82,11 +81,11 @@ export function ExperienceSummaryCards() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-3xl font-medium" data-testid="text-avionics-duration">
-            {avionicsTime}
+          <p className="text-3xl font-medium" data-testid="text-avionics-count">
+            {avionicsCount}
           </p>
           <p className="text-sm text-muted-foreground mt-1">
-            Total avionics systems experience
+            {avionicsCount === 1 ? 'Avionics entry' : 'Avionics entries'}
           </p>
         </CardContent>
       </Card>

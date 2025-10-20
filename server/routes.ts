@@ -1495,9 +1495,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (!summary) {
         return res.json({
-          airframeTotalMonths: 0,
-          powerplantTotalMonths: 0,
-          avionicsTotalMonths: 0,
+          airframeCount: 0,
+          powerplantCount: 0,
+          avionicsCount: 0,
         });
       }
       
