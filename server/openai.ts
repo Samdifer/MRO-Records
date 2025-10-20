@@ -224,8 +224,8 @@ Respond with a JSON object in this exact format:
     {
       "name": "string",
       "issuer": "string",
-      "issueDate": "string",
-      "expiryDate": "string (optional)",
+      "issueDate": "string (YYYY-MM-DD or YYYY-MM format - never leave blank if month/year are available)",
+      "expiryDate": "string (YYYY-MM-DD or YYYY-MM format - optional)",
       "certificateNumber": "string (optional)"
     }
   ],
@@ -234,7 +234,7 @@ Respond with a JSON object in this exact format:
       "institution": "string",
       "degree": "string",
       "fieldOfStudy": "string",
-      "graduationDate": "string"
+      "graduationDate": "string (YYYY-MM-DD or YYYY-MM format - never leave blank if month/year are available)"
     }
   ],
   "skills": ["string array of technical skills"]
