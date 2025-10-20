@@ -150,7 +150,7 @@ export function AppHeader() {
       type: "dropdown",
       items: [
         { path: "/dashboard", icon: BarChart3, label: "Personal Dashboard" },
-        ...(isRealAdmin ? [{ path: "/team", icon: Users, label: "Team Dashboard" }] : []),
+        { path: "/team", icon: Users, label: "Team Dashboard" },
       ],
     },
     ...(isRealAdmin ? [{ path: "/admin", icon: Settings, label: "Admin", type: "link" as const }] : []),
