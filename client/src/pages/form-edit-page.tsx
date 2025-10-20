@@ -481,6 +481,23 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
                 />
               </div>
             </div>
+
+            <div className="flex items-center space-x-2 pt-4 border-t">
+              <Checkbox
+                id={`count-aviation-${entry.id}`}
+                checked={effectiveEntry.countAsAviationExperience ?? true}
+                onCheckedChange={(checked) => 
+                  debouncedSave(entry.id, { countAsAviationExperience: checked === true })
+                }
+                data-testid={`checkbox-aviation-exp-${entry.id}`}
+              />
+              <Label 
+                htmlFor={`count-aviation-${entry.id}`}
+                className="text-sm font-normal cursor-pointer"
+              >
+                Count experience as aviation experience
+              </Label>
+            </div>
           </div>
         );
       })}

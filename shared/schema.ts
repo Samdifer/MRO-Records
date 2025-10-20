@@ -154,6 +154,7 @@ export const employmentEntries = pgTable("employment_entries", {
   endDate: text("end_date"),
   responsibilities: text("responsibilities"),
   isFullTime: boolean("is_full_time").default(false),
+  countAsAviationExperience: boolean("count_as_aviation_experience").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

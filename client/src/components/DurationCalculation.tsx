@@ -97,7 +97,8 @@ export function DurationCalculation({
 
       localSelectedIds.forEach((employmentId) => {
         const employment = employmentEntriesRef.current.find((e) => e.id === employmentId);
-        if (employment) {
+        // Only count employment entries that are marked to count as aviation experience
+        if (employment && (employment.countAsAviationExperience ?? true)) {
           totalMonths += calculateDurationInMonths(employment.startDate, employment.endDate);
         }
       });
@@ -148,7 +149,8 @@ export function DurationCalculation({
     }
     localSelectedIds.forEach((employmentId) => {
       const employment = employmentEntries.find((e) => e.id === employmentId);
-      if (employment) {
+      // Only count employment entries that are marked to count as aviation experience
+      if (employment && (employment.countAsAviationExperience ?? true)) {
         totalMonths += calculateDurationInMonths(employment.startDate, employment.endDate);
       }
     });
@@ -191,20 +193,25 @@ export function DurationCalculation({
 
         {hasEmploymentHistory && employmentEntries.map((employment) => {
           const duration = calculateDurationInMonths(employment.startDate, employment.endDate);
+          const countsAsAviation = employment.countAsAviationExperience ?? true;
           return (
             <div key={employment.id} className="flex items-center space-x-2">
               <Checkbox
                 id={`employment-${employment.id}`}
                 checked={localSelectedIds.includes(employment.id)}
                 onCheckedChange={(checked) => handleEmploymentToggle(employment.id, checked as boolean)}
-                disabled={localUseManual}
+                disabled={localUseManual || !countsAsAviation}
                 data-testid={`checkbox-employment-${employment.id}`}
               />
               <div className="flex-1 flex items-center gap-2">
-                <Label htmlFor={`employment-${employment.id}`} className="cursor-pointer text-sm font-normal">
+                <Label 
+                  htmlFor={`employment-${employment.id}`} 
+                  className={`cursor-pointer text-sm font-normal ${!countsAsAviation ? 'line-through text-muted-foreground' : ''}`}
+                >
                   {employment.companyName || "Unnamed Company"}
+                  {!countsAsAviation && <span className="ml-1 text-xs">(excluded from aviation experience)</span>}
                 </Label>
-                <span className="text-xs text-muted-foreground whitespace-nowrap">
+                <span className={`text-xs text-muted-foreground whitespace-nowrap ${!countsAsAviation ? 'line-through' : ''}`}>
                   ({formatDuration(duration)})
                 </span>
               </div>
