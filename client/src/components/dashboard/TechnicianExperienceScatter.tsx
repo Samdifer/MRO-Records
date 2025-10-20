@@ -254,7 +254,7 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
     e.preventDefault();
     if (!dataBounds) return;
 
-    const zoomFactor = e.deltaY > 0 ? 1.1 : 0.9;
+    const zoomFactor = e.deltaY > 0 ? 1.05 : 0.95;
     
     // Get current domain or use data bounds
     const currentXMin = xDomain[0] === "auto" ? dataBounds.xMin : Number(xDomain[0]);
@@ -285,7 +285,7 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
 
   const handleZoomIn = () => {
     if (!dataBounds) return;
-    const zoomFactor = 0.8;
+    const zoomFactor = 0.9;
     
     const currentXMin = xDomain[0] === "auto" ? dataBounds.xMin : Number(xDomain[0]);
     const currentXMax = xDomain[1] === "auto" ? dataBounds.xMax : Number(xDomain[1]);
@@ -309,7 +309,7 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
 
   const handleZoomOut = () => {
     if (!dataBounds) return;
-    const zoomFactor = 1.25;
+    const zoomFactor = 1.125;
     
     const currentXMin = xDomain[0] === "auto" ? dataBounds.xMin : Number(xDomain[0]);
     const currentXMax = xDomain[1] === "auto" ? dataBounds.xMax : Number(xDomain[1]);
