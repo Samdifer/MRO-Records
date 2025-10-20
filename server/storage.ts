@@ -49,6 +49,7 @@ import {
   userChecklistCompletions,
   processingQueue,
   emailVerifications,
+  passwordResetTokens,
   aiPrompts
 } from "@shared/schema";
 import { eq, desc, and, sql, lt } from "drizzle-orm";
@@ -129,6 +130,12 @@ export interface IStorage {
   getEmailVerification(email: string, code: string): Promise<EmailVerification | undefined>;
   markEmailAsVerified(userId: string): Promise<void>;
   cleanupExpiredVerifications(): Promise<void>;
+
+  // Password Reset Token operations
+  createPasswordResetToken(userId: string, token: string, expiresAt: Date): Promise<void>;
+  getPasswordResetToken(token: string): Promise<{ id: string; userId: string; token: string; expiresAt: Date; createdAt: Date } | undefined>;
+  deletePasswordResetToken(token: string): Promise<void>;
+  deleteExpiredResetTokens(): Promise<void>;
 
   // AI Prompt operations
   getAiPrompt(promptType: "resume" | "training"): Promise<AiPrompt | undefined>;
@@ -508,6 +515,33 @@ export class DatabaseStorage implements IStorage {
           lt(emailVerifications.expiresAt, sql`NOW()`)
         )
       );
+  }
+
+  // Password Reset Token operations
+  async createPasswordResetToken(userId: string, token: string, expiresAt: Date): Promise<void> {
+    await db.insert(passwordResetTokens).values({
+      userId,
+      token,
+      expiresAt,
+    });
+  }
+
+  async getPasswordResetToken(token: string): Promise<{ id: string; userId: string; token: string; expiresAt: Date; createdAt: Date } | undefined> {
+    const result = await db.select()
+      .from(passwordResetTokens)
+      .where(eq(passwordResetTokens.token, token))
+      .limit(1);
+    return result[0];
+  }
+
+  async deletePasswordResetToken(token: string): Promise<void> {
+    await db.delete(passwordResetTokens)
+      .where(eq(passwordResetTokens.token, token));
+  }
+
+  async deleteExpiredResetTokens(): Promise<void> {
+    await db.delete(passwordResetTokens)
+      .where(lt(passwordResetTokens.expiresAt, sql`NOW()`));
   }
 
   // AI Prompt operations
