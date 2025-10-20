@@ -989,7 +989,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/checklists", isAuthenticated, async (req, res, next) => {
     try {
-      const tabs = await storage.getAllChecklistTabs();
+      const checklistType = req.query.checklistType as string | undefined;
+      const allTabs = await storage.getAllChecklistTabs();
+      
+      // Filter tabs by checklistType if provided
+      const tabs = checklistType 
+        ? allTabs.filter(tab => tab.checklistType === checklistType)
+        : allTabs;
+      
       const completions = await storage.getUserChecklistCompletions((req as any).effectiveUser.id);
       
       const result = [];
@@ -1005,6 +1012,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
               ...item,
               completed: completion?.completed || false,
               completedAt: completion?.completedAt,
+              completedByUserId: completion?.completedByUserId,
+              recurrentTrainingDue: completion?.recurrentTrainingDue,
             };
           });
           sectionsWithItems.push({
