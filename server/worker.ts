@@ -412,6 +412,26 @@ async function processResumeTask(task: any) {
       }
     }
 
+    // Validate that meaningful data was actually transferred to the work history form
+    const employmentCount = extractedData.employmentHistory?.length || 0;
+    const aircraftCount = extractedData.aircraftExperience?.length || 0;
+    const hasPersonalInfo = !!(extractedData.personalInfo?.fullName || extractedData.personalInfo?.email);
+    
+    // Check if ANY meaningful data was extracted
+    const hasAnyData = employmentCount > 0 || aircraftCount > 0 || hasPersonalInfo;
+    
+    if (!hasAnyData) {
+      throw new Error('No usable data was extracted from the document. The file may be blank, corrupted, or not contain resume information. Please verify your file contains actual resume content and try again.');
+    }
+    
+    // Log what was successfully extracted
+    const extractedSummary = [];
+    if (hasPersonalInfo) extractedSummary.push('personal information');
+    if (employmentCount > 0) extractedSummary.push(`${employmentCount} employment entr${employmentCount === 1 ? 'y' : 'ies'}`);
+    if (aircraftCount > 0) extractedSummary.push(`${aircraftCount} aircraft experience entr${aircraftCount === 1 ? 'y' : 'ies'}`);
+    
+    console.log(`Successfully extracted: ${extractedSummary.join(', ')}`);
+
     // Update resume upload
     await storage.updateResumeUpload(resumeUpload.id, {
       processingStatus: "completed",
@@ -424,7 +444,7 @@ async function processResumeTask(task: any) {
       progress: 100,
     });
 
-    console.log(`Resume task ${task.id} completed successfully with ${extractedData.employmentHistory.length} employment entries and ${extractedData.aircraftExperience?.length || 0} aircraft experience entries`);
+    console.log(`Resume task ${task.id} completed successfully with ${employmentCount} employment entries and ${aircraftCount} aircraft experience entries`);
   } catch (error: any) {
     await storage.updateResumeUpload(resumeUpload.id, {
       processingStatus: "failed",
