@@ -16,7 +16,8 @@ import {
   X,
   ChevronDown,
   FolderOpen,
-  Key
+  Key,
+  MapPin
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import {
@@ -169,7 +170,7 @@ export function AppHeader() {
           </div>
         </div>
 
-        <nav className="hidden md:flex items-center gap-1 ml-6 flex-1">
+        <nav className="hidden md:flex items-center gap-1 ml-6 flex-1" data-tour-id="navigation">
           {navItems.map((item, index) => {
             const Icon = item.icon;
             
@@ -350,6 +351,17 @@ export function AppHeader() {
                   >
                     <Key className="mr-2 h-4 w-4" />
                     Password Management
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      const event = new CustomEvent('start-product-tour');
+                      window.dispatchEvent(event);
+                    }}
+                    className="cursor-pointer"
+                    data-testid="menu-item-tour"
+                  >
+                    <MapPin className="mr-2 h-4 w-4" />
+                    Product Tour
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem

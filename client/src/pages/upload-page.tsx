@@ -362,7 +362,7 @@ export default function UploadPage() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card data-tour-id="upload-section">
             <CardHeader>
               <CardTitle>Upload File</CardTitle>
               <CardDescription>

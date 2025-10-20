@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/hooks/use-auth";
 import { ProtectedRoute } from "@/lib/protected-route";
 import { ProductTourProvider } from "@/contexts/ProductTourContext";
+import { ProductTour } from "@/components/tour/ProductTour";
 
 import NotFound from "@/pages/not-found";
 import AuthPage from "@/pages/auth-page";
@@ -48,6 +49,7 @@ function App() {
         <AuthProvider>
           <ProductTourProvider>
             <Toaster />
+            <ProductTour />
             <Router />
           </ProductTourProvider>
         </AuthProvider>

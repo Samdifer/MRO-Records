@@ -188,6 +188,16 @@ export function ProductTourProvider({ children }: { children: ReactNode }) {
     }
   }, [user, isActive, startTour]);
 
+  // Listen for manual tour start from menu
+  useEffect(() => {
+    const handleStartTour = () => {
+      startTour();
+    };
+
+    window.addEventListener('start-product-tour', handleStartTour);
+    return () => window.removeEventListener('start-product-tour', handleStartTour);
+  }, [startTour]);
+
   return (
     <ProductTourContext.Provider
       value={{
