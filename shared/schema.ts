@@ -76,6 +76,15 @@ export const emailVerifications = pgTable("email_verifications", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+// Password reset tokens table
+export const passwordResetTokens = pgTable("password_reset_tokens", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  token: text("token").notNull().unique(),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 // Work history forms (KA-310/TR-1005)
 export const workHistoryForms = pgTable("work_history_forms", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
