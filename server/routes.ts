@@ -4,6 +4,7 @@ import { setupAuth, isAuthenticated, isAdmin, hashPassword, setEffectiveUser } f
 import { storage } from "./storage";
 import { objectStorage } from "./objectStorage";
 import { extractTextFromPDF, findMatchingUser } from "./documentProcessor";
+import { detectFileType, hasFileTypeMismatch, normalizeMimeType } from "./fileTypeDetector";
 import { extractResumeData, mapTrainingDocument } from "./openai";
 import multer from "multer";
 import { z } from "zod";
@@ -527,14 +528,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { objectPath, filename, fileSize, mimeType, documentType } = req.body;
 
+      // Download file to detect actual file type from content
+      let detectedMimeType = mimeType;
+      let fileTypeMismatch = false;
+      let mismatchMessage = '';
+      
+      try {
+        const buffer = await objectStorage.getFile(objectPath);
+        const detection = await detectFileType(buffer);
+        
+        // Get file extension from filename
+        const fileExtension = filename.toLowerCase().split('.').pop() || '';
+        
+        // Check for file type mismatch
+        const mismatchCheck = hasFileTypeMismatch(fileExtension, detection.detectedMimeType);
+        if (mismatchCheck.mismatch) {
+          fileTypeMismatch = true;
+          mismatchMessage = mismatchCheck.message || 'File type mismatch detected';
+          console.warn(`File type mismatch for ${filename}: ${mismatchMessage}`);
+        }
+        
+        // Use detected MIME type for processing (normalized for .docx)
+        detectedMimeType = normalizeMimeType(detection.detectedMimeType, filename);
+        console.log(`File ${filename}: claimed type=${mimeType}, detected type=${detectedMimeType}, confidence=${detection.confidence}`);
+        
+        // If there's a mismatch, reject the upload
+        if (fileTypeMismatch) {
+          // Delete the uploaded file from storage
+          await objectStorage.deleteFile(objectPath);
+          return res.status(400).json({ 
+            error: 'File type mismatch', 
+            message: mismatchMessage 
+          });
+        }
+      } catch (detectionError: any) {
+        console.error('File type detection failed:', detectionError);
+        // Continue with claimed MIME type if detection fails
+        console.warn(`Using claimed MIME type ${mimeType} for ${filename} due to detection failure`);
+      }
+
       if (documentType === "resume") {
-        // Create resume upload record
+        // Create resume upload record with detected MIME type
         const upload = await storage.createResumeUpload({
           userId: (req as any).effectiveUser.id,
           filename,
           fileUrl: objectPath,
           fileSize,
-          mimeType,
+          mimeType: detectedMimeType,
           processingStatus: "queued",
         });
 
@@ -549,13 +589,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         res.status(201).json(upload);
       } else if (documentType === "training") {
-        // Create training upload record
+        // Create training upload record with detected MIME type
         const upload = await storage.createTrainingUpload({
           userId: (req as any).effectiveUser.id,
           filename,
           fileUrl: objectPath,
           fileSize,
-          mimeType,
+          mimeType: detectedMimeType,
           processingStatus: "queued",
         });
 

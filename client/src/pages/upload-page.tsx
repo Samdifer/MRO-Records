@@ -153,8 +153,31 @@ export default function UploadPage() {
         setUploadProgress(100);
         setUploadStatus("success");
         return result;
-      } catch (error) {
+      } catch (error: any) {
         setUploadStatus("error");
+        
+        // Check if this is a file type mismatch error
+        if (error.message && error.message.includes('File type mismatch')) {
+          // Extract the detailed message from the error
+          try {
+            const errorData = JSON.parse(error.message.split('400: ')[1] || '{}');
+            if (errorData.message) {
+              setErrorMessage({
+                title: "File Type Mismatch",
+                description: errorData.message
+              });
+              setShowErrorDialog(true);
+            }
+          } catch (parseError) {
+            // Fallback if parsing fails
+            setErrorMessage({
+              title: "File Type Mismatch",
+              description: "The uploaded file's actual content doesn't match its file extension. Please ensure the file has the correct extension or re-save it in the proper format."
+            });
+            setShowErrorDialog(true);
+          }
+        }
+        
         throw error;
       } finally {
         setUploading(false);
@@ -172,11 +195,14 @@ export default function UploadPage() {
       }, 3000);
     },
     onError: (error: any) => {
-      toast({
-        title: "Upload failed",
-        description: error.message || "Failed to upload document",
-        variant: "destructive",
-      });
+      // Only show toast if we didn't already show the error dialog
+      if (!error.message || !error.message.includes('File type mismatch')) {
+        toast({
+          title: "Upload failed",
+          description: error.message || "Failed to upload document",
+          variant: "destructive",
+        });
+      }
       setTimeout(() => {
         setUploadStatus("idle");
         setUploadProgress(0);
