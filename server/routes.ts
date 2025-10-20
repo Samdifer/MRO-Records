@@ -108,6 +108,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ===== Onboarding Preferences Routes =====
+  
+  app.patch("/api/user/onboarding", isAuthenticated, async (req, res, next) => {
+    try {
+      const schema = z.object({
+        onboardingCompleted: z.boolean().optional(),
+        skipOnboardingTour: z.boolean().optional(),
+      });
+      
+      const validated = schema.parse(req.body);
+      const updated = await storage.updateUser(req.user!.id, validated);
+      
+      if (!updated) {
+        return res.status(404).send("User not found");
+      }
+      
+      res.json(updated);
+    } catch (error) {
+      next(error);
+    }
+  });
+
   // ===== Employment Entry Routes =====
 
   app.get("/api/employment-entries/:formId", isAuthenticated, async (req, res, next) => {
