@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useProductTour } from "@/contexts/ProductTourContext";
 import { TourModal } from "./TourModal";
@@ -19,56 +19,49 @@ export function ProductTour() {
 
   const [location] = useLocation();
   const navigationTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const processedStepRef = useRef<number | null>(null);
+  const [showNavigationOverlay, setShowNavigationOverlay] = useState(false);
 
   // Handle navigation step auto-advance
   // MUST be before any conditional returns (Rules of Hooks)
   useEffect(() => {
     // Only process navigation steps
     if (!isActive || !currentStepData || currentStepData.type !== "navigation") {
-      return;
-    }
-
-    // Prevent processing the same step multiple times
-    if (processedStepRef.current === currentStep) {
+      setShowNavigationOverlay(false);
       return;
     }
 
     // Check if we're on the correct page
     const targetPage = currentStepData.page;
     if (targetPage && location !== targetPage) {
+      setShowNavigationOverlay(false);
       return;
     }
 
-    // Mark this step as processed
-    processedStepRef.current = currentStep;
-
-    // Clear any existing timer
+    // Use timer presence as guard - if timer already scheduled, don't schedule another
     if (navigationTimerRef.current) {
-      clearTimeout(navigationTimerRef.current);
+      return;
     }
 
-    // Auto-advance after a brief moment to let the page transition complete
-    navigationTimerRef.current = setTimeout(() => {
-      nextStep();
-    }, 300);
+    // Show overlay to block clicks during settle period
+    setShowNavigationOverlay(true);
 
-    // Cleanup function
+    // Auto-advance after a brief moment to let the page transition complete
+    // Increased from 300ms to 500ms to ensure page fully settles
+    navigationTimerRef.current = setTimeout(() => {
+      setShowNavigationOverlay(false);
+      nextStep();
+      navigationTimerRef.current = null;
+    }, 500);
+
+    // Cleanup function - clears timer if dependencies change
     return () => {
       if (navigationTimerRef.current) {
         clearTimeout(navigationTimerRef.current);
         navigationTimerRef.current = null;
+        setShowNavigationOverlay(false);
       }
     };
   }, [isActive, currentStep, currentStepData, location, nextStep]);
-
-  // Reset processed step when step changes
-  // MUST be before any conditional returns (Rules of Hooks)
-  useEffect(() => {
-    if (!currentStepData || currentStepData.type !== "navigation") {
-      processedStepRef.current = null;
-    }
-  }, [currentStep, currentStepData]);
 
   // NOW we can do conditional returns after all hooks are called
   if (!isActive || !currentStepData) return null;
@@ -119,10 +112,24 @@ export function ProductTour() {
     );
   }
 
-  // Navigation steps automatically advance via useEffect above
-  // We just show nothing while waiting for the navigation to complete
-  if (currentStepData.type === "navigation") {
-    return null;
+  // Navigation steps show a brief overlay to prevent accidental clicks
+  // Only show when overlay state is active
+  if (showNavigationOverlay) {
+    return (
+      <div 
+        className="fixed inset-0 z-[9999] flex items-center justify-center bg-background/10 backdrop-blur-[1px]"
+        data-testid="tour-navigation-overlay"
+      >
+        <div className="bg-background/95 border shadow-lg rounded-lg px-6 py-4">
+          <p className="text-sm font-medium text-foreground">
+            {currentStepData.title}
+          </p>
+          <p className="text-xs text-muted-foreground mt-1">
+            Continuing tour...
+          </p>
+        </div>
+      </div>
+    );
   }
 
   return null;

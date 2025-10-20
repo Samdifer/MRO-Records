@@ -1,0 +1,25 @@
+I'm attaching a document called the Maintenance P&P Checklist. This is a checklist that summarizes the table of contents of our Maintenance Policies and Procedures Manual. This checklist has different sections for each chapter and then under each of those sections, there is a table with 4 content:
+The number
+The date and revision of the entry
+The initials of the individual reading
+The date that the item was reviewed
+This is a template that should be recreated as closely as possible with the design standards of this app and will support the spreadsheet submission of information.
+
+Additionally, an admin user may add additional sections and also may edit each of the items in this form, whereas the user may only do view-only, except for where they can mark in checkboxes their initials, saying that they have read and understood each of the entries individually. When they do so, the checkbox will be complete and their initials will be placed in the checkbox, and the date that they have read and reviewed these entries will be recorded. This will be information that is stored for each individual user.
+
+The intention is to create a modifiable checklist that individuals can attest to having read and understood each of these entries, and that updates with a total percentage of items read at the top. If there are items still to be reviewed, then they will have an indication at the top of the form that not all items are reviewed in red. And then when all things are caught up to date, there'll be a green message that says "All Items are Up-To-Date and Reviewed." 
+
+All of this data will then summarize to an additional dashboard available to the admin that summarizes the percentage complete of items reviewed for the maintenance policies and procedures manual and provides a list of every user in the system in a table to easily compare which users have completed their review of the policies and procedures manual. 
+
+
+
+
+Please create a plan for building the following: I'm creating an onboarding checklist for individual employees. These items will be only able to be completed by the admin, but will show on the individual user's profile. This will consist of a list that looks extremely similar to the checklist and format that I am providing in this Excel spreadsheet and screenshots. We will be building a table with various sections that are itemized. Under each section, there is an item number column, a content column, a complete checkbox item column, and a date completed column. Underneath the section box will be an "Add New Entry" button that adds another entry underneath that section, and there'll be an "Add New Section" button. These editable items are only for admin, but their results will be saved across all users for the format and layout. However, the individuals who are completing the checkboxes will have their individual user data stored there. At the top of the form will be a percentage of completion for all of the checkbox items in this spreadsheet. As they are checked off, the checkbox will turn green, and the date completed will fill with the date of when this item was completed. 
+
+
+
+The next similar section you will create is a tab for repair station manual review or repair station documentation review. I have an Excel spreadsheet as well as screenshots for this item. You will create this in the same format as the above items with multiple sections as well as the ability to add new entries to each section. These will be something that the user can check off as far as when they have completed an item. Admin will be able to check off and show when a user completed an item. When the admin checks that box it will generate a date that is the time that the item was completed, and then the next column will contain a +12 month calculation showing the date that the recurrent training is due.
+
+This entire table will be consistent of an item column, a contents column, a revision number column, a date column, a completion column, check boxes, a date completed column, and then a next recurrent training due column. 
+
+At the top of this tab, you'll also see a "% Completed" in the repair station documentation review. This will also summarize into a table for the admin to view all users to see the status and percentage complete of their repair station manual document review. 
