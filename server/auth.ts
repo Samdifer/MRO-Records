@@ -29,7 +29,7 @@ export async function hashPassword(password: string) {
   return `${buf.toString("hex")}.${salt}`;
 }
 
-async function comparePasswords(supplied: string, stored: string) {
+export async function comparePasswords(supplied: string, stored: string) {
   const [hashed, salt] = stored.split(".");
   const hashedBuf = Buffer.from(hashed, "hex");
   const suppliedBuf = (await scryptAsync(supplied, salt, 64)) as Buffer;
@@ -91,6 +91,15 @@ export function setupAuth(app: Express) {
       const existingEmail = await storage.getUserByEmail(req.body.email);
       if (existingEmail) {
         return res.status(400).send("Email already exists");
+      }
+
+      // Validate email domain
+      const email = req.body.email.toLowerCase();
+      const allowedDomains = ['@elevate-mro.com', '@elevatejet.com', '@eag.aero'];
+      const isAllowedDomain = allowedDomains.some(domain => email.endsWith(domain));
+      
+      if (!isAllowedDomain) {
+        return res.status(400).send("Registration is limited to Elevate MRO, Elevate Jet, and EAG Aero email addresses.");
       }
 
       // Create unverified user
@@ -168,16 +177,31 @@ export function setupAuth(app: Express) {
     }
   });
 
-  app.post("/api/login", passport.authenticate("local"), async (req, res) => {
-    // Check if email is verified
-    const user = req.user as User;
-    if (!user.emailVerified) {
-      return res.status(403).json({
-        error: "Email not verified",
-        message: "Please verify your email address before logging in. Check your inbox for the verification code."
+  app.post("/api/login", (req, res, next) => {
+    passport.authenticate("local", (err: any, user: any, info: any) => {
+      if (err) {
+        return next(err);
+      }
+      if (!user) {
+        return res.status(401).send("Incorrect username or password");
+      }
+      
+      req.logIn(user, async (err) => {
+        if (err) {
+          return next(err);
+        }
+        
+        // Check if email is verified
+        if (!user.emailVerified) {
+          return res.status(403).json({
+            error: "Email not verified",
+            message: "Please verify your email address before logging in. Check your inbox for the verification code."
+          });
+        }
+        
+        res.status(200).json(user);
       });
-    }
-    res.status(200).json(req.user);
+    })(req, res, next);
   });
 
   app.post("/api/logout", (req, res, next) => {
@@ -185,6 +209,43 @@ export function setupAuth(app: Express) {
       if (err) return next(err);
       res.sendStatus(200);
     });
+  });
+
+  // User password change endpoint
+  app.post("/api/change-password", isAuthenticated, async (req, res, next) => {
+    try {
+      const { currentPassword, newPassword } = req.body;
+      
+      if (!currentPassword || !newPassword) {
+        return res.status(400).send("Current password and new password are required");
+      }
+      
+      if (newPassword.length < 8) {
+        return res.status(400).send("New password must be at least 8 characters long");
+      }
+      
+      // Get the full user record with password
+      const userId = req.user!.id;
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).send("User not found");
+      }
+      
+      // Verify current password
+      const isValidPassword = await comparePasswords(currentPassword, user.password);
+      if (!isValidPassword) {
+        return res.status(401).send("Current password is incorrect");
+      }
+      
+      // Hash new password and update
+      const hashedNewPassword = await hashPassword(newPassword);
+      await storage.updateUser(userId, { password: hashedNewPassword });
+      
+      res.status(200).json({ message: "Password changed successfully" });
+    } catch (error) {
+      next(error);
+    }
   });
 
   app.get("/api/user", async (req, res) => {
@@ -244,6 +305,36 @@ export function setupAuth(app: Express) {
         if (err) return next(err);
         res.json(req.user);
       });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Admin password reset endpoint
+  app.post("/api/admin/reset-password/:userId", isAdmin, async (req, res, next) => {
+    try {
+      const { newPassword } = req.body;
+      const { userId } = req.params;
+      
+      if (!newPassword) {
+        return res.status(400).send("New password is required");
+      }
+      
+      if (newPassword.length < 8) {
+        return res.status(400).send("New password must be at least 8 characters long");
+      }
+      
+      // Check if user exists
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).send("User not found");
+      }
+      
+      // Hash new password and update (admin override - no current password check)
+      const hashedNewPassword = await hashPassword(newPassword);
+      await storage.updateUser(userId, { password: hashedNewPassword });
+      
+      res.status(200).json({ message: "Password reset successfully" });
     } catch (error) {
       next(error);
     }

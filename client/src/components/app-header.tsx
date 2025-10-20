@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +15,8 @@ import {
   UserCog,
   X,
   ChevronDown,
-  FolderOpen
+  FolderOpen,
+  Key
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import {
@@ -36,10 +38,12 @@ import {
 import { useQuery, useMutation } from "@tanstack/react-query";
 import type { User } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { PasswordChangeDialog } from "@/components/PasswordChangeDialog";
 
 export function AppHeader() {
   const { user, logoutMutation } = useAuth();
   const [location, setLocation] = useLocation();
+  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
 
   const getInitials = (name: string) => {
     return name
@@ -340,6 +344,15 @@ export function AppHeader() {
                     </>
                   )}
                   <DropdownMenuItem
+                    onClick={() => setPasswordDialogOpen(true)}
+                    className="cursor-pointer"
+                    data-testid="menu-item-password"
+                  >
+                    <Key className="mr-2 h-4 w-4" />
+                    Password Management
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
                     onClick={() => logoutMutation.mutate()}
                     className="text-destructive focus:text-destructive cursor-pointer"
                     data-testid="menu-item-logout"
@@ -402,6 +415,12 @@ export function AppHeader() {
           })}
         </nav>
       </div>
+
+      {/* Password Change Dialog */}
+      <PasswordChangeDialog 
+        open={passwordDialogOpen} 
+        onOpenChange={setPasswordDialogOpen} 
+      />
     </header>
   );
 }

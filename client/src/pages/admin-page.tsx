@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { AppHeader } from "@/components/app-header";
 import { BulkUserUpload } from "@/components/bulk-user-upload";
+import { AdminPasswordResetDialog } from "@/components/AdminPasswordResetDialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -49,7 +50,8 @@ import {
   Pencil,
   Trash2,
   Shield,
-  User as UserIcon
+  User as UserIcon,
+  Key
 } from "lucide-react";
 import { useLocation } from "wouter";
 
@@ -273,6 +275,7 @@ export default function AdminPage() {
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [bulkUploadOpen, setBulkUploadOpen] = useState(false);
+  const [passwordResetDialogOpen, setPasswordResetDialogOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   
   const [formData, setFormData] = useState({
@@ -608,6 +611,17 @@ export default function AdminPage() {
                                     data-testid={`button-edit-user-${u.id}`}
                                   >
                                     <Pencil className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => {
+                                      setSelectedUser(u);
+                                      setPasswordResetDialogOpen(true);
+                                    }}
+                                    data-testid={`button-reset-password-${u.id}`}
+                                  >
+                                    <Key className="h-4 w-4" />
                                   </Button>
                                   <Button
                                     variant="ghost"
@@ -1052,6 +1066,14 @@ export default function AdminPage() {
         onSuccess={async () => {
           await queryClient.refetchQueries({ queryKey: ["/api/admin/users"] });
         }}
+      />
+
+      {/* Admin Password Reset Dialog */}
+      <AdminPasswordResetDialog
+        open={passwordResetDialogOpen}
+        onOpenChange={setPasswordResetDialogOpen}
+        userId={selectedUser?.id || null}
+        userName={selectedUser?.fullName || null}
       />
     </div>
   );
