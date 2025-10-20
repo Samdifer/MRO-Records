@@ -8,10 +8,20 @@ const CLEANUP_INTERVAL = 600000; // 10 minutes
 let isProcessing = false;
 
 /**
- * Normalize date to YYYY-MM-DD format for HTML date inputs
- * Converts YYYY-MM to YYYY-MM-01 (first day of month)
- * Leaves YYYY-MM-DD as-is
- * Returns undefined for invalid dates
+ * Normalize date to YYYY-MM-DD format for HTML date inputs and database storage
+ * 
+ * This function handles partial dates from resume scanning where only month and year are provided.
+ * When a resume lists employment dates as "June 2020" instead of a specific day, the AI extraction
+ * returns YYYY-MM format, and this function automatically assigns the first day of that month.
+ * 
+ * Conversion rules:
+ * - YYYY-MM-DD format: Returned as-is (e.g., "2020-06-15" → "2020-06-15")
+ * - YYYY-MM format: First day of month is assigned (e.g., "2020-06" → "2020-06-01")
+ * - Other parseable formats: Converted to YYYY-MM-DD
+ * - Invalid/unparseable dates: Returns undefined
+ * 
+ * This ensures that employment history forms can be properly filled even when resumes
+ * only provide partial date information.
  */
 function normalizeDateForStorage(dateStr: string | undefined): string | undefined {
   if (!dateStr) return undefined;
@@ -24,7 +34,8 @@ function normalizeDateForStorage(dateStr: string | undefined): string | undefine
     return trimmed;
   }
   
-  // If in YYYY-MM format, add -01 for first day of month
+  // If in YYYY-MM format (partial date with month and year only),
+  // automatically assign the first day of the month
   if (/^\d{4}-\d{2}$/.test(trimmed)) {
     return `${trimmed}-01`;
   }
