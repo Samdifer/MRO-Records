@@ -89,8 +89,12 @@ function AircraftExperienceSection({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [apiEndpoint, formId] });
       queryClient.invalidateQueries({ queryKey: ["/api/experience-summary"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/equipment-chart"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/skills-chart"] });
+      queryClient.invalidateQueries({ predicate: (query) => 
+        Array.isArray(query.queryKey) && 
+        typeof query.queryKey[0] === "string" && 
+        (query.queryKey[0].startsWith("/api/dashboard") || 
+         query.queryKey[0].startsWith("/api/team-dashboard"))
+      });
       toast({
         title: "Success",
         description: `${type.charAt(0).toUpperCase() + type.slice(1)} entry created`,
@@ -111,8 +115,12 @@ function AircraftExperienceSection({
         );
       });
       queryClient.invalidateQueries({ queryKey: ["/api/experience-summary"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/equipment-chart"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/skills-chart"] });
+      queryClient.invalidateQueries({ predicate: (query) => 
+        Array.isArray(query.queryKey) && 
+        typeof query.queryKey[0] === "string" && 
+        (query.queryKey[0].startsWith("/api/dashboard") || 
+         query.queryKey[0].startsWith("/api/team-dashboard"))
+      });
       // Don't clear local state - let it persist for smooth typing
       setSaveStatus((prev) => ({ ...prev, [variables.id]: "saved" }));
       setTimeout(() => {
@@ -128,8 +136,12 @@ function AircraftExperienceSection({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [apiEndpoint, formId] });
       queryClient.invalidateQueries({ queryKey: ["/api/experience-summary"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/equipment-chart"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/skills-chart"] });
+      queryClient.invalidateQueries({ predicate: (query) => 
+        Array.isArray(query.queryKey) && 
+        typeof query.queryKey[0] === "string" && 
+        (query.queryKey[0].startsWith("/api/dashboard") || 
+         query.queryKey[0].startsWith("/api/team-dashboard"))
+      });
       toast({
         title: "Success",
         description: `${type.charAt(0).toUpperCase() + type.slice(1)} entry deleted`,
@@ -283,6 +295,13 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/employment-entries", formId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/experience-summary"] });
+      queryClient.invalidateQueries({ predicate: (query) => 
+        Array.isArray(query.queryKey) && 
+        typeof query.queryKey[0] === "string" && 
+        (query.queryKey[0].startsWith("/api/dashboard") || 
+         query.queryKey[0].startsWith("/api/team-dashboard"))
+      });
       toast({
         title: "Success",
         description: "Employment entry created",
@@ -302,6 +321,13 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
           entry.id === updatedEntry.id ? updatedEntry : entry
         );
       });
+      queryClient.invalidateQueries({ queryKey: ["/api/experience-summary"] });
+      queryClient.invalidateQueries({ predicate: (query) => 
+        Array.isArray(query.queryKey) && 
+        typeof query.queryKey[0] === "string" && 
+        (query.queryKey[0].startsWith("/api/dashboard") || 
+         query.queryKey[0].startsWith("/api/team-dashboard"))
+      });
       // Don't clear local state - let it persist for smooth typing
       setSaveStatus((prev) => ({ ...prev, [variables.id]: "saved" }));
       setTimeout(() => {
@@ -316,6 +342,13 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/employment-entries", formId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/experience-summary"] });
+      queryClient.invalidateQueries({ predicate: (query) => 
+        Array.isArray(query.queryKey) && 
+        typeof query.queryKey[0] === "string" && 
+        (query.queryKey[0].startsWith("/api/dashboard") || 
+         query.queryKey[0].startsWith("/api/team-dashboard"))
+      });
       toast({
         title: "Success",
         description: "Employment entry deleted",
