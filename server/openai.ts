@@ -88,7 +88,12 @@ IMPORTANT:
 - ALWAYS extract the person's full name from either the cover letter signature or resume header - this is REQUIRED
 - Do not make assumptions or add information not present in the text
 - If a field is not found, omit it from the response
-- Dates should be in YYYY-MM-DD format or YYYY-MM if only month/year is available
+- CRITICAL DATE FORMATTING:
+  * If a date includes day, month, and year: use YYYY-MM-DD format
+  * If a date only includes month and year (e.g., "June 2020" or "06/2020"): use YYYY-MM format (e.g., "2020-06")
+  * NEVER leave employment dates blank if month and year are available - always extract them as YYYY-MM
+  * The system will automatically convert YYYY-MM dates to the first day of the month (YYYY-MM-01) for storage
+  * Only omit dates if they are completely absent from the document
 - For employment history, extract ALL positions mentioned with complete details
 - If you find contact information (email, phone, address) in a cover letter header, use that for the personal information
 
@@ -187,8 +192,8 @@ Respond with a JSON object in this exact format:
     {
       "company": "string",
       "position": "string",
-      "startDate": "string",
-      "endDate": "string (optional)",
+      "startDate": "string (YYYY-MM-DD or YYYY-MM format - never leave blank if month/year are available)",
+      "endDate": "string (YYYY-MM-DD or YYYY-MM format - optional, use 'Present' or omit if currently employed)",
       "responsibilities": "string",
       "operationCategory": "string (optional)",
       "workAddress": "string (optional)",
