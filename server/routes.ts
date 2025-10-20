@@ -1391,9 +1391,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Get employment entries for the active form
         const employmentEntries = await storage.getEmploymentEntriesByForm(activeForm.id);
         
-        // Sum up all employment entry durations
+        // Sum up all employment entry durations (only count aviation experience)
         for (const entry of employmentEntries) {
-          if (entry.startDate) {
+          // Only count entries marked as aviation experience (default to true if not set)
+          const countsAsAviation = entry.countAsAviationExperience ?? true;
+          if (countsAsAviation && entry.startDate) {
             const start = new Date(entry.startDate);
             const end = entry.endDate ? new Date(entry.endDate) : new Date();
             
@@ -1669,7 +1671,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const employmentEntries = await storage.getEmploymentEntriesByForm(activeForm.id);
           
           for (const entry of employmentEntries) {
-            if (entry.startDate) {
+            // Only count entries marked as aviation experience (default to true if not set)
+            const countsAsAviation = entry.countAsAviationExperience ?? true;
+            if (countsAsAviation && entry.startDate) {
               const start = new Date(entry.startDate);
               const end = entry.endDate ? new Date(entry.endDate) : new Date();
               
