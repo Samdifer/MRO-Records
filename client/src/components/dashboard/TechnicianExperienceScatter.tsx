@@ -468,7 +468,7 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
                       onMouseMove={handleMouseMove}
                       onMouseUp={handleMouseUp}
                     >
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--muted-foreground))" strokeWidth={1.5} opacity={0.4} />
                       <XAxis 
                         type="number" 
                         dataKey="totalYears" 
