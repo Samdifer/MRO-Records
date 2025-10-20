@@ -1104,6 +1104,78 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Bulk delete users endpoint
+  app.post("/api/admin/users/bulk-delete", isAdmin, async (req, res, next) => {
+    try {
+      const { userIds } = req.body;
+      
+      if (!Array.isArray(userIds) || userIds.length === 0) {
+        return res.status(400).send("userIds array is required");
+      }
+
+      console.log(`[BULK DELETE] Deleting ${userIds.length} users:`, userIds);
+
+      let deletedCount = 0;
+      for (const userId of userIds) {
+        try {
+          // Prevent deleting the current admin user
+          if (userId === req.user!.id) {
+            console.log(`[BULK DELETE] Skipping deletion of current admin user:`, userId);
+            continue;
+          }
+
+          await storage.deleteUser(userId);
+          deletedCount++;
+          console.log(`[BULK DELETE] Successfully deleted user:`, userId);
+        } catch (error) {
+          console.error(`[BULK DELETE] Failed to delete user ${userId}:`, error);
+          // Continue with other deletions
+        }
+      }
+
+      console.log(`[BULK DELETE] Complete. Deleted ${deletedCount}/${userIds.length} users`);
+      res.json({ deletedCount, requestedCount: userIds.length });
+    } catch (error) {
+      console.error("[BULK DELETE] Fatal error:", error);
+      next(error);
+    }
+  });
+
+  // Bulk update users endpoint
+  app.post("/api/admin/users/bulk-update", isAdmin, async (req, res, next) => {
+    try {
+      const { userIds, updates } = req.body;
+      
+      if (!Array.isArray(userIds) || userIds.length === 0) {
+        return res.status(400).send("userIds array is required");
+      }
+
+      if (!updates || typeof updates !== 'object') {
+        return res.status(400).send("updates object is required");
+      }
+
+      console.log(`[BULK UPDATE] Updating ${userIds.length} users with:`, updates);
+
+      let updatedCount = 0;
+      for (const userId of userIds) {
+        try {
+          await storage.updateUser(userId, updates);
+          updatedCount++;
+          console.log(`[BULK UPDATE] Successfully updated user:`, userId);
+        } catch (error) {
+          console.error(`[BULK UPDATE] Failed to update user ${userId}:`, error);
+          // Continue with other updates
+        }
+      }
+
+      console.log(`[BULK UPDATE] Complete. Updated ${updatedCount}/${userIds.length} users`);
+      res.json({ updatedCount, requestedCount: userIds.length });
+    } catch (error) {
+      console.error("[BULK UPDATE] Fatal error:", error);
+      next(error);
+    }
+  });
+
   // Template download endpoint
   app.get("/api/admin/users/template", isAdmin, async (req, res, next) => {
     try {
