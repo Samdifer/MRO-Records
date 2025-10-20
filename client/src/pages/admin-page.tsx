@@ -5,6 +5,7 @@ import { AdminPasswordResetDialog } from "@/components/AdminPasswordResetDialog"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusBadge } from "@/components/status-badge";
 import {
@@ -278,6 +279,14 @@ export default function AdminPage() {
   const [passwordResetDialogOpen, setPasswordResetDialogOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   
+  // Bulk action states
+  const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(new Set());
+  const [bulkDeleteDialogOpen, setBulkDeleteDialogOpen] = useState(false);
+  const [bulkJobTitleDialogOpen, setBulkJobTitleDialogOpen] = useState(false);
+  const [bulkLevelDialogOpen, setBulkLevelDialogOpen] = useState(false);
+  const [bulkJobTitle, setBulkJobTitle] = useState("");
+  const [bulkTechnicianLevel, setBulkTechnicianLevel] = useState("");
+  
   const [formData, setFormData] = useState({
     fullName: "",
     email: "",
@@ -418,6 +427,54 @@ export default function AdminPage() {
     },
   });
 
+  // Bulk operations mutations
+  const bulkDeleteMutation = useMutation({
+    mutationFn: async (userIds: string[]) => {
+      return await apiRequest("POST", "/api/admin/users/bulk-delete", { userIds });
+    },
+    onSuccess: async (_, userIds) => {
+      await queryClient.refetchQueries({ queryKey: ["/api/admin/users"] });
+      setSelectedUserIds(new Set());
+      setBulkDeleteDialogOpen(false);
+      toast({
+        title: "Users deleted",
+        description: `Successfully deleted ${userIds.length} user(s).`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const bulkUpdateMutation = useMutation({
+    mutationFn: async (data: { userIds: string[]; updates: { roleTitle?: string; technicianLevel?: string } }) => {
+      return await apiRequest("POST", "/api/admin/users/bulk-update", data);
+    },
+    onSuccess: async (_, variables) => {
+      await queryClient.refetchQueries({ queryKey: ["/api/admin/users"] });
+      setSelectedUserIds(new Set());
+      setBulkJobTitleDialogOpen(false);
+      setBulkLevelDialogOpen(false);
+      setBulkJobTitle("");
+      setBulkTechnicianLevel("");
+      toast({
+        title: "Users updated",
+        description: `Successfully updated ${variables.userIds.length} user(s).`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleAddUser = () => {
     setFormData({ 
       fullName: "", 
@@ -452,6 +509,66 @@ export default function AdminPage() {
   const handleDeleteUser = (user: User) => {
     setSelectedUser(user);
     setDeleteDialogOpen(true);
+  };
+
+  // Bulk action handlers
+  const handleToggleUser = (userId: string) => {
+    setSelectedUserIds(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(userId)) {
+        newSet.delete(userId);
+      } else {
+        newSet.add(userId);
+      }
+      return newSet;
+    });
+  };
+
+  const handleToggleAll = (checked: boolean) => {
+    if (checked) {
+      // Select all users except the current user
+      const allUserIds = new Set(users.filter(u => u.id !== user?.id).map(u => u.id));
+      setSelectedUserIds(allUserIds);
+    } else {
+      setSelectedUserIds(new Set());
+    }
+  };
+
+  const handleBulkDelete = () => {
+    const userIds = Array.from(selectedUserIds);
+    bulkDeleteMutation.mutate(userIds);
+  };
+
+  const handleBulkJobTitleChange = () => {
+    if (!bulkJobTitle || bulkJobTitle === "NONE") {
+      toast({
+        title: "Validation error",
+        description: "Please select a job title",
+        variant: "destructive",
+      });
+      return;
+    }
+    const userIds = Array.from(selectedUserIds);
+    bulkUpdateMutation.mutate({ 
+      userIds, 
+      updates: { roleTitle: bulkJobTitle === "NONE" ? null : bulkJobTitle } 
+    });
+  };
+
+  const handleBulkLevelChange = () => {
+    if (!bulkTechnicianLevel || bulkTechnicianLevel === "NONE") {
+      toast({
+        title: "Validation error",
+        description: "Please select a technician level",
+        variant: "destructive",
+      });
+      return;
+    }
+    const userIds = Array.from(selectedUserIds);
+    bulkUpdateMutation.mutate({ 
+      userIds, 
+      updates: { technicianLevel: bulkTechnicianLevel === "NONE" ? null : bulkTechnicianLevel } 
+    });
   };
 
   const handleCreateSubmit = () => {
