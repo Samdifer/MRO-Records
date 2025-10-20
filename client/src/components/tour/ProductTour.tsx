@@ -111,7 +111,7 @@ export function ProductTour() {
           currentStep={currentStep}
           totalSteps={totalSteps}
           onNext={nextStep}
-          onSkip={() => skipTour(false)}
+          onSkip={skipTour}
           onBack={!isFirstStep ? previousStep : undefined}
           isActive={isActive}
         />

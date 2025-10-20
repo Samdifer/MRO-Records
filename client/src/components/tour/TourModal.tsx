@@ -1,8 +1,5 @@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
-import { useState } from "react";
 import { Progress } from "@/components/ui/progress";
 
 type TourModalProps = {
@@ -12,7 +9,7 @@ type TourModalProps = {
   currentStep: number;
   totalSteps: number;
   onNext: () => void;
-  onSkip: (dontShowAgain: boolean) => void;
+  onSkip: () => void;
   onBack?: () => void;
   showSkipOption?: boolean;
   isFirstStep?: boolean;
@@ -34,14 +31,12 @@ export function TourModal({
   isLastStep = false,
   onComplete,
 }: TourModalProps) {
-  const [dontShowAgain, setDontShowAgain] = useState(false);
-
   const handleSkip = () => {
     // On the last step, any dismissal should mark as completed
     if (isLastStep && onComplete) {
       onComplete();
     } else {
-      onSkip(dontShowAgain);
+      onSkip();
     }
   };
 
@@ -64,23 +59,6 @@ export function TourModal({
         <DialogDescription className="text-base leading-relaxed py-4" data-testid="tour-modal-description">
           {description}
         </DialogDescription>
-
-        {showSkipOption && isFirstStep && (
-          <div className="flex items-center space-x-2 py-2">
-            <Checkbox
-              id="dont-show-again"
-              checked={dontShowAgain}
-              onCheckedChange={(checked) => setDontShowAgain(checked === true)}
-              data-testid="checkbox-dont-show-again"
-            />
-            <Label
-              htmlFor="dont-show-again"
-              className="text-sm text-muted-foreground cursor-pointer"
-            >
-              Don't show this tour again
-            </Label>
-          </div>
-        )}
 
         <DialogFooter className="flex flex-row justify-between sm:justify-between gap-2">
           <div className="flex gap-2">

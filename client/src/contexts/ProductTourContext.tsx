@@ -1,8 +1,9 @@
-import { createContext, useState, useContext, useCallback, ReactNode, useEffect } from "react";
+import { createContext, useState, useContext, useCallback, ReactNode, useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useLocation } from "wouter";
+import { useToast } from "@/hooks/use-toast";
 
 export type TourStep = {
   id: string;
@@ -84,7 +85,7 @@ type ProductTourContextType = {
   startTour: () => void;
   nextStep: () => void;
   previousStep: () => void;
-  skipTour: (dontShowAgain?: boolean) => void;
+  skipTour: () => void;
   completeTour: () => void;
   goToStep: (stepIndex: number) => void;
 };
@@ -93,18 +94,43 @@ const ProductTourContext = createContext<ProductTourContextType | null>(null);
 
 export function ProductTourProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  const { toast } = useToast();
   const [location, setLocation] = useLocation();
   const [isActive, setIsActive] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
+  
+  // Session-level guard to prevent tour from reopening after skip/close
+  const skipSessionRef = useRef(false);
 
   const updateOnboardingMutation = useMutation({
     mutationFn: async (data: { onboardingCompleted?: boolean; skipOnboardingTour?: boolean }) => {
       const res = await apiRequest("PATCH", "/api/user/onboarding", data);
       return await res.json();
     },
+    onMutate: async (data) => {
+      // Optimistically update cache to prevent race condition
+      const previousUser = queryClient.getQueryData(["/api/user"]);
+      queryClient.setQueryData(["/api/user"], (old: any) => {
+        if (!old) return old;
+        return { ...old, ...data };
+      });
+      return { previousUser };
+    },
     onSuccess: (updatedUser) => {
-      // Update the user in the query cache
+      // Update the user in the query cache with server response
       queryClient.setQueryData(["/api/user"], updatedUser);
+    },
+    onError: (_error, _variables, context) => {
+      // Rollback on error
+      if (context?.previousUser) {
+        queryClient.setQueryData(["/api/user"], context.previousUser);
+      }
+      // Keep tour closed for this session despite error, and notify user
+      toast({
+        title: "Connection Error",
+        description: "Could not save your tour preference. The tour will remain closed for now, but may appear again next time you log in.",
+        variant: "destructive",
+      });
     },
   });
 
@@ -150,18 +176,24 @@ export function ProductTourProvider({ children }: { children: ReactNode }) {
     }
   }, [currentStep, location, setLocation]);
 
-  const skipTour = useCallback((dontShowAgain = false) => {
+  const skipTour = useCallback(() => {
     setIsActive(false);
     setCurrentStep(0);
     
-    if (dontShowAgain) {
-      updateOnboardingMutation.mutate({ skipOnboardingTour: true });
-    }
+    // Set session guard to prevent tour from reopening even if persist fails
+    skipSessionRef.current = true;
+    
+    // Always persist skip preference to prevent auto-relaunch
+    updateOnboardingMutation.mutate({ skipOnboardingTour: true });
   }, [updateOnboardingMutation]);
 
   const completeTour = useCallback(() => {
     setIsActive(false);
     setCurrentStep(0);
+    
+    // Set session guard to prevent tour from reopening even if persist fails
+    skipSessionRef.current = true;
+    
     updateOnboardingMutation.mutate({ onboardingCompleted: true });
   }, [updateOnboardingMutation]);
 
@@ -179,6 +211,16 @@ export function ProductTourProvider({ children }: { children: ReactNode }) {
 
   // Auto-trigger tour for new users
   useEffect(() => {
+    // Session guard: if user has skipped/completed tour this session, don't auto-start
+    if (skipSessionRef.current) {
+      return;
+    }
+    
+    // Prevent race condition: don't auto-start if mutation is in flight
+    if (updateOnboardingMutation.isPending) {
+      return;
+    }
+    
     if (user && !user.onboardingCompleted && !user.skipOnboardingTour && !isActive) {
       // Small delay to let the app settle after login
       const timer = setTimeout(() => {
@@ -186,7 +228,7 @@ export function ProductTourProvider({ children }: { children: ReactNode }) {
       }, 500);
       return () => clearTimeout(timer);
     }
-  }, [user, isActive, startTour]);
+  }, [user, isActive, startTour, updateOnboardingMutation.isPending]);
 
   // Listen for manual tour start from menu
   useEffect(() => {
