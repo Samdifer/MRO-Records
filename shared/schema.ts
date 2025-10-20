@@ -45,6 +45,11 @@ export const operationCategoryEnum = pgEnum("operation_category", [
   "other"
 ]);
 export const promptTypeEnum = pgEnum("prompt_type", ["resume", "training"]);
+export const checklistTypeEnum = pgEnum("checklist_type", [
+  "maintenance_pp", 
+  "onboarding", 
+  "repair_station"
+]);
 
 // Users table with role-based access
 export const users = pgTable("users", {
@@ -270,31 +275,36 @@ export const trainingUploads = pgTable("training_uploads", {
   processedAt: timestamp("processed_at"),
 });
 
-// Training checklist structure - Tabs
+// Checklist structure - Tabs (represents different checklist types)
 export const checklistTabs = pgTable("checklist_tabs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  checklistType: checklistTypeEnum("checklist_type").notNull(),
   name: text("name").notNull(),
   description: text("description"),
   order: integer("order").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
-// Training checklist structure - Sections
+// Checklist structure - Sections (chapters within each checklist type)
 export const checklistSections = pgTable("checklist_sections", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   tabId: varchar("tab_id").notNull().references(() => checklistTabs.id, { onDelete: "cascade" }),
-  name: text("name").notNull(),
+  name: text("name").notNull(), // e.g., "Chapter 1 - Job Descriptions", "Identification"
   description: text("description"),
   order: integer("order").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
-// Training checklist structure - Items
+// Checklist structure - Items (individual entries within sections)
 export const checklistItems = pgTable("checklist_items", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   sectionId: varchar("section_id").notNull().references(() => checklistSections.id, { onDelete: "cascade" }),
-  name: text("name").notNull(),
-  description: text("description"),
+  itemCode: text("item_code"), // e.g., "MMP-001", "RSM", "1", "2"
+  content: text("content").notNull(), // Main description
+  revisionNumber: text("revision_number"), // e.g., "2", "Original", "N/A"
+  date: timestamp("date", { mode: "date" }), // Date of the policy/item (using date mode for Date objects)
+  rescinded: boolean("rescinded").default(false), // For grayed-out items
+  adminOnly: boolean("admin_only").default(false), // For onboarding checklist items
   order: integer("order").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
@@ -306,6 +316,8 @@ export const userChecklistCompletions = pgTable("user_checklist_completions", {
   itemId: varchar("item_id").notNull().references(() => checklistItems.id, { onDelete: "cascade" }),
   completed: boolean("completed").notNull().default(false),
   completedAt: timestamp("completed_at"),
+  completedByUserId: varchar("completed_by_user_id").references(() => users.id), // Track who marked it (for admin override)
+  recurrentTrainingDue: timestamp("recurrent_training_due"), // Auto-calculated as 12 months from completedAt
   notes: text("notes"),
 });
 
@@ -381,6 +393,10 @@ export const insertChecklistSectionSchema = createInsertSchema(checklistSections
 export const insertChecklistItemSchema = createInsertSchema(checklistItems).omit({
   id: true,
   createdAt: true,
+}).extend({
+  content: z.string().min(1, "Content is required"),
+  itemCode: z.string().max(50).optional(),
+  revisionNumber: z.string().max(20).optional(),
 });
 
 export const insertUserChecklistCompletionSchema = createInsertSchema(userChecklistCompletions).omit({
