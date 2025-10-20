@@ -976,13 +976,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       // Validate request body
       const validated = insertUserSchema.parse(req.body);
-      // Hash password before storing and mark as verified (admin-created users bypass verification)
-      const user = await storage.createUser({
+      
+      // Build user data with email verification flags
+      const userData = {
         ...validated,
         password: await hashPassword(validated.password),
         emailVerified: true,
         verifiedAt: new Date(),
-      } as any);
+      };
+      
+      console.log('Creating user with data:', {
+        ...userData,
+        password: '[REDACTED]'
+      });
+      
+      // Hash password before storing and mark as verified (admin-created users bypass verification)
+      const user = await storage.createUser(userData as any);
+      
+      console.log('Created user:', {
+        id: user.id,
+        email: user.email,
+        emailVerified: user.emailVerified,
+        verifiedAt: user.verifiedAt
+      });
+      
       // Remove password from response
       const { password, ...sanitized } = user;
       res.status(201).json(sanitized);
