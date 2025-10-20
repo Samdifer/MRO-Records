@@ -78,6 +78,21 @@ The frontend is built with React + Vite, utilizing Material Design 3 for a moder
     - Backend endpoints (`/api/dashboard/equipment-chart`, `/api/dashboard/skills-chart`) aggregate data from the user's active work history form, consolidating entries and converting months to years for display.
     - **Instant Updates:** Charts update immediately when aircraft experience data is modified (capabilities, make/model, employment selections). TanStack Query cache invalidation ensures dashboard reflects changes without page refresh. Aircraft experience mutations automatically invalidate both chart queries for seamless user experience.
     - **Auto-Refresh Behavior:** All dashboard queries configured with `refetchOnMount: 'always'` to ensure fresh data loads every time user navigates to the dashboard page, preventing stale cached data from displaying.
+  - **Technician Experience Scatter Plot (Team Dashboard):** Interactive visualization showing relationship between total years of experience and total equipment entries (airframe + powerplant + avionics) for all technicians:
+    - **Color Coding:** Data points colored by base location (BJC=blue, SLC=red, Unassigned=grey)
+    - **Zoom & Pan:** Multiple interaction methods supported:
+      - Box zoom: Click-drag to select region for detailed view with visual ReferenceArea feedback
+      - Mouse wheel zoom: Scroll to zoom in/out centered on cursor position
+      - Zoom buttons: In/out controls with 20% increments
+      - Reset zoom: One-click return to default view
+      - Bounds clamping: Prevents excessive zoom beyond data range (min 5%, max 300%)
+    - **Intelligent Label Positioning:** Domain-aware collision detection prevents label overlap:
+      - Dynamic thresholds: 8% of X range, 15% of Y range (adapts to zoom level)
+      - Priority-based: High-value data points (more equipment entries) get labels shown first
+      - Visibility updates: Labels appear/disappear as user zooms in/out for optimal readability
+    - **Drill-Down:** Clicking any data point opens detailed technician dialog showing employment history and equipment experience
+    - **Filter Integration:** Base location filters reset zoom automatically to show relevant data
+    - Backend endpoint (`/api/team-dashboard/technician-scatter`) aggregates individual equipment experience entries across all categories
 - **Hierarchical Training Checklists:** System for managing and tracking training progress.
 - **AI Prompt Management System:** Admins can customize AI prompts for document processing via a dedicated UI.
 
