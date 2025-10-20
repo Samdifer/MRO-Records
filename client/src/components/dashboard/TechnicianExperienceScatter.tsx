@@ -43,9 +43,10 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
   const [selectedTechnician, setSelectedTechnician] = useState<string | null>(null);
   const [xDomain, setXDomain] = useState<[number | string, number | string]>(["auto", "auto"]);
   const [yDomain, setYDomain] = useState<[number | string, number | string]>(["auto", "auto"]);
-  const [zoomArea, setZoomArea] = useState<{ x1: number; y1: number; x2?: number; y2?: number; startTime: number; isShiftKey: boolean } | null>(null);
+  const [zoomArea, setZoomArea] = useState<{ x1: number; y1: number; x2?: number; y2?: number; startTime: number; isShiftKey: boolean; initialXDomain?: [number, number]; initialYDomain?: [number, number] } | null>(null);
   const [labelPositions, setLabelPositions] = useState<Map<string, { x: number; y: number; visible: boolean }>>(new Map());
   const [isShiftPressed, setIsShiftPressed] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
 
   const { data, isLoading } = useQuery<TechnicianScatterData[]>({
     queryKey: ["/api/team-dashboard/technician-scatter", baseOfOperations],
@@ -172,22 +173,47 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
   };
 
   const handleMouseDown = (e: any) => {
-    // Only start drag if clicking in empty space (not on a data point)
     if (e && e.xValue !== undefined && e.yValue !== undefined) {
-      if (e.activeTooltipIndex === undefined) {
-        // Record start position, time, and whether shift key is held
-        setZoomArea({ x1: e.xValue, y1: e.yValue, startTime: Date.now(), isShiftKey: isShiftPressed });
-      }
+      if (!dataBounds) return;
+      
+      // Store initial domain for pan calculations
+      const initialXMin = xDomain[0] === "auto" ? dataBounds.xMin : Number(xDomain[0]);
+      const initialXMax = xDomain[1] === "auto" ? dataBounds.xMax : Number(xDomain[1]);
+      const initialYMin = yDomain[0] === "auto" ? dataBounds.yMin : Number(yDomain[0]);
+      const initialYMax = yDomain[1] === "auto" ? dataBounds.yMax : Number(yDomain[1]);
+      
+      setZoomArea({ 
+        x1: e.xValue, 
+        y1: e.yValue, 
+        startTime: Date.now(), 
+        isShiftKey: isShiftPressed,
+        initialXDomain: [initialXMin, initialXMax],
+        initialYDomain: [initialYMin, initialYMax]
+      });
+      setIsDragging(true);
     }
   };
 
   const handleMouseMove = (e: any) => {
     if (zoomArea && e && e.xValue !== undefined && e.yValue !== undefined) {
-      setZoomArea(prev => prev ? { ...prev, x2: e.xValue, y2: e.yValue } : null);
+      const newZoomArea = { ...zoomArea, x2: e.xValue, y2: e.yValue };
+      setZoomArea(newZoomArea);
+      
+      // For pan mode (no shift), update viewport in real-time
+      if (!zoomArea.isShiftKey && zoomArea.initialXDomain && zoomArea.initialYDomain) {
+        const deltaX = zoomArea.x1 - e.xValue;
+        const deltaY = zoomArea.y1 - e.yValue;
+        
+        const [initialXMin, initialXMax] = zoomArea.initialXDomain;
+        const [initialYMin, initialYMax] = zoomArea.initialYDomain;
+        
+        setXDomain([initialXMin + deltaX, initialXMax + deltaX]);
+        setYDomain([initialYMin + deltaY, initialYMax + deltaY]);
+      }
     }
   };
 
-  const handleMouseUp = () => {
+  const handleMouseUp = (e: any) => {
     if (zoomArea && dataBounds) {
       const timeDiff = Date.now() - zoomArea.startTime;
       const isDrag = zoomArea.x2 !== undefined && zoomArea.y2 !== undefined;
@@ -210,25 +236,18 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
             setXDomain([newXMin, newXMax]);
             setYDomain([newYMin, newYMax]);
           }
-        } else {
-          // Regular drag: Pan
-          const { x1, x2, y1, y2 } = zoomArea;
-          const deltaX = x1 - (x2 || x1);
-          const deltaY = y1 - (y2 || y1);
-          
-          // Get current domain
-          const currentXMin = xDomain[0] === "auto" ? dataBounds.xMin : Number(xDomain[0]);
-          const currentXMax = xDomain[1] === "auto" ? dataBounds.xMax : Number(xDomain[1]);
-          const currentYMin = yDomain[0] === "auto" ? dataBounds.yMin : Number(yDomain[0]);
-          const currentYMax = yDomain[1] === "auto" ? dataBounds.yMax : Number(yDomain[1]);
-          
-          // Apply delta to shift the viewport
-          setXDomain([currentXMin + deltaX, currentXMax + deltaX]);
-          setYDomain([currentYMin + deltaY, currentYMax + deltaY]);
+        }
+        // Pan is already applied during mousemove for real-time feedback
+      } else if (!hasMovement && timeDiff < 200) {
+        // This was a click, not a drag - check if clicking on a data point
+        if (e && e.activePayload && e.activePayload[0] && e.activePayload[0].payload) {
+          const clickedData = e.activePayload[0].payload as TechnicianScatterData;
+          setSelectedTechnician(clickedData.userId);
         }
       }
     }
     setZoomArea(null);
+    setIsDragging(false);
   };
 
   const handleWheel = (e: WheelEvent<HTMLDivElement>) => {
@@ -438,7 +457,10 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
               transition={{ duration: 0.2 }}
             >
               {data && data.length > 0 ? (
-                <div onWheel={handleWheel}>
+                <div 
+                  onWheel={handleWheel}
+                  className={isDragging ? (isShiftPressed ? "cursor-crosshair" : "cursor-grabbing") : "cursor-grab"}
+                >
                   <ResponsiveContainer width="100%" height={400}>
                     <ScatterChart 
                       margin={{ top: 30, right: 20, bottom: 20, left: 20 }}
@@ -483,9 +505,7 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
                         />
                       )}
                       <Scatter 
-                        data={data} 
-                        className="cursor-pointer"
-                        onClick={(clickedData: TechnicianScatterData) => setSelectedTechnician(clickedData.userId)}
+                        data={data}
                       >
                         {data.map((entry, index) => (
                           <Cell 
