@@ -1,0 +1,22 @@
+The following is a rough draft of a prompt to have you build a specific plan for the product tour and onboarding for this application. However, it's missing probably some key items, and I need you to help me construct it using the information that you know about the application that's specific to me, and then also the best practices for creating this type of onboarding.
+
+There should be simple, it should be logical, and it should follow design principles. The idea is that the employee knows what the app is for, how to upload a document, how to edit their information, and then how to see the results in the dashboards. That's as simple as it can get.
+
+Now please help me develop the following prompt into a comprehensive plan. Think outside the box, think sequentially, and know that the following information is recommended but needs refinement. 
+
+
+Using the following website as a place to learn about best practices for product tours of applications. https://www.appcues.com/blog/product-tours-walkthroughs-ultimate-guide 
+Please develop for me a product tour for this website when users log in.  
+After a user is prompted to change their password and that is complete please provide them the option to take a tour of the app. 
+
+
+This tour will allow you to look at highlighted features that we'll define later, skip through them, and we'll also say, have a button that allows you to Do not show again. Also, there will be a page in the users initials button called onboarding. This will allow this feature to launch again. 
+
+The onboarding screen will begin with a welcome message that describes the application to the user and the description will be as follows: “Welcome to the Elevate MRO training center. To get started we are going to capture your work history. If you have not uploaded your resume yet, then please do so by going to Record Tools, Upload Documents”.  
+
+Then you will take the user to that page and show them the browse files button “Here you will upload your resume, and it will automatically be processed by AI. This process may take several minutes. You will get a confirmation that it is complete, or we'll get an error if it fails. Please note we only support PDFs and Word documents and text files. 
+
+
+Highlight the work history tab then take the user there.  Then you'll go to the work history form and we'll fill out and review all the information that the AI extracted from your resume. Please verify that these entries are correct and add additional information for the work that you performed.
+
+Then show them the different sections of the work history form. First, personal information, then work history entries, and then airframe, engine, and power plant experiences. 
