@@ -1729,11 +1729,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
           storage.getAvionicsExperienceByForm(activeForm.id),
         ]);
         
-        // Aggregate airframe data
+        // Aggregate airframe data by make only
         for (const entry of airframeEntries) {
-          const key = `${entry.aircraftMake || 'Unknown'}|${entry.aircraftSeries || ''}|${entry.aircraftModel || 'Unknown'}`;
+          const makeTrimmed = (entry.aircraftMake || '').trim();
+          const make = makeTrimmed || 'Unknown';
+          const key = make.toLowerCase();
           const existing = airframeMap.get(key) || { 
-            name: [entry.aircraftMake, entry.aircraftSeries, entry.aircraftModel].filter(Boolean).join(' - '), 
+            name: make, 
             count: 0, 
             months: 0 
           };
@@ -1742,11 +1744,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
           airframeMap.set(key, existing);
         }
         
-        // Aggregate powerplant data
+        // Aggregate powerplant data by make only
         for (const entry of powerplantEntries) {
-          const key = `${entry.powerplantMake || 'Unknown'}|${entry.powerplantSeries || ''}|${entry.powerplantModel || 'Unknown'}`;
+          const makeTrimmed = (entry.powerplantMake || '').trim();
+          const make = makeTrimmed || 'Unknown';
+          const key = make.toLowerCase();
           const existing = powerplantMap.get(key) || { 
-            name: [entry.powerplantMake, entry.powerplantSeries, entry.powerplantModel].filter(Boolean).join(' - '), 
+            name: make, 
             count: 0, 
             months: 0 
           };
@@ -1755,11 +1759,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
           powerplantMap.set(key, existing);
         }
         
-        // Aggregate avionics data
+        // Aggregate avionics data by make only
         for (const entry of avionicsEntries) {
-          const key = `${entry.avionicsMake || 'Unknown'}|${entry.avionicsSeries || ''}|${entry.avionicsModel || 'Unknown'}`;
+          const makeTrimmed = (entry.avionicsMake || '').trim();
+          const make = makeTrimmed || 'Unknown';
+          const key = make.toLowerCase();
           const existing = avionicsMap.get(key) || { 
-            name: [entry.avionicsMake, entry.avionicsSeries, entry.avionicsModel].filter(Boolean).join(' - '), 
+            name: make, 
             count: 0, 
             months: 0 
           };
