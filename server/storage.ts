@@ -114,10 +114,27 @@ export interface IStorage {
 
   // Checklist operations
   getAllChecklistTabs(): Promise<ChecklistTab[]>;
+  getChecklistTabsByType(checklistType: "maintenance_pp" | "onboarding" | "repair_station"): Promise<ChecklistTab[]>;
+  createChecklistTab(tab: InsertChecklistTab): Promise<ChecklistTab>;
+  updateChecklistTab(id: string, tab: Partial<InsertChecklistTab>): Promise<ChecklistTab | undefined>;
+  deleteChecklistTab(id: string): Promise<void>;
+  
   getChecklistSectionsByTab(tabId: string): Promise<ChecklistSection[]>;
+  createChecklistSection(section: InsertChecklistSection): Promise<ChecklistSection>;
+  updateChecklistSection(id: string, section: Partial<InsertChecklistSection>): Promise<ChecklistSection | undefined>;
+  deleteChecklistSection(id: string): Promise<void>;
+  
   getChecklistItemsBySection(sectionId: string): Promise<ChecklistItem[]>;
-  getUserChecklistCompletions(userId: string): Promise<UserChecklistCompletion[]>;
-  updateChecklistCompletion(userId: string, itemId: string, completed: boolean): Promise<void>;
+  createChecklistItem(item: InsertChecklistItem): Promise<ChecklistItem>;
+  updateChecklistItem(id: string, item: Partial<InsertChecklistItem>): Promise<ChecklistItem | undefined>;
+  deleteChecklistItem(id: string): Promise<void>;
+  
+  getUserChecklistCompletions(userId: string, tabId?: string): Promise<UserChecklistCompletion[]>;
+  getUserChecklistCompletionStats(userId: string, checklistType: "maintenance_pp" | "onboarding" | "repair_station"): Promise<{ totalItems: number; completedItems: number; percentComplete: number }>;
+  updateChecklistCompletion(userId: string, itemId: string, completed: boolean, completedByUserId: string, isAdmin: boolean): Promise<UserChecklistCompletion>;
+  
+  // Admin dashboard operations
+  getAllUsersChecklistStats(checklistType: "maintenance_pp" | "onboarding" | "repair_station"): Promise<Array<{ userId: string; userName: string; userEmail: string; totalItems: number; completedItems: number; percentComplete: number; lastUpdated: Date | null }>>;
 
   // Processing Queue operations
   getProcessingQueue(): Promise<ProcessingQueue[]>;
@@ -426,7 +443,101 @@ export class DatabaseStorage implements IStorage {
       .where(eq(userChecklistCompletions.userId, userId));
   }
 
-  async updateChecklistCompletion(userId: string, itemId: string, completed: boolean): Promise<void> {
+  async getChecklistTabsByType(checklistType: "maintenance_pp" | "onboarding" | "repair_station"): Promise<ChecklistTab[]> {
+    return await db.select().from(checklistTabs)
+      .where(eq(checklistTabs.checklistType, checklistType))
+      .orderBy(checklistTabs.order);
+  }
+
+  async createChecklistTab(tab: InsertChecklistTab): Promise<ChecklistTab> {
+    const [created] = await db.insert(checklistTabs).values(tab).returning();
+    return created;
+  }
+
+  async updateChecklistTab(id: string, tab: Partial<InsertChecklistTab>): Promise<ChecklistTab | undefined> {
+    const [updated] = await db.update(checklistTabs)
+      .set(tab)
+      .where(eq(checklistTabs.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteChecklistTab(id: string): Promise<void> {
+    await db.delete(checklistTabs).where(eq(checklistTabs.id, id));
+  }
+
+  async createChecklistSection(section: InsertChecklistSection): Promise<ChecklistSection> {
+    const [created] = await db.insert(checklistSections).values(section).returning();
+    return created;
+  }
+
+  async updateChecklistSection(id: string, section: Partial<InsertChecklistSection>): Promise<ChecklistSection | undefined> {
+    const [updated] = await db.update(checklistSections)
+      .set(section)
+      .where(eq(checklistSections.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteChecklistSection(id: string): Promise<void> {
+    await db.delete(checklistSections).where(eq(checklistSections.id, id));
+  }
+
+  async createChecklistItem(item: InsertChecklistItem): Promise<ChecklistItem> {
+    const [created] = await db.insert(checklistItems).values(item).returning();
+    return created;
+  }
+
+  async updateChecklistItem(id: string, item: Partial<InsertChecklistItem>): Promise<ChecklistItem | undefined> {
+    const [updated] = await db.update(checklistItems)
+      .set(item)
+      .where(eq(checklistItems.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteChecklistItem(id: string): Promise<void> {
+    await db.delete(checklistItems).where(eq(checklistItems.id, id));
+  }
+
+  async getUserChecklistCompletionStats(userId: string, checklistType: "maintenance_pp" | "onboarding" | "repair_station"): Promise<{ totalItems: number; completedItems: number; percentComplete: number }> {
+    // Get all items for this checklist type
+    const result = await db
+      .select({
+        totalItems: sql<number>`COUNT(DISTINCT ${checklistItems.id})`,
+        completedItems: sql<number>`COUNT(DISTINCT CASE WHEN ${userChecklistCompletions.completed} = true THEN ${checklistItems.id} END)`,
+      })
+      .from(checklistItems)
+      .innerJoin(checklistSections, eq(checklistItems.sectionId, checklistSections.id))
+      .innerJoin(checklistTabs, eq(checklistSections.tabId, checklistTabs.id))
+      .leftJoin(
+        userChecklistCompletions,
+        and(
+          eq(userChecklistCompletions.itemId, checklistItems.id),
+          eq(userChecklistCompletions.userId, userId)
+        )
+      )
+      .where(eq(checklistTabs.checklistType, checklistType));
+
+    const stats = result[0];
+    const totalItems = stats?.totalItems || 0;
+    const completedItems = stats?.completedItems || 0;
+    const percentComplete = totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0;
+
+    return { totalItems, completedItems, percentComplete };
+  }
+
+  async updateChecklistCompletion(userId: string, itemId: string, completed: boolean, completedByUserId: string, isAdmin: boolean): Promise<UserChecklistCompletion> {
+    // Check if this is an admin-only item
+    const [item] = await db.select().from(checklistItems).where(eq(checklistItems.id, itemId));
+    if (!item) {
+      throw new Error("Checklist item not found");
+    }
+    
+    if (item.adminOnly && !isAdmin) {
+      throw new Error("Only admins can complete this item");
+    }
+
     const [existing] = await db.select().from(userChecklistCompletions)
       .where(
         and(
@@ -435,23 +546,72 @@ export class DatabaseStorage implements IStorage {
         )
       );
 
+    const now = new Date();
+    const recurrentTrainingDue = completed ? new Date(now.setMonth(now.getMonth() + 12)) : null;
+
     if (existing) {
-      await db.update(userChecklistCompletions)
-        .set({ completed, completedAt: completed ? new Date() : null })
+      const [updated] = await db.update(userChecklistCompletions)
+        .set({ 
+          completed, 
+          completedAt: completed ? new Date() : null,
+          completedByUserId,
+          recurrentTrainingDue,
+        })
         .where(
           and(
             eq(userChecklistCompletions.userId, userId),
             eq(userChecklistCompletions.itemId, itemId)
           )
-        );
+        )
+        .returning();
+      return updated;
     } else {
-      await db.insert(userChecklistCompletions).values({
+      const [created] = await db.insert(userChecklistCompletions).values({
         userId,
         itemId,
         completed,
         completedAt: completed ? new Date() : null,
-      });
+        completedByUserId,
+        recurrentTrainingDue,
+      }).returning();
+      return created;
     }
+  }
+
+  async getAllUsersChecklistStats(checklistType: "maintenance_pp" | "onboarding" | "repair_station"): Promise<Array<{ userId: string; userName: string; userEmail: string; totalItems: number; completedItems: number; percentComplete: number; lastUpdated: Date | null }>> {
+    // Get all users with their completion stats for the given checklist type
+    const results = await db
+      .select({
+        userId: users.id,
+        userName: users.fullName,
+        userEmail: users.email,
+        totalItems: sql<number>`COUNT(DISTINCT ${checklistItems.id})`,
+        completedItems: sql<number>`COUNT(DISTINCT CASE WHEN ${userChecklistCompletions.completed} = true THEN ${checklistItems.id} END)`,
+        lastUpdated: sql<Date | null>`MAX(${userChecklistCompletions.completedAt})`,
+      })
+      .from(users)
+      .crossJoin(checklistItems)
+      .innerJoin(checklistSections, eq(checklistItems.sectionId, checklistSections.id))
+      .innerJoin(checklistTabs, eq(checklistSections.tabId, checklistTabs.id))
+      .leftJoin(
+        userChecklistCompletions,
+        and(
+          eq(userChecklistCompletions.itemId, checklistItems.id),
+          eq(userChecklistCompletions.userId, users.id)
+        )
+      )
+      .where(eq(checklistTabs.checklistType, checklistType))
+      .groupBy(users.id, users.fullName, users.email);
+
+    return results.map(row => ({
+      userId: row.userId,
+      userName: row.userName,
+      userEmail: row.userEmail,
+      totalItems: row.totalItems || 0,
+      completedItems: row.completedItems || 0,
+      percentComplete: row.totalItems > 0 ? Math.round((row.completedItems / row.totalItems) * 100) : 0,
+      lastUpdated: row.lastUpdated,
+    }));
   }
 
   // Processing Queue operations

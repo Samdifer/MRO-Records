@@ -8,7 +8,21 @@ import { detectFileType, hasFileTypeMismatch, normalizeMimeType } from "./fileTy
 import { extractResumeData, mapTrainingDocument } from "./openai";
 import multer from "multer";
 import { z } from "zod";
-import { insertUserSchema, processingQueue } from "@shared/schema";
+import { 
+  insertUserSchema, 
+  processingQueue,
+  insertChecklistTabSchema,
+  insertChecklistSectionSchema,
+  insertChecklistItemSchema,
+  checklistItems
+} from "@shared/schema";
+
+// Validation schema for updating checklist completions
+const updateCompletionSchema = z.object({
+  itemId: z.string().uuid(),
+  completed: z.boolean(),
+  targetUserId: z.string().uuid().optional(),
+});
 import { sendVerificationEmail, generateVerificationCode, sendPasswordResetEmail, generateResetToken } from "./emailService";
 import { db } from "./db";
 import { eq } from "drizzle-orm";
@@ -929,11 +943,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           await storage.updateProcessingTask(task.id, { progress: 70 });
           const mappings = await mapTrainingDocument(extractedText, structure);
 
-          // Update completions
+          // Update completions (system operation, bypass admin-only checks)
           if (task.userId) {
             for (const mapping of mappings) {
               for (const itemId of mapping.itemIds) {
-                await storage.updateChecklistCompletion(task.userId, itemId, true);
+                await storage.updateChecklistCompletion(task.userId, itemId, true, task.userId, true);
               }
             }
           }
@@ -1014,7 +1028,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/checklists/complete", isAuthenticated, async (req, res, next) => {
     try {
       const { itemId, completed } = req.body;
-      await storage.updateChecklistCompletion((req as any).effectiveUser.id, itemId, completed);
+      const userId = (req as any).effectiveUser.id;
+      const isAdmin = req.user!.role === "admin";
+      await storage.updateChecklistCompletion(userId, itemId, completed, userId, isAdmin);
       res.json({ success: true });
     } catch (error) {
       next(error);
@@ -2142,6 +2158,255 @@ export async function registerRoutes(app: Express): Promise<Server> {
         baseOfOperations: user.baseOfOperations || null,
         workExperience,
       });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // =====================
+  // Checklist Routes
+  // =====================
+
+  // Get all tabs for a specific checklist type
+  app.get("/api/checklists/:checklistType/tabs", isAuthenticated, async (req, res, next) => {
+    try {
+      const { checklistType } = req.params;
+      if (!["maintenance_pp", "onboarding", "repair_station"].includes(checklistType)) {
+        return res.status(400).json({ message: "Invalid checklist type" });
+      }
+      const tabs = await storage.getChecklistTabsByType(checklistType as "maintenance_pp" | "onboarding" | "repair_station");
+      res.json(tabs);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Get sections for a tab
+  app.get("/api/checklists/tabs/:tabId/sections", isAuthenticated, async (req, res, next) => {
+    try {
+      const { tabId } = req.params;
+      const sections = await storage.getChecklistSectionsByTab(tabId);
+      res.json(sections);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Get items for a section
+  app.get("/api/checklists/sections/:sectionId/items", isAuthenticated, async (req, res, next) => {
+    try {
+      const { sectionId } = req.params;
+      const items = await storage.getChecklistItemsBySection(sectionId);
+      res.json(items);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Get user's completion stats for a checklist type
+  app.get("/api/checklists/:checklistType/stats", isAuthenticated, async (req, res, next) => {
+    try {
+      const { checklistType } = req.params;
+      if (!["maintenance_pp", "onboarding", "repair_station"].includes(checklistType)) {
+        return res.status(400).json({ message: "Invalid checklist type" });
+      }
+      const userId = (req as any).effectiveUser.id;
+      const stats = await storage.getUserChecklistCompletionStats(userId, checklistType as "maintenance_pp" | "onboarding" | "repair_station");
+      res.json(stats);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Get user's completions
+  app.get("/api/checklists/completions", isAuthenticated, async (req, res, next) => {
+    try {
+      const userId = (req as any).effectiveUser.id;
+      const completions = await storage.getUserChecklistCompletions(userId);
+      res.json(completions);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Update a checklist item completion
+  app.post("/api/checklists/completions", isAuthenticated, async (req, res, next) => {
+    try {
+      // Validate request body
+      const validation = updateCompletionSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ message: validation.error.message });
+      }
+
+      const { itemId, completed, targetUserId } = validation.data;
+      const currentUserId = req.user!.id;
+      const isAdmin = req.user!.role === "admin";
+      
+      // Determine which user's completion to update
+      // During impersonation: only effectiveUser
+      // Not impersonating: admin can target any user, non-admin only themselves
+      const isImpersonating = (req as any).session?.impersonatedUserId;
+      let userId: string;
+      
+      if (isImpersonating) {
+        userId = (req as any).effectiveUser.id;
+      } else if (isAdmin && targetUserId) {
+        // Validate target user exists
+        const targetUser = await storage.getUser(targetUserId);
+        if (!targetUser) {
+          return res.status(404).json({ message: "Target user not found" });
+        }
+        userId = targetUserId;
+      } else {
+        userId = (req as any).effectiveUser.id;
+      }
+      
+      // Delegate admin-only check to storage
+      const completion = await storage.updateChecklistCompletion(userId, itemId, completed, currentUserId, isAdmin);
+      res.json(completion);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Admin: Create a new tab
+  app.post("/api/checklists/tabs", isAdmin, async (req, res, next) => {
+    try {
+      const validation = insertChecklistTabSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ message: validation.error.message });
+      }
+      const tab = await storage.createChecklistTab(validation.data);
+      res.json(tab);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Admin: Update a tab
+  app.patch("/api/checklists/tabs/:id", isAdmin, async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const validation = insertChecklistTabSchema.partial().safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ message: validation.error.message });
+      }
+      const tab = await storage.updateChecklistTab(id, validation.data);
+      if (!tab) {
+        return res.status(404).json({ message: "Tab not found" });
+      }
+      res.json(tab);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Admin: Delete a tab
+  app.delete("/api/checklists/tabs/:id", isAdmin, async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      await storage.deleteChecklistTab(id);
+      res.status(204).send();
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Admin: Create a new section
+  app.post("/api/checklists/sections", isAdmin, async (req, res, next) => {
+    try {
+      const validation = insertChecklistSectionSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ message: validation.error.message });
+      }
+      const section = await storage.createChecklistSection(validation.data);
+      res.json(section);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Admin: Update a section
+  app.patch("/api/checklists/sections/:id", isAdmin, async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const validation = insertChecklistSectionSchema.partial().safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ message: validation.error.message });
+      }
+      const section = await storage.updateChecklistSection(id, validation.data);
+      if (!section) {
+        return res.status(404).json({ message: "Section not found" });
+      }
+      res.json(section);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Admin: Delete a section
+  app.delete("/api/checklists/sections/:id", isAdmin, async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      await storage.deleteChecklistSection(id);
+      res.status(204).send();
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Admin: Create a new item
+  app.post("/api/checklists/items", isAdmin, async (req, res, next) => {
+    try {
+      const validation = insertChecklistItemSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ message: validation.error.message });
+      }
+      const item = await storage.createChecklistItem(validation.data);
+      res.json(item);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Admin: Update an item
+  app.patch("/api/checklists/items/:id", isAdmin, async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const validation = insertChecklistItemSchema.partial().safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ message: validation.error.message });
+      }
+      const item = await storage.updateChecklistItem(id, validation.data);
+      if (!item) {
+        return res.status(404).json({ message: "Item not found" });
+      }
+      res.json(item);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Admin: Delete an item
+  app.delete("/api/checklists/items/:id", isAdmin, async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      await storage.deleteChecklistItem(id);
+      res.status(204).send();
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Admin: Get all users' completion stats for a checklist type
+  app.get("/api/admin/checklists/:checklistType/all-stats", isAdmin, async (req, res, next) => {
+    try {
+      const { checklistType } = req.params;
+      if (!["maintenance_pp", "onboarding", "repair_station"].includes(checklistType)) {
+        return res.status(400).json({ message: "Invalid checklist type" });
+      }
+      const stats = await storage.getAllUsersChecklistStats(checklistType as "maintenance_pp" | "onboarding" | "repair_station");
+      res.json(stats);
     } catch (error) {
       next(error);
     }
