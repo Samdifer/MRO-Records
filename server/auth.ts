@@ -223,6 +223,93 @@ export function setupAuth(app: Express) {
     });
   });
 
+  // Password reset request endpoint
+  app.post("/api/request-reset", async (req, res, next) => {
+    try {
+      const { email } = req.body;
+      
+      if (!email) {
+        return res.status(400).send("Email is required");
+      }
+      
+      // Find user by email
+      const user = await storage.getUserByEmail(email);
+      
+      // Always return success even if user doesn't exist (security best practice)
+      // to prevent email enumeration attacks
+      if (!user) {
+        return res.status(200).json({ 
+          message: "If an account exists with that email, you will receive password reset instructions." 
+        });
+      }
+      
+      // Generate reset token
+      const resetToken = generateResetToken();
+      const expiresAt = new Date();
+      expiresAt.setHours(expiresAt.getHours() + 1); // 1 hour expiry
+      
+      // Save token to database
+      await storage.createPasswordResetToken(user.id, resetToken, expiresAt);
+      
+      // Send password reset email
+      try {
+        await sendPasswordResetEmail(user.email, resetToken, user.fullName);
+      } catch (emailError) {
+        console.error("Failed to send password reset email:", emailError);
+        // Don't expose email error to user for security reasons
+      }
+      
+      res.status(200).json({ 
+        message: "If an account exists with that email, you will receive password reset instructions." 
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Password reset endpoint
+  app.post("/api/reset-password", async (req, res, next) => {
+    try {
+      const { token, newPassword } = req.body;
+      
+      if (!token || !newPassword) {
+        return res.status(400).send("Token and new password are required");
+      }
+      
+      if (newPassword.length < 8) {
+        return res.status(400).send("Password must be at least 8 characters long");
+      }
+      
+      // Get token from database
+      const resetToken = await storage.getPasswordResetToken(token);
+      
+      if (!resetToken) {
+        return res.status(400).send("Invalid or expired reset token");
+      }
+      
+      // Check if token has expired
+      if (new Date() > resetToken.expiresAt) {
+        // Delete expired token
+        await storage.deletePasswordResetToken(token);
+        return res.status(400).send("Reset token has expired. Please request a new one.");
+      }
+      
+      // Update user password
+      const hashedPassword = await hashPassword(newPassword);
+      await storage.updateUser(resetToken.userId, { password: hashedPassword });
+      
+      // Delete used token
+      await storage.deletePasswordResetToken(token);
+      
+      // Clean up expired tokens
+      await storage.deleteExpiredResetTokens();
+      
+      res.status(200).json({ message: "Password reset successfully. You can now log in with your new password." });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   // User password change endpoint
   app.post("/api/change-password", isAuthenticated, async (req, res, next) => {
     try {

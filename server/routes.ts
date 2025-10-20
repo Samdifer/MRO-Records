@@ -8,7 +8,7 @@ import { extractResumeData, mapTrainingDocument } from "./openai";
 import multer from "multer";
 import { z } from "zod";
 import { insertUserSchema, processingQueue } from "@shared/schema";
-import { sendVerificationEmail, generateVerificationCode } from "./emailService";
+import { sendVerificationEmail, generateVerificationCode, sendPasswordResetEmail, generateResetToken } from "./emailService";
 import { db } from "./db";
 import { eq } from "drizzle-orm";
 
