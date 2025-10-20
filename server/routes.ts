@@ -1816,79 +1816,124 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ? allUsers.filter(u => u.baseOfOperations === baseOfOperations)
         : allUsers;
 
-      // Collect user breakdown data
+      // Collect user breakdown data with detailed equipment entries
       const userBreakdown: Array<{
         userId: string;
         fullName: string;
         roleTitle: string | null;
         baseOfOperations: string | null;
-        months: number;
-        years: number;
-        monthsRemainder: number;
+        totalMonths: number;
+        equipment: Array<{
+          name: string;
+          months: number;
+          years: number;
+          monthsRemainder: number;
+        }>;
       }> = [];
 
       for (const user of filteredUsers) {
         const activeForm = await storage.getActiveWorkHistoryForm(user.id);
         if (!activeForm) continue;
 
-        let userMonths = 0;
+        const userEquipment: Array<{
+          name: string;
+          months: number;
+          years: number;
+          monthsRemainder: number;
+        }> = [];
+        let totalMonths = 0;
 
-        // Get the appropriate experience entries based on type
+        // Get the appropriate experience entries based on type and match by manufacturer
         if (equipmentType === 'airframe') {
           const entries = await storage.getAirframeExperienceByForm(activeForm.id);
           for (const entry of entries) {
-            const entryName = [entry.aircraftMake, entry.aircraftSeries, entry.aircraftModel]
-              .filter(Boolean)
-              .join(' - ');
-            if (entryName === equipmentName) {
-              userMonths += entry.calculatedDurationMonths || 0;
+            const makeTrimmed = (entry.aircraftMake || '').trim();
+            const make = makeTrimmed || 'Unknown';
+            
+            // Match by manufacturer name (case-insensitive)
+            if (make.toLowerCase() === equipmentName.toLowerCase()) {
+              const equipmentName = [entry.aircraftMake, entry.aircraftSeries, entry.aircraftModel]
+                .filter(Boolean)
+                .join(' - ');
+              const months = entry.calculatedDurationMonths || 0;
+              
+              userEquipment.push({
+                name: equipmentName,
+                months,
+                years: Math.floor(months / 12),
+                monthsRemainder: months % 12,
+              });
+              totalMonths += months;
             }
           }
         } else if (equipmentType === 'powerplant') {
           const entries = await storage.getPowerplantExperienceByForm(activeForm.id);
           for (const entry of entries) {
-            const entryName = [entry.powerplantMake, entry.powerplantSeries, entry.powerplantModel]
-              .filter(Boolean)
-              .join(' - ');
-            if (entryName === equipmentName) {
-              userMonths += entry.calculatedDurationMonths || 0;
+            const makeTrimmed = (entry.powerplantMake || '').trim();
+            const make = makeTrimmed || 'Unknown';
+            
+            // Match by manufacturer name (case-insensitive)
+            if (make.toLowerCase() === equipmentName.toLowerCase()) {
+              const equipmentName = [entry.powerplantMake, entry.powerplantSeries, entry.powerplantModel]
+                .filter(Boolean)
+                .join(' - ');
+              const months = entry.calculatedDurationMonths || 0;
+              
+              userEquipment.push({
+                name: equipmentName,
+                months,
+                years: Math.floor(months / 12),
+                monthsRemainder: months % 12,
+              });
+              totalMonths += months;
             }
           }
         } else if (equipmentType === 'avionics') {
           const entries = await storage.getAvionicsExperienceByForm(activeForm.id);
           for (const entry of entries) {
-            const entryName = [entry.avionicsMake, entry.avionicsSeries, entry.avionicsModel]
-              .filter(Boolean)
-              .join(' - ');
-            if (entryName === equipmentName) {
-              userMonths += entry.calculatedDurationMonths || 0;
+            const makeTrimmed = (entry.avionicsMake || '').trim();
+            const make = makeTrimmed || 'Unknown';
+            
+            // Match by manufacturer name (case-insensitive)
+            if (make.toLowerCase() === equipmentName.toLowerCase()) {
+              const equipmentName = [entry.avionicsMake, entry.avionicsSeries, entry.avionicsModel]
+                .filter(Boolean)
+                .join(' - ');
+              const months = entry.calculatedDurationMonths || 0;
+              
+              userEquipment.push({
+                name: equipmentName,
+                months,
+                years: Math.floor(months / 12),
+                monthsRemainder: months % 12,
+              });
+              totalMonths += months;
             }
           }
         }
 
         // Only include users who have experience with this equipment
-        if (userMonths > 0) {
+        if (totalMonths > 0) {
           userBreakdown.push({
             userId: user.id,
             fullName: user.fullName,
             roleTitle: user.roleTitle,
             baseOfOperations: user.baseOfOperations,
-            months: userMonths,
-            years: Math.floor(userMonths / 12),
-            monthsRemainder: userMonths % 12,
+            totalMonths,
+            equipment: userEquipment,
           });
         }
       }
 
       // Sort by total months descending
-      userBreakdown.sort((a, b) => b.months - a.months);
+      userBreakdown.sort((a, b) => b.totalMonths - a.totalMonths);
 
       res.json({
         equipmentType,
         equipmentName,
         users: userBreakdown,
         totalUsers: userBreakdown.length,
-        totalMonths: userBreakdown.reduce((sum, u) => sum + u.months, 0),
+        totalMonths: userBreakdown.reduce((sum, u) => sum + u.totalMonths, 0),
       });
     } catch (error) {
       next(error);

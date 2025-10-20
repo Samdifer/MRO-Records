@@ -45,14 +45,20 @@ type SelectedEquipment = {
   name: string;
 };
 
+type EquipmentDetail = {
+  name: string;
+  months: number;
+  years: number;
+  monthsRemainder: number;
+};
+
 type UserBreakdown = {
   userId: string;
   fullName: string;
   roleTitle: string | null;
   baseOfOperations: string | null;
-  months: number;
-  years: number;
-  monthsRemainder: number;
+  totalMonths: number;
+  equipment: EquipmentDetail[];
 };
 
 type BreakdownData = {
@@ -433,38 +439,55 @@ export default function TeamPage() {
                 </div>
               </div>
 
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Technician</TableHead>
-                    <TableHead>Job Title</TableHead>
-                    <TableHead>Location</TableHead>
-                    <TableHead className="text-right">Experience</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {breakdownData.users.map((user) => (
-                    <TableRow key={user.userId} data-testid={`row-user-${user.userId}`}>
-                      <TableCell className="font-medium">{user.fullName}</TableCell>
-                      <TableCell>
-                        <span className="text-sm text-muted-foreground">
-                          {user.roleTitle || 'N/A'}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        {user.baseOfOperations && (
-                          <Badge variant="secondary" className="text-xs">
-                            {user.baseOfOperations}
-                          </Badge>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right font-medium">
-                        {formatExperienceTime(user.years, user.monthsRemainder)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <div className="space-y-3">
+                {breakdownData.users.map((user) => (
+                  <Card key={user.userId} data-testid={`card-user-${user.userId}`}>
+                    <CardHeader className="pb-3">
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <h4 className="font-medium text-base">{user.fullName}</h4>
+                          <div className="flex items-center gap-2 mt-1">
+                            <span className="text-sm text-muted-foreground">
+                              {user.roleTitle || 'N/A'}
+                            </span>
+                            {user.baseOfOperations && (
+                              <>
+                                <span className="text-muted-foreground">•</span>
+                                <Badge variant="secondary" className="text-xs">
+                                  {user.baseOfOperations}
+                                </Badge>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-sm text-muted-foreground">Total Experience</p>
+                          <p className="font-medium text-lg">
+                            {Math.floor(user.totalMonths / 12)}y {user.totalMonths % 12}m
+                          </p>
+                        </div>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="pt-0">
+                      <div className="space-y-2">
+                        <p className="text-sm font-medium text-muted-foreground mb-2">Equipment Details:</p>
+                        {user.equipment.map((equip, idx) => (
+                          <div 
+                            key={`${user.userId}-${idx}`} 
+                            className="flex items-center justify-between p-2 rounded bg-muted/30"
+                            data-testid={`equipment-${user.userId}-${idx}`}
+                          >
+                            <span className="text-sm">{equip.name}</span>
+                            <span className="text-sm font-medium">
+                              {formatExperienceTime(equip.years, equip.monthsRemainder)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
             </div>
           ) : (
             <div className="py-12 text-center text-muted-foreground">
