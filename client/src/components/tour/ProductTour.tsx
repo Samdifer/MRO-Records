@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+import { useLocation } from "wouter";
 import { useProductTour } from "@/contexts/ProductTourContext";
 import { TourModal } from "./TourModal";
 import { TourTooltip } from "./TourTooltip";
@@ -14,10 +16,61 @@ export function ProductTour() {
     skipTour,
   } = useProductTour();
 
+  const [location] = useLocation();
+  const navigationTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const processedStepRef = useRef<number | null>(null);
+
   if (!isActive || !currentStepData) return null;
 
   const isFirstStep = currentStep === 0;
   const isLastStep = currentStep === totalSteps - 1;
+
+  // Handle navigation step auto-advance
+  useEffect(() => {
+    // Only process navigation steps
+    if (currentStepData.type !== "navigation") {
+      return;
+    }
+
+    // Prevent processing the same step multiple times
+    if (processedStepRef.current === currentStep) {
+      return;
+    }
+
+    // Check if we're on the correct page
+    const targetPage = currentStepData.page;
+    if (targetPage && location !== targetPage) {
+      return;
+    }
+
+    // Mark this step as processed
+    processedStepRef.current = currentStep;
+
+    // Clear any existing timer
+    if (navigationTimerRef.current) {
+      clearTimeout(navigationTimerRef.current);
+    }
+
+    // Auto-advance after a brief moment to let the page transition complete
+    navigationTimerRef.current = setTimeout(() => {
+      nextStep();
+    }, 300);
+
+    // Cleanup function
+    return () => {
+      if (navigationTimerRef.current) {
+        clearTimeout(navigationTimerRef.current);
+        navigationTimerRef.current = null;
+      }
+    };
+  }, [currentStep, currentStepData, location, nextStep]);
+
+  // Reset processed step when step changes
+  useEffect(() => {
+    if (currentStepData.type !== "navigation") {
+      processedStepRef.current = null;
+    }
+  }, [currentStep, currentStepData.type]);
 
   // Render modal steps
   if (currentStepData.type === "modal") {
@@ -61,13 +114,9 @@ export function ProductTour() {
     );
   }
 
-  // Navigation steps automatically advance when the page changes
-  // The context handles navigation, so we just show nothing here
+  // Navigation steps automatically advance via useEffect above
+  // We just show nothing while waiting for the navigation to complete
   if (currentStepData.type === "navigation") {
-    // Auto-advance after a brief moment to let the page transition complete
-    setTimeout(() => {
-      nextStep();
-    }, 300);
     return null;
   }
 
