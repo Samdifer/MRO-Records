@@ -7,7 +7,7 @@ import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 import { storage } from "./storage";
 import { User } from "@shared/schema";
-import { sendVerificationEmail, generateVerificationCode } from "./emailService";
+import { sendVerificationEmail, generateVerificationCode, sendPasswordResetEmail, generateResetToken } from "./emailService";
 
 declare module "express-session" {
   interface SessionData {
