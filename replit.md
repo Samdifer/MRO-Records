@@ -81,11 +81,13 @@ The frontend is built with React + Vite, utilizing Material Design 3 for a moder
   - **Technician Experience Scatter Plot (Team Dashboard):** Interactive visualization showing relationship between total years of experience and total equipment entries (airframe + powerplant + avionics) for all technicians:
     - **Color Coding:** Data points colored by base location (BJC=blue, SLC=red, Unassigned=grey)
     - **Zoom & Pan:** Multiple interaction methods supported:
-      - Box zoom: Click-drag to select region for detailed view with visual ReferenceArea feedback
+      - Pan navigation: Click-and-drag to move viewport around (regular drag without modifier)
+      - Box zoom: Shift+click-and-drag to select region for detailed view with visual ReferenceArea feedback
       - Mouse wheel zoom: Scroll to zoom in/out centered on cursor position
       - Zoom buttons: In/out controls with 20% increments
       - Reset zoom: One-click return to default view
       - Bounds clamping: Prevents excessive zoom beyond data range (min 5%, max 300%)
+      - Keyboard event tracking: Global shift key detection for seamless pan/zoom mode switching
     - **Intelligent Label Positioning:** Domain-aware collision detection prevents label overlap:
       - Dynamic thresholds: 8% of X range, 15% of Y range (adapts to zoom level)
       - Priority-based: High-value data points (more equipment entries) get labels shown first

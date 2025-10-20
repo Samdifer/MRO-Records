@@ -43,8 +43,9 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
   const [selectedTechnician, setSelectedTechnician] = useState<string | null>(null);
   const [xDomain, setXDomain] = useState<[number | string, number | string]>(["auto", "auto"]);
   const [yDomain, setYDomain] = useState<[number | string, number | string]>(["auto", "auto"]);
-  const [zoomArea, setZoomArea] = useState<{ x1: number; y1: number; x2?: number; y2?: number; startTime: number } | null>(null);
+  const [zoomArea, setZoomArea] = useState<{ x1: number; y1: number; x2?: number; y2?: number; startTime: number; isShiftKey: boolean } | null>(null);
   const [labelPositions, setLabelPositions] = useState<Map<string, { x: number; y: number; visible: boolean }>>(new Map());
+  const [isShiftPressed, setIsShiftPressed] = useState(false);
 
   const { data, isLoading } = useQuery<TechnicianScatterData[]>({
     queryKey: ["/api/team-dashboard/technician-scatter", baseOfOperations],
@@ -137,6 +138,28 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
     setLabelPositions(visibleLabels);
   }, [data, xDomain, yDomain, dataBounds]); // Re-calculate when zoom changes
 
+  // Track shift key state for box zoom vs pan
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Shift') {
+        setIsShiftPressed(true);
+      }
+    };
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'Shift') {
+        setIsShiftPressed(false);
+      }
+    };
+    
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+    };
+  }, []);
+
   // Reset zoom when filter changes
   useEffect(() => {
     handleResetZoom();
@@ -149,11 +172,11 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
   };
 
   const handleMouseDown = (e: any) => {
-    // Only start zoom if clicking in empty space (not on a data point)
+    // Only start drag if clicking in empty space (not on a data point)
     if (e && e.xValue !== undefined && e.yValue !== undefined) {
       if (e.activeTooltipIndex === undefined) {
-        // Record start position and time
-        setZoomArea({ x1: e.xValue, y1: e.yValue, startTime: Date.now() });
+        // Record start position, time, and whether shift key is held
+        setZoomArea({ x1: e.xValue, y1: e.yValue, startTime: Date.now(), isShiftKey: isShiftPressed });
       }
     }
   };
@@ -165,27 +188,43 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
   };
 
   const handleMouseUp = () => {
-    if (zoomArea) {
-      // Only zoom if there was actual drag movement and some time elapsed
+    if (zoomArea && dataBounds) {
       const timeDiff = Date.now() - zoomArea.startTime;
       const isDrag = zoomArea.x2 !== undefined && zoomArea.y2 !== undefined;
       const hasMovement = isDrag && (
-        Math.abs(zoomArea.x2 - zoomArea.x1) > 0.5 ||
-        Math.abs(zoomArea.y2 - zoomArea.y1) > 0.5
+        Math.abs((zoomArea.x2 || zoomArea.x1) - zoomArea.x1) > 0.5 ||
+        Math.abs((zoomArea.y2 || zoomArea.y1) - zoomArea.y1) > 0.5
       );
       
       if (isDrag && hasMovement && timeDiff > 100) {
-        // This was a drag, apply zoom
-        const { x1, x2, y1, y2 } = zoomArea;
-        const newXMin = Math.min(x1, x2 || x1);
-        const newXMax = Math.max(x1, x2 || x1);
-        const newYMin = Math.min(y1, y2 || y1);
-        const newYMax = Math.max(y1, y2 || y1);
-        
-        // Ensure minimum range to prevent domain collapse
-        if (newXMax - newXMin > 0.1 && newYMax - newYMin > 0.1) {
-          setXDomain([newXMin, newXMax]);
-          setYDomain([newYMin, newYMax]);
+        if (zoomArea.isShiftKey) {
+          // Shift + drag: Box zoom
+          const { x1, x2, y1, y2 } = zoomArea;
+          const newXMin = Math.min(x1, x2 || x1);
+          const newXMax = Math.max(x1, x2 || x1);
+          const newYMin = Math.min(y1, y2 || y1);
+          const newYMax = Math.max(y1, y2 || y1);
+          
+          // Ensure minimum range to prevent domain collapse
+          if (newXMax - newXMin > 0.1 && newYMax - newYMin > 0.1) {
+            setXDomain([newXMin, newXMax]);
+            setYDomain([newYMin, newYMax]);
+          }
+        } else {
+          // Regular drag: Pan
+          const { x1, x2, y1, y2 } = zoomArea;
+          const deltaX = x1 - (x2 || x1);
+          const deltaY = y1 - (y2 || y1);
+          
+          // Get current domain
+          const currentXMin = xDomain[0] === "auto" ? dataBounds.xMin : Number(xDomain[0]);
+          const currentXMax = xDomain[1] === "auto" ? dataBounds.xMax : Number(xDomain[1]);
+          const currentYMin = yDomain[0] === "auto" ? dataBounds.yMin : Number(yDomain[0]);
+          const currentYMax = yDomain[1] === "auto" ? dataBounds.yMax : Number(yDomain[1]);
+          
+          // Apply delta to shift the viewport
+          setXDomain([currentXMin + deltaX, currentXMax + deltaX]);
+          setYDomain([currentYMin + deltaY, currentYMax + deltaY]);
         }
       }
     }
@@ -428,7 +467,7 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
                         allowDataOverflow
                       />
                       <Tooltip content={<CustomTooltip />} cursor={{ strokeDasharray: '3 3' }} />
-                      {zoomArea && zoomArea.x2 !== undefined && zoomArea.y2 !== undefined && (
+                      {zoomArea && zoomArea.isShiftKey && zoomArea.x2 !== undefined && zoomArea.y2 !== undefined && (
                         <ReferenceArea
                           x1={zoomArea.x1}
                           x2={zoomArea.x2}
@@ -456,7 +495,7 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
                     </ScatterChart>
                   </ResponsiveContainer>
                   <p className="text-xs text-muted-foreground text-center mt-2">
-                    Drag to zoom • Scroll to zoom • Click dots for details
+                    Drag to pan • Shift+drag to zoom • Scroll to zoom • Click dots for details
                   </p>
                 </div>
               ) : (
