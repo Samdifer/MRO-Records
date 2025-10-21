@@ -2440,6 +2440,192 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Admin: Download CSV template for a checklist type
+  app.get("/api/admin/checklists/:checklistType/template", isAdmin, async (req, res, next) => {
+    try {
+      const { checklistType } = req.params;
+      if (!["maintenance_pp", "onboarding", "repair_station"].includes(checklistType)) {
+        return res.status(400).json({ message: "Invalid checklist type" });
+      }
+
+      const tabs = await storage.getChecklistTabs(checklistType as "maintenance_pp" | "onboarding" | "repair_station");
+      
+      // Build CSV data
+      const csvData = [];
+      for (const tab of tabs) {
+        for (const section of tab.sections || []) {
+          for (const item of section.items || []) {
+            csvData.push({
+              'Tab Name': tab.name,
+              'Tab Order': tab.order,
+              'Section Name': section.name,
+              'Section Order': section.order,
+              'Item Title': item.title,
+              'Item Description': item.description || '',
+              'Item Order': item.order,
+            });
+          }
+        }
+      }
+
+      // Generate CSV using Papa Parse
+      const Papa = (await import('papaparse')).default;
+      const csv = Papa.unparse(csvData);
+      
+      // Set headers for file download
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', `attachment; filename="${checklistType}_checklist_template.csv"`);
+      res.send(csv);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Admin: Upload CSV to update checklist content
+  app.post("/api/admin/checklists/:checklistType/upload", isAdmin, async (req, res, next) => {
+    try {
+      const { checklistType } = req.params;
+      if (!["maintenance_pp", "onboarding", "repair_station"].includes(checklistType)) {
+        return res.status(400).json({ message: "Invalid checklist type" });
+      }
+
+      const { csvData } = req.body;
+      if (!csvData) {
+        return res.status(400).json({ message: "CSV data is required" });
+      }
+
+      // Parse CSV
+      const Papa = (await import('papaparse')).default;
+      const parsed = Papa.parse(csvData, { header: true, skipEmptyLines: true });
+      
+      if (parsed.errors.length > 0) {
+        return res.status(400).json({ 
+          message: "CSV parsing error", 
+          errors: parsed.errors 
+        });
+      }
+
+      const rows = parsed.data as any[];
+      
+      // Validate required columns
+      const requiredColumns = ['Tab Name', 'Tab Order', 'Section Name', 'Section Order', 'Item Title', 'Item Order'];
+      const firstRow = rows[0] || {};
+      const missingColumns = requiredColumns.filter(col => !(col in firstRow));
+      
+      if (missingColumns.length > 0) {
+        return res.status(400).json({ 
+          message: `Missing required columns: ${missingColumns.join(', ')}` 
+        });
+      }
+
+      // Group by tabs and sections
+      interface TabData {
+        name: string;
+        order: number;
+        sections: {
+          name: string;
+          order: number;
+          items: {
+            title: string;
+            description: string;
+            order: number;
+          }[];
+        }[];
+      }
+
+      const tabsMap = new Map<string, TabData>();
+      
+      for (const row of rows) {
+        const tabName = row['Tab Name']?.trim();
+        const tabOrder = parseInt(row['Tab Order']);
+        const sectionName = row['Section Name']?.trim();
+        const sectionOrder = parseInt(row['Section Order']);
+        const itemTitle = row['Item Title']?.trim();
+        const itemDescription = row['Item Description']?.trim() || '';
+        const itemOrder = parseInt(row['Item Order']);
+
+        // Validate row data
+        if (!tabName || isNaN(tabOrder) || !sectionName || isNaN(sectionOrder) || !itemTitle || isNaN(itemOrder)) {
+          return res.status(400).json({ 
+            message: `Invalid row data: ${JSON.stringify(row)}` 
+          });
+        }
+
+        // Get or create tab
+        if (!tabsMap.has(tabName)) {
+          tabsMap.set(tabName, {
+            name: tabName,
+            order: tabOrder,
+            sections: [],
+          });
+        }
+        
+        const tabData = tabsMap.get(tabName)!;
+        
+        // Find or create section
+        let sectionData = tabData.sections.find(s => s.name === sectionName);
+        if (!sectionData) {
+          sectionData = {
+            name: sectionName,
+            order: sectionOrder,
+            items: [],
+          };
+          tabData.sections.push(sectionData);
+        }
+        
+        // Add item
+        sectionData.items.push({
+          title: itemTitle,
+          description: itemDescription,
+          order: itemOrder,
+        });
+      }
+
+      // Delete existing checklist data for this type
+      const existingTabs = await storage.getChecklistTabs(checklistType as "maintenance_pp" | "onboarding" | "repair_station");
+      for (const tab of existingTabs) {
+        await storage.deleteChecklistTab(tab.id);
+      }
+
+      // Create new tabs, sections, and items
+      const createdTabs = [];
+      for (const [, tabData] of tabsMap) {
+        const newTab = await storage.createChecklistTab({
+          name: tabData.name,
+          order: tabData.order,
+          checklistType: checklistType as "maintenance_pp" | "onboarding" | "repair_station",
+        });
+        
+        for (const sectionData of tabData.sections) {
+          const newSection = await storage.createChecklistSection({
+            tabId: newTab.id,
+            name: sectionData.name,
+            order: sectionData.order,
+          });
+          
+          for (const itemData of sectionData.items) {
+            await storage.createChecklistItem({
+              sectionId: newSection.id,
+              title: itemData.title,
+              description: itemData.description,
+              order: itemData.order,
+            });
+          }
+        }
+        
+        createdTabs.push(newTab);
+      }
+
+      res.json({ 
+        message: "Checklist updated successfully", 
+        tabsCreated: createdTabs.length,
+        totalItems: rows.length 
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
