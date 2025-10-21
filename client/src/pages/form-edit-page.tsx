@@ -262,17 +262,16 @@ function AircraftExperienceSection({
                 <Label>Applicable Experience</Label>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mt-2">
                   {Object.entries(applicableExperience).map(([key, label]) => (
-                    <div key={key} className="flex items-center space-x-2">
+                    <Label key={key} className="flex items-center space-x-2 cursor-pointer">
                       <Checkbox
-                        id={`${entry.id}-${key}`}
                         checked={(effectiveEntry as any)[key] || false}
                         onCheckedChange={(checked) => debouncedSave(entry.id, { [key]: checked as boolean } as any)}
                         data-testid={`checkbox-${key}-${entry.id}`}
                       />
-                      <Label htmlFor={`${entry.id}-${key}`} className="cursor-pointer text-sm">
+                      <span className="text-sm">
                         {label}
-                      </Label>
-                    </div>
+                      </span>
+                    </Label>
                   ))}
                 </div>
               </div>
@@ -576,22 +575,18 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
               </div>
             </div>
 
-            <div className="flex items-center space-x-2 pt-4 border-t">
+            <Label className="flex items-center space-x-2 pt-4 border-t cursor-pointer">
               <Checkbox
-                id={`count-aviation-${entry.id}`}
                 checked={effectiveEntry.countAsAviationExperience ?? true}
                 onCheckedChange={(checked) => 
                   debouncedSave(entry.id, { countAsAviationExperience: checked === true })
                 }
                 data-testid={`checkbox-aviation-exp-${entry.id}`}
               />
-              <Label 
-                htmlFor={`count-aviation-${entry.id}`}
-                className="text-sm font-normal cursor-pointer"
-              >
+              <span className="text-sm font-normal">
                 Count experience as aviation experience
-              </Label>
-            </div>
+              </span>
+            </Label>
           </div>
         );
       })}
