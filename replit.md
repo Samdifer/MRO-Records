@@ -28,6 +28,7 @@ The admin user management table includes quick-access buttons for each user: Onb
 - **Data Model:** PostgreSQL schema for users, email verifications, KA-310/TR-1005 forms, employment, and specialized experience tracking.
 - **Background Processing:** A worker (`server/worker.ts`) handles document processing and verification cleanup.
 - **Auto-save System:** Implemented with a 300ms debounce and optimistic updates.
+- **Checkbox Interaction Fix:** Checkboxes in work history forms wrap inside labels (without htmlFor) to prevent focus-triggered page jumping while maintaining full click functionality on both checkbox and label text.
 - **Document Processing:** Supports PDF, DOCX, DOC, RTF, and TXT formats with error handling.
 
 ### Feature Specifications
