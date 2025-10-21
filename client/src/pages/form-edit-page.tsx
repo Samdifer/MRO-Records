@@ -74,6 +74,8 @@ function AircraftExperienceSection({
   const { toast } = useToast();
   const [saveStatus, setSaveStatus] = useState<Record<string, "idle" | "saving" | "saved">>({});
   const [localEntries, setLocalEntries] = useState<Record<string, Partial<AircraftExperienceEntry>>>({});
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [entryToDelete, setEntryToDelete] = useState<string | null>(null);
 
   const fieldNames = {
     airframe: { make: "aircraftMake", model: "aircraftModel", series: "aircraftSeries" },
@@ -152,12 +154,25 @@ function AircraftExperienceSection({
         (query.queryKey[0].startsWith("/api/dashboard") || 
          query.queryKey[0].startsWith("/api/team-dashboard"))
       });
+      setDeleteDialogOpen(false);
+      setEntryToDelete(null);
       toast({
         title: "Success",
         description: `${type.charAt(0).toUpperCase() + type.slice(1)} entry deleted`,
       });
     },
   });
+
+  const handleDeleteClick = (id: string) => {
+    setEntryToDelete(id);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleConfirmDelete = () => {
+    if (entryToDelete) {
+      deleteEntryMutation.mutate(entryToDelete);
+    }
+  };
 
   const debouncedSave = useCallback(
     (() => {
@@ -203,7 +218,7 @@ function AircraftExperienceSection({
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => deleteEntryMutation.mutate(entry.id)}
+                  onClick={() => handleDeleteClick(entry.id)}
                   disabled={deleteEntryMutation.isPending}
                   data-testid={`button-delete-${entry.id}`}
                 >
@@ -287,6 +302,27 @@ function AircraftExperienceSection({
         <Plus className="h-4 w-4 mr-2" />
         Add {type.charAt(0).toUpperCase() + type.slice(1)} Entry
       </Button>
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent data-testid="dialog-confirm-delete">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Entry</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this {type} experience entry? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDelete}
+              data-testid="button-confirm-delete"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -295,6 +331,8 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
   const { toast } = useToast();
   const [saveStatus, setSaveStatus] = useState<Record<string, "idle" | "saving" | "saved">>({});
   const [localEntries, setLocalEntries] = useState<Record<string, Partial<EmploymentEntry>>>({});
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [entryToDelete, setEntryToDelete] = useState<string | null>(null);
 
   const createEntryMutation = useMutation({
     mutationFn: async () => {
@@ -359,12 +397,25 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
         (query.queryKey[0].startsWith("/api/dashboard") || 
          query.queryKey[0].startsWith("/api/team-dashboard"))
       });
+      setDeleteDialogOpen(false);
+      setEntryToDelete(null);
       toast({
         title: "Success",
         description: "Employment entry deleted",
       });
     },
   });
+
+  const handleDeleteClick = (id: string) => {
+    setEntryToDelete(id);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleConfirmDelete = () => {
+    if (entryToDelete) {
+      deleteEntryMutation.mutate(entryToDelete);
+    }
+  };
 
   const debouncedSave = useCallback(
     (() => {
@@ -422,7 +473,7 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => deleteEntryMutation.mutate(entry.id)}
+                  onClick={() => handleDeleteClick(entry.id)}
                   data-testid={`button-delete-entry-${entry.id}`}
                 >
                   <Trash2 className="h-4 w-4" />
@@ -555,6 +606,27 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
         <Plus className="h-4 w-4 mr-2" />
         Add Employment Entry
       </Button>
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent data-testid="dialog-confirm-delete-employment">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Employment Entry</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this employment entry? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete-employment">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDelete}
+              data-testid="button-confirm-delete-employment"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
