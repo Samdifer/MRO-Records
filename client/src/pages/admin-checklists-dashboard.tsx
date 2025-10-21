@@ -1,13 +1,16 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Eye } from "lucide-react";
-import { useState } from "react";
+import { Eye, Download, Upload } from "lucide-react";
+import { useState, useRef } from "react";
 import { useLocation } from "wouter";
 import { format } from "date-fns";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import Papa from "papaparse";
 
 interface UserChecklistStats {
   userId: string;
@@ -31,6 +34,8 @@ interface ChecklistDashboardProps {
 function ChecklistDashboard({ checklistType, title, description, viewRoute }: ChecklistDashboardProps) {
   const [, setLocation] = useLocation();
   const [searchTerm, setSearchTerm] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { toast } = useToast();
 
   const { data: stats = [], isLoading } = useQuery<UserChecklistStats[]>({
     queryKey: ["/api/admin/checklists", checklistType, "all-stats"],
@@ -40,6 +45,81 @@ function ChecklistDashboard({ checklistType, title, description, viewRoute }: Ch
       return res.json();
     },
   });
+
+  // Download CSV template
+  const handleDownloadTemplate = async () => {
+    try {
+      const res = await fetch(`/api/admin/checklists/${checklistType}/template`);
+      if (!res.ok) throw new Error("Failed to download template");
+      
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${checklistType}_checklist_template.csv`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      
+      toast({
+        title: "Template downloaded",
+        description: "CSV template downloaded successfully",
+      });
+    } catch (error) {
+      toast({
+        title: "Download failed",
+        description: error instanceof Error ? error.message : "Failed to download template",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Upload CSV mutation
+  const uploadMutation = useMutation({
+    mutationFn: async (csvData: string) => {
+      const res = await apiRequest("POST", `/api/admin/checklists/${checklistType}/upload`, {
+        csvData,
+      });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Upload successful",
+        description: `Created ${data.tabsCreated} tabs with ${data.totalItems} items`,
+      });
+      // Invalidate queries to refresh data
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/checklists", checklistType] });
+      queryClient.invalidateQueries({ queryKey: ["/api/checklists", checklistType] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Upload failed",
+        description: error.message || "Failed to upload CSV",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Handle file upload
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const csvData = e.target?.result as string;
+      if (csvData) {
+        uploadMutation.mutate(csvData);
+      }
+    };
+    reader.readAsText(file);
+
+    // Reset file input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
 
   const [sortField, setSortField] = useState<keyof UserChecklistStats>("userName");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
@@ -112,8 +192,41 @@ function ChecklistDashboard({ checklistType, title, description, viewRoute }: Ch
   return (
     <Card data-testid={`card-dashboard-${checklistType}`}>
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
+        <div className="flex flex-col gap-4">
+          <div>
+            <CardTitle>{title}</CardTitle>
+            <CardDescription>{description}</CardDescription>
+          </div>
+          <div className="flex gap-2 flex-wrap">
+            <Button
+              onClick={handleDownloadTemplate}
+              variant="outline"
+              size="sm"
+              data-testid={`button-download-template-${checklistType}`}
+            >
+              <Download className="h-4 w-4 mr-2" />
+              Download Template
+            </Button>
+            <Button
+              onClick={() => fileInputRef.current?.click()}
+              variant="outline"
+              size="sm"
+              disabled={uploadMutation.isPending}
+              data-testid={`button-upload-csv-${checklistType}`}
+            >
+              <Upload className="h-4 w-4 mr-2" />
+              {uploadMutation.isPending ? "Uploading..." : "Upload CSV"}
+            </Button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".csv"
+              onChange={handleFileUpload}
+              className="hidden"
+              data-testid={`input-file-${checklistType}`}
+            />
+          </div>
+        </div>
       </CardHeader>
       <CardContent>
         <div className="mb-4">

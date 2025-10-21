@@ -2448,20 +2448,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid checklist type" });
       }
 
-      const tabs = await storage.getChecklistTabs(checklistType as "maintenance_pp" | "onboarding" | "repair_station");
+      const tabs = await storage.getChecklistTabsByType(checklistType as "maintenance_pp" | "onboarding" | "repair_station");
       
       // Build CSV data
       const csvData = [];
       for (const tab of tabs) {
-        for (const section of tab.sections || []) {
-          for (const item of section.items || []) {
+        const sections = await storage.getChecklistSectionsByTab(tab.id);
+        for (const section of sections) {
+          const items = await storage.getChecklistItemsBySection(section.id);
+          for (const item of items) {
             csvData.push({
               'Tab Name': tab.name,
               'Tab Order': tab.order,
               'Section Name': section.name,
               'Section Order': section.order,
-              'Item Title': item.title,
-              'Item Description': item.description || '',
+              'Item Code': item.itemCode || '',
+              'Item Content': item.content,
+              'Revision Number': item.revisionNumber || '',
               'Item Order': item.order,
             });
           }
@@ -2508,7 +2511,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const rows = parsed.data as any[];
       
       // Validate required columns
-      const requiredColumns = ['Tab Name', 'Tab Order', 'Section Name', 'Section Order', 'Item Title', 'Item Order'];
+      const requiredColumns = ['Tab Name', 'Tab Order', 'Section Name', 'Section Order', 'Item Content', 'Item Order'];
       const firstRow = rows[0] || {};
       const missingColumns = requiredColumns.filter(col => !(col in firstRow));
       
@@ -2526,41 +2529,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
           name: string;
           order: number;
           items: {
-            title: string;
-            description: string;
+            itemCode: string;
+            content: string;
+            revisionNumber: string;
             order: number;
           }[];
         }[];
       }
 
-      const tabsMap = new Map<string, TabData>();
+      const tabsMap: Record<string, TabData> = {};
       
       for (const row of rows) {
         const tabName = row['Tab Name']?.trim();
         const tabOrder = parseInt(row['Tab Order']);
         const sectionName = row['Section Name']?.trim();
         const sectionOrder = parseInt(row['Section Order']);
-        const itemTitle = row['Item Title']?.trim();
-        const itemDescription = row['Item Description']?.trim() || '';
+        const itemCode = row['Item Code']?.trim() || '';
+        const itemContent = row['Item Content']?.trim();
+        const revisionNumber = row['Revision Number']?.trim() || '';
         const itemOrder = parseInt(row['Item Order']);
 
         // Validate row data
-        if (!tabName || isNaN(tabOrder) || !sectionName || isNaN(sectionOrder) || !itemTitle || isNaN(itemOrder)) {
+        if (!tabName || isNaN(tabOrder) || !sectionName || isNaN(sectionOrder) || !itemContent || isNaN(itemOrder)) {
           return res.status(400).json({ 
             message: `Invalid row data: ${JSON.stringify(row)}` 
           });
         }
 
         // Get or create tab
-        if (!tabsMap.has(tabName)) {
-          tabsMap.set(tabName, {
+        if (!tabsMap[tabName]) {
+          tabsMap[tabName] = {
             name: tabName,
             order: tabOrder,
             sections: [],
-          });
+          };
         }
         
-        const tabData = tabsMap.get(tabName)!;
+        const tabData = tabsMap[tabName];
         
         // Find or create section
         let sectionData = tabData.sections.find(s => s.name === sectionName);
@@ -2575,21 +2580,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         // Add item
         sectionData.items.push({
-          title: itemTitle,
-          description: itemDescription,
+          itemCode,
+          content: itemContent,
+          revisionNumber,
           order: itemOrder,
         });
       }
 
       // Delete existing checklist data for this type
-      const existingTabs = await storage.getChecklistTabs(checklistType as "maintenance_pp" | "onboarding" | "repair_station");
+      const existingTabs = await storage.getChecklistTabsByType(checklistType as "maintenance_pp" | "onboarding" | "repair_station");
       for (const tab of existingTabs) {
         await storage.deleteChecklistTab(tab.id);
       }
 
       // Create new tabs, sections, and items
       const createdTabs = [];
-      for (const [, tabData] of tabsMap) {
+      for (const tabName of Object.keys(tabsMap)) {
+        const tabData = tabsMap[tabName];
         const newTab = await storage.createChecklistTab({
           name: tabData.name,
           order: tabData.order,
@@ -2606,8 +2613,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           for (const itemData of sectionData.items) {
             await storage.createChecklistItem({
               sectionId: newSection.id,
-              title: itemData.title,
-              description: itemData.description,
+              itemCode: itemData.itemCode || undefined,
+              content: itemData.content,
+              revisionNumber: itemData.revisionNumber || undefined,
               order: itemData.order,
             });
           }
