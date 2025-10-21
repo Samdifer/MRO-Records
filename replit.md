@@ -42,6 +42,8 @@ The admin user management table includes quick-access buttons for each user: Onb
   - **Repair Station Documentation Review** (/repair-station, /repair-station/:userId): Hybrid user self-completion and admin override capabilities
   
   Each checklist features multi-section structure, progress tracking, revision management, completion timestamps, and recurrent training date calculations (12 months from completion). Admin dashboard (/admin/checklists) displays completion percentages across all users with search/filter, sortable columns, and status badges.
+  
+  **CSV Bulk Management:** Admins can download CSV templates and upload bulk checklist content via the Checklist Management Dashboard. CSV format includes columns: Tab Name, Tab Order, Section Name, Section Order, Item Code, Item Content, Revision Number, Item Order. Upload validates row data, prevents formula injection, enforces 5MB size limit, and provides detailed error reporting with row numbers.
 - **AI Prompt Management System:** Admins can customize AI prompts via a dedicated UI.
 
 ## External Dependencies
