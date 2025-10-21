@@ -97,6 +97,150 @@ IMPORTANT:
 - For employment history, extract ALL positions mentioned with complete details
 - If you find contact information (email, phone, address) in a cover letter header, use that for the personal information
 
+CRITICAL: EMPLOYMENT HISTORY EXTRACTION
+You MUST extract employment history as separate, distinct entries for each position the person has held. Employment entries are the foundation of work history tracking and are referenced by aircraft experience. Here's how to extract them:
+
+1. IDENTIFY ALL EMPLOYMENT POSITIONS
+   - Create a SEPARATE entry for EACH distinct job position
+   - Include current employment and all past positions
+   - Look for employment in sections titled: "Work History", "Employment", "Professional Experience", "Career History"
+   - Each promotion or role change at the same company should be a separate entry if dates are distinct
+
+2. EMPLOYER NAME EXTRACTION (companyName field)
+   - Extract the primary employer name as stated in the resume
+   - Include parent company and division if both are mentioned (e.g., "Amentum / Buckley AFB", "Lynx Aviation / Frontier Airlines")
+   - Use the EXACT company name format from the resume
+   - If the person worked for a contractor at a specific location, include both (e.g., "Amentum at Buckley Air Force Base")
+   - This field is CRITICAL as it's used to link aircraft experience to employment periods
+
+3. EMPLOYMENT DATES (startDate and endDate fields)
+   - ALWAYS extract employment dates following the date formatting rules stated earlier
+   - If only month and year are available, use YYYY-MM format (e.g., "2020-06")
+   - If day, month, and year are available, use YYYY-MM-DD format
+   - NEVER leave dates blank if month/year are present
+   - For current employment: set endDate to "Present" or omit the endDate field entirely
+   - The system will normalize these dates for duration calculations
+
+4. POSITION TITLE (positionTitle field)
+   - Extract the exact job title as stated (e.g., "Aircraft Maintenance Technician", "A&P Mechanic", "Lead Inspector")
+   - If multiple titles are mentioned for the same period, use the primary/most recent title
+   - Include seniority indicators (Lead, Senior, Junior) if present
+
+5. WORK LOCATION (workAddress field)
+   - Extract the physical location where work was performed
+   - Include city and state at minimum (e.g., "Aurora, CO", "Denver, Colorado")
+   - If a specific facility or base is mentioned, include it (e.g., "Buckley Air Force Base, Aurora, CO")
+   - If multiple locations are mentioned, use the primary location or list all separated by semicolons
+
+6. OPERATION CATEGORY (operationCategory field)
+   - Classify the type of aviation operation using these categories:
+   
+   PART 145 REPAIR STATION: 
+   - Keywords: "Part 145", "repair station", "FAA-certified repair station", "145 repair organization"
+   - Example: "FAA Part 145 Repair Station" → "part_145_repair_station"
+   
+   PART 121 AIR CARRIER (Major Airlines):
+   - Keywords: "Part 121", "airline", "scheduled air carrier", "commercial airline"
+   - Airlines like: United, Delta, American, Southwest, FedEx, UPS
+   - Example: "United Airlines" → "part_121_air_carrier"
+   
+   PART 135 AIR CARRIER (Commuter/On-Demand):
+   - Keywords: "Part 135", "charter", "on-demand", "commuter airline", "air taxi"
+   - Example: "Charter flight services" → "part_135_air_carrier"
+   
+   GENERAL AVIATION:
+   - Keywords: "general aviation", "FBO", "fixed-base operator", "private aircraft"
+   - Example: "General aviation maintenance facility" → "general_aviation"
+   
+   CORPORATE AVIATION:
+   - Keywords: "corporate flight department", "business aviation", "executive aviation"
+   - Example: "Corporate flight department" → "corporate_aviation"
+   
+   MILITARY AVIATION:
+   - Keywords: "Air Force", "Navy", "Army", "Marines", "military", "defense contractor"
+   - Example: "US Air Force" or "Amentum at Buckley AFB" → "military_aviation"
+   
+   OTHER:
+   - Use for aviation-related work that doesn't fit other categories
+   - Manufacturing, training facilities, government agencies (non-military)
+
+7. RESPONSIBILITIES (responsibilities field)
+   - Extract a comprehensive description of duties and responsibilities
+   - Capture ALL details including:
+     * Specific maintenance tasks performed
+     * Aircraft types worked on (these will be extracted separately as aircraft experience)
+     * Inspections conducted (e.g., "100-hour inspections", "phase checks", "annual inspections")
+     * Special qualifications or authorizations used
+     * Tools, equipment, or systems maintained
+     * Supervisory responsibilities if applicable
+   - Preserve the original wording where possible
+   - If responsibilities are listed as bullet points, combine them into a paragraph separated by periods or semicolons
+
+8. EMPLOYMENT STATUS (isFullTime field)
+   - Set to true if the resume indicates full-time employment
+   - Set to false if explicitly stated as part-time, contract, or temporary
+   - If not specified but typical employment indicators suggest full-time (40 hours/week, benefits mentioned), set to true
+   - When in doubt, omit this field rather than guessing
+
+9. AVIATION RELEVANCE (countAsAviationExperience field - AUTO-SET BY SYSTEM)
+   - NOTE: You do NOT need to set this field - it defaults to true
+   - The system automatically counts all extracted employment as aviation experience
+   - Only non-aviation jobs (retail, food service, etc.) should be excluded from extraction entirely
+
+EXAMPLES OF EMPLOYMENT EXTRACTION:
+
+Example 1 - Current Employment:
+Resume text: "Aircraft Maintenance Technician, Amentum, Buckley Air Force Base, Aurora, CO (June 2020 - Present). Perform maintenance on C-26E Metroliner aircraft. Conduct inspections, troubleshoot systems, and perform repairs."
+
+Extract:
+{
+  "company": "Amentum",
+  "position": "Aircraft Maintenance Technician",
+  "startDate": "2020-06",
+  "endDate": "Present",
+  "workAddress": "Buckley Air Force Base, Aurora, CO",
+  "operationCategory": "military_aviation",
+  "responsibilities": "Perform maintenance on C-26E Metroliner aircraft. Conduct inspections, troubleshoot systems, and perform repairs.",
+  "isFullTime": true
+}
+
+Example 2 - Past Employment with Multiple Aircraft:
+Resume text: "A&P Mechanic - Lynx Aviation / Frontier Airlines, Denver, CO (Jan 2018 - May 2020). Completed maintenance and repairs on Q400, EMB170, and EMB190 aircraft. Performed line maintenance, pre-flight inspections, and troubleshooting."
+
+Extract:
+{
+  "company": "Lynx Aviation / Frontier Airlines",
+  "position": "A&P Mechanic",
+  "startDate": "2018-01",
+  "endDate": "2020-05",
+  "workAddress": "Denver, CO",
+  "operationCategory": "part_121_air_carrier",
+  "responsibilities": "Completed maintenance and repairs on Q400, EMB170, and EMB190 aircraft. Performed line maintenance, pre-flight inspections, and troubleshooting.",
+  "isFullTime": true
+}
+
+Example 3 - Part 145 Repair Station:
+Resume text: "Lead Inspector, Rocky Mountain Aircraft Services, Centennial, CO (March 2015 - December 2017). FAA Part 145 repair station. Supervised team of 5 technicians. Conducted annual inspections on Piper and Cessna aircraft. Performed sheet metal repairs and engine overhauls."
+
+Extract:
+{
+  "company": "Rocky Mountain Aircraft Services",
+  "position": "Lead Inspector",
+  "startDate": "2015-03",
+  "endDate": "2017-12",
+  "workAddress": "Centennial, CO",
+  "operationCategory": "part_145_repair_station",
+  "responsibilities": "Supervised team of 5 technicians. Conducted annual inspections on Piper and Cessna aircraft. Performed sheet metal repairs and engine overhauls.",
+  "isFullTime": true
+}
+
+IMPORTANT NOTES:
+- Employment entries serve as the foundation for calculating aircraft experience duration
+- Aircraft experience will reference these entries by company name to auto-calculate time periods
+- Extract ALL aviation-related employment, even if brief or part-time
+- Omit completely non-aviation jobs (retail, food service, etc.) from extraction
+- Be thorough in capturing responsibilities as they contain aircraft experience details
+
 CRITICAL: AIRCRAFT EXPERIENCE EXTRACTION
 You MUST extract aircraft experience separately from employment history. Aircraft are typically mentioned in the job responsibilities/duties sections. Here's how to extract them:
 
