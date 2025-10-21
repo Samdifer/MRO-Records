@@ -6,6 +6,7 @@ import { objectStorage } from "./objectStorage";
 import { extractTextFromPDF, findMatchingUser } from "./documentProcessor";
 import { detectFileType, hasFileTypeMismatch, normalizeMimeType } from "./fileTypeDetector";
 import { extractResumeData, mapTrainingDocument } from "./openai";
+import { generateWorkHistoryPDF, sanitizeFilename } from "./pdfGenerator";
 import multer from "multer";
 import { z } from "zod";
 import { 
@@ -106,6 +107,104 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       await storage.deleteWorkHistoryForm(req.params.id);
       res.sendStatus(204);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get("/api/forms/:id/download-pdf", isAuthenticated, async (req, res, next) => {
+    try {
+      const form = await storage.getWorkHistoryForm(req.params.id);
+      if (!form) {
+        return res.status(404).send("Form not found");
+      }
+      
+      // Check access permissions
+      const isImpersonating = (req as any).session?.impersonatedUserId;
+      if (form.userId !== (req as any).effectiveUser.id && (isImpersonating || req.user!.role !== "admin")) {
+        return res.status(403).send("Access denied");
+      }
+
+      // Fetch all form data
+      const [employmentEntries, airframeExperience, powerplantExperience, avionicsExperience] = await Promise.all([
+        storage.getEmploymentEntriesByForm(form.id),
+        storage.getAirframeExperienceByForm(form.id),
+        storage.getPowerplantExperienceByForm(form.id),
+        storage.getAvionicsExperienceByForm(form.id),
+      ]);
+
+      // Calculate dashboard metrics
+      let totalAviationMonths = 0;
+      let totalAirframeMonths = 0;
+      let totalPowerplantMonths = 0;
+      let totalAvionicsMonths = 0;
+
+      // Calculate from employment entries
+      for (const entry of employmentEntries) {
+        const countsAsAviation = entry.countAsAviationExperience ?? true;
+        if (countsAsAviation && entry.startDate) {
+          const start = new Date(entry.startDate);
+          const end = entry.endDate ? new Date(entry.endDate) : new Date();
+          
+          if (!isNaN(start.getTime()) && !isNaN(end.getTime())) {
+            const months = (end.getFullYear() - start.getFullYear()) * 12 + 
+                         (end.getMonth() - start.getMonth());
+            totalAviationMonths += Math.max(0, months);
+          }
+        }
+      }
+
+      // Add current tenure if applicable
+      if (form.dateOfHire) {
+        const hireDate = new Date(form.dateOfHire);
+        const today = new Date();
+        
+        if (!isNaN(hireDate.getTime())) {
+          const tenureMonths = (today.getFullYear() - hireDate.getFullYear()) * 12 + 
+                             (today.getMonth() - hireDate.getMonth());
+          totalAviationMonths += Math.max(0, tenureMonths);
+        }
+      }
+
+      // For now, set aircraft-specific months to total aviation months
+      // (Future enhancement: calculate based on employment period mappings)
+      totalAirframeMonths = totalAviationMonths;
+      totalPowerplantMonths = totalAviationMonths;
+      totalAvionicsMonths = totalAviationMonths;
+
+      const dashboardData = {
+        totalAviationMonths,
+        totalAirframeMonths,
+        totalPowerplantMonths,
+        totalAvionicsMonths,
+        airframeCount: airframeExperience.length,
+        powerplantCount: powerplantExperience.length,
+        avionicsCount: avionicsExperience.length,
+        employmentCount: employmentEntries.length,
+      };
+
+      // Generate PDF
+      const pdfDoc = generateWorkHistoryPDF({
+        form,
+        employmentEntries,
+        airframeExperience,
+        powerplantExperience,
+        avionicsExperience,
+        dashboard: dashboardData,
+      });
+
+      // Create filename: "FirstName_LastName_EMRO_Work_History_YYYY-MM-DD_HHMMSS.pdf"
+      const firstName = form.firstName || "Unknown";
+      const lastName = form.lastName || "User";
+      const timestamp = new Date().toISOString().replace(/:/g, "-").replace(/\..+/, "").replace("T", "_");
+      const filename = sanitizeFilename(`${firstName}_${lastName}_EMRO_Work_History_${timestamp}.pdf`);
+
+      // Set response headers for PDF download
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+
+      // Pipe the PDF to the response
+      pdfDoc.pipe(res);
     } catch (error) {
       next(error);
     }
