@@ -150,6 +150,7 @@ export function AppHeader() {
       type: "dropdown",
       items: [
         { path: "/checklists", icon: CheckSquare, label: "Maintenance P&P" },
+        { path: "/onboarding", icon: UserCog, label: "Onboarding" },
         { path: "/repair-station", icon: FileText, label: "Repair Station" },
       ],
     },
