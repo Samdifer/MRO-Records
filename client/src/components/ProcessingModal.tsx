@@ -87,9 +87,10 @@ export function ProcessingModal({ isOpen, progress, status, errorMessage }: Proc
                 {/* Left Side - Progress Circle */}
                 <div className="relative flex items-center justify-center" data-testid="container-progress-circle">
                   <svg 
-                    className="transform -rotate-90" 
+                    className={`transform -rotate-90 ${status === "processing" ? "animate-spin" : ""}`}
                     width="180" 
                     height="180"
+                    style={status === "processing" ? { animationDuration: "3s" } : undefined}
                   >
                     {/* Background circle */}
                     <circle
