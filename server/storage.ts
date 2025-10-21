@@ -554,7 +554,7 @@ export class DatabaseStorage implements IStorage {
         .set({ 
           completed, 
           completedAt: completed ? new Date() : null,
-          completedByUserId,
+          completedByUserId: completed ? completedByUserId : null,
           recurrentTrainingDue,
         })
         .where(
@@ -571,7 +571,7 @@ export class DatabaseStorage implements IStorage {
         itemId,
         completed,
         completedAt: completed ? new Date() : null,
-        completedByUserId,
+        completedByUserId: completed ? completedByUserId : null,
         recurrentTrainingDue,
       }).returning();
       return created;
