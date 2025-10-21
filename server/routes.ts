@@ -2450,6 +2450,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const tabs = await storage.getChecklistTabsByType(checklistType as "maintenance_pp" | "onboarding" | "repair_station");
       
+      // Helper function to sanitize CSV cells against formula injection
+      const sanitizeCSVCell = (value: string | number): string | number => {
+        if (typeof value !== 'string') return value;
+        // Check if starts with =, +, -, @, or whitespace followed by these characters
+        // Also check for tab, carriage return, newline
+        if (/^[\s]*[=+\-@\t\r\n]/.test(value)) {
+          return `'${value}`; // Prefix with apostrophe to prevent formula interpretation
+        }
+        return value;
+      };
+
       // Build CSV data
       const csvData = [];
       for (const tab of tabs) {
@@ -2458,13 +2469,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const items = await storage.getChecklistItemsBySection(section.id);
           for (const item of items) {
             csvData.push({
-              'Tab Name': tab.name,
+              'Tab Name': sanitizeCSVCell(tab.name),
               'Tab Order': tab.order,
-              'Section Name': section.name,
+              'Section Name': sanitizeCSVCell(section.name),
               'Section Order': section.order,
-              'Item Code': item.itemCode || '',
-              'Item Content': item.content,
-              'Revision Number': item.revisionNumber || '',
+              'Item Code': sanitizeCSVCell(item.itemCode || ''),
+              'Item Content': sanitizeCSVCell(item.content),
+              'Revision Number': sanitizeCSVCell(item.revisionNumber || ''),
               'Item Order': item.order,
             });
           }
@@ -2497,6 +2508,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "CSV data is required" });
       }
 
+      // Validate CSV size (limit to 5MB)
+      const maxSize = 5 * 1024 * 1024; // 5MB
+      const byteSize = Buffer.byteLength(csvData, 'utf8');
+      if (byteSize > maxSize) {
+        return res.status(400).json({ 
+          message: `CSV file too large. Maximum size is ${maxSize / 1024 / 1024}MB` 
+        });
+      }
+
       // Parse CSV
       const Papa = (await import('papaparse')).default;
       const parsed = Papa.parse(csvData, { header: true, skipEmptyLines: true });
@@ -2504,7 +2524,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (parsed.errors.length > 0) {
         return res.status(400).json({ 
           message: "CSV parsing error", 
-          errors: parsed.errors 
+          errors: parsed.errors.slice(0, 10).map(e => ({ 
+            row: e.row, 
+            message: e.message 
+          })),
+          totalErrors: parsed.errors.length,
         });
       }
 
@@ -2538,8 +2562,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const tabsMap: Record<string, TabData> = {};
+      const validationErrors: string[] = [];
       
-      for (const row of rows) {
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const rowNum = i + 2; // +2 because: 1-indexed and 1 for header row
+        
         const tabName = row['Tab Name']?.trim();
         const tabOrder = parseInt(row['Tab Order']);
         const sectionName = row['Section Name']?.trim();
@@ -2549,11 +2577,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const revisionNumber = row['Revision Number']?.trim() || '';
         const itemOrder = parseInt(row['Item Order']);
 
-        // Validate row data
-        if (!tabName || isNaN(tabOrder) || !sectionName || isNaN(sectionOrder) || !itemContent || isNaN(itemOrder)) {
-          return res.status(400).json({ 
-            message: `Invalid row data: ${JSON.stringify(row)}` 
-          });
+        // Track per-row validation errors
+        const rowErrors: string[] = [];
+        if (!tabName) rowErrors.push(`Row ${rowNum}: Missing Tab Name`);
+        if (isNaN(tabOrder)) rowErrors.push(`Row ${rowNum}: Invalid Tab Order`);
+        if (!sectionName) rowErrors.push(`Row ${rowNum}: Missing Section Name`);
+        if (isNaN(sectionOrder)) rowErrors.push(`Row ${rowNum}: Invalid Section Order`);
+        if (!itemContent) rowErrors.push(`Row ${rowNum}: Missing Item Content`);
+        if (isNaN(itemOrder)) rowErrors.push(`Row ${rowNum}: Invalid Item Order`);
+
+        // Skip this row if it has validation errors
+        if (rowErrors.length > 0) {
+          validationErrors.push(...rowErrors);
+          continue;
         }
 
         // Get or create tab
@@ -2587,6 +2623,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
+      // Return validation errors if any
+      if (validationErrors.length > 0) {
+        return res.status(400).json({ 
+          message: `Found ${validationErrors.length} validation error(s)`,
+          errors: validationErrors.slice(0, 10), // Return first 10 errors
+          totalErrors: validationErrors.length,
+        });
+      }
+
+      // Check if any valid data was parsed
+      if (Object.keys(tabsMap).length === 0) {
+        return res.status(400).json({ 
+          message: "No valid data found in CSV file" 
+        });
+      }
+
       // Delete existing checklist data for this type
       const existingTabs = await storage.getChecklistTabsByType(checklistType as "maintenance_pp" | "onboarding" | "repair_station");
       for (const tab of existingTabs) {
@@ -2595,6 +2647,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Create new tabs, sections, and items
       const createdTabs = [];
+      let itemsCreated = 0;
+      let sectionsCreated = 0;
+      
       for (const tabName of Object.keys(tabsMap)) {
         const tabData = tabsMap[tabName];
         const newTab = await storage.createChecklistTab({
@@ -2609,6 +2664,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             name: sectionData.name,
             order: sectionData.order,
           });
+          sectionsCreated++;
           
           for (const itemData of sectionData.items) {
             await storage.createChecklistItem({
@@ -2618,6 +2674,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               revisionNumber: itemData.revisionNumber || undefined,
               order: itemData.order,
             });
+            itemsCreated++;
           }
         }
         
@@ -2627,7 +2684,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ 
         message: "Checklist updated successfully", 
         tabsCreated: createdTabs.length,
-        totalItems: rows.length 
+        sectionsCreated,
+        itemsCreated,
       });
     } catch (error) {
       next(error);

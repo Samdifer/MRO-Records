@@ -10,7 +10,6 @@ import { useLocation } from "wouter";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import Papa from "papaparse";
 
 interface UserChecklistStats {
   userId: string;
@@ -86,7 +85,7 @@ function ChecklistDashboard({ checklistType, title, description, viewRoute }: Ch
     onSuccess: (data) => {
       toast({
         title: "Upload successful",
-        description: `Created ${data.tabsCreated} tabs with ${data.totalItems} items`,
+        description: `Created ${data.tabsCreated} tabs, ${data.sectionsCreated} sections, and ${data.itemsCreated} items`,
       });
       // Invalidate queries to refresh data
       queryClient.invalidateQueries({ queryKey: ["/api/admin/checklists", checklistType] });
