@@ -475,23 +475,24 @@ function addField(doc: PDFKit.PDFDocument, label: string, value: string, y: numb
 }
 
 function addFooter(doc: PDFKit.PDFDocument) {
-  const pages = doc.bufferedPageRange();
+  // Add footer to the current (last) page
+  // Note: We add a generation timestamp instead of page numbers to avoid buffer issues
+  const generatedDate = new Date().toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
   
-  for (let i = 0; i < pages.count; i++) {
-    doc.switchToPage(i);
-    
-    // Page number
-    doc
-      .fontSize(typography.bodySmall)
-      .fillColor(colors.onSurfaceVariant)
-      .font("Helvetica")
-      .text(
-        `Page ${i + 1} of ${pages.count}`,
-        50,
-        doc.page.height - 30,
-        { align: "center", width: doc.page.width - 100 }
-      );
-  }
+  doc
+    .fontSize(typography.bodySmall)
+    .fillColor(colors.onSurfaceVariant)
+    .font("Helvetica")
+    .text(
+      `Generated on ${generatedDate} | Elevate MRO Training Center`,
+      50,
+      doc.page.height - 30,
+      { align: "center", width: doc.page.width - 100 }
+    );
 }
 
 function checkPageSpace(doc: PDFKit.PDFDocument, currentY: number, requiredSpace: number) {
