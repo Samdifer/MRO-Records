@@ -38,6 +38,7 @@ function Router() {
       <ProtectedRoute path="/forms/:id" component={FormEditPage} />
       <ProtectedRoute path="/checklists" component={ChecklistsPage} />
       <ProtectedRoute path="/onboarding/:userId" component={OnboardingChecklistPage} />
+      <ProtectedRoute path="/onboarding" component={OnboardingChecklistPage} />
       <ProtectedRoute path="/repair-station/:userId" component={RepairStationChecklistPage} />
       <ProtectedRoute path="/repair-station" component={RepairStationChecklistPage} />
       <ProtectedRoute path="/admin/checklists" component={AdminChecklistsDashboard} />
