@@ -88,14 +88,15 @@ export function generateWorkHistoryPDF(data: PDFGenerationData): PDFKit.PDFDocum
   // Employment Entries
   currentY = addEmploymentEntries(doc, data.employmentEntries, currentY);
   
-  // Airframe Experience
-  currentY = addAircraftExperience(doc, data.airframeExperience, "Airframe", currentY);
-  
-  // Powerplant Experience
-  currentY = addAircraftExperience(doc, data.powerplantExperience, "Powerplant", currentY);
-  
-  // Avionics Experience
-  currentY = addAircraftExperience(doc, data.avionicsExperience, "Avionics", currentY);
+  // Consolidated Aircraft Experience (all types together)
+  currentY = addConsolidatedAircraftExperience(
+    doc, 
+    data.airframeExperience, 
+    data.powerplantExperience, 
+    data.avionicsExperience,
+    data.employmentEntries,
+    currentY
+  );
   
   // Footer with generation info
   addFooter(doc);
@@ -393,10 +394,12 @@ function addEmploymentEntries(doc: PDFKit.PDFDocument, entries: EmploymentEntry[
   return startY + 20;
 }
 
-function addAircraftExperience(
+function addConsolidatedAircraftExperience(
   doc: PDFKit.PDFDocument,
-  entries: (AirframeExperience | PowerplantExperience | AvionicsExperience)[],
-  type: string,
+  airframeEntries: AirframeExperience[],
+  powerplantEntries: PowerplantExperience[],
+  avionicsEntries: AvionicsExperience[],
+  employmentEntries: EmploymentEntry[],
   startY: number
 ): number {
   checkPageSpace(doc, startY, 100);
@@ -406,43 +409,63 @@ function addAircraftExperience(
     .fontSize(typography.headlineMedium)
     .fillColor(colors.primary)
     .font("Helvetica-Bold")
-    .text(`${type} Experience`, 50, startY);
+    .text("Aircraft Experience", 50, startY);
   
   startY += 35;
   
-  if (entries.length === 0) {
+  // Combine all experience entries with type labels
+  interface CombinedEntry {
+    type: "Airframe" | "Powerplant" | "Avionics";
+    entryNumber: number;
+    data: AirframeExperience | PowerplantExperience | AvionicsExperience;
+  }
+  
+  const allEntries: CombinedEntry[] = [
+    ...airframeEntries.map(e => ({ type: "Airframe" as const, entryNumber: e.entryNumber, data: e })),
+    ...powerplantEntries.map(e => ({ type: "Powerplant" as const, entryNumber: e.entryNumber, data: e })),
+    ...avionicsEntries.map(e => ({ type: "Avionics" as const, entryNumber: e.entryNumber, data: e })),
+  ];
+  
+  if (allEntries.length === 0) {
     doc
       .fontSize(typography.bodyMedium)
       .fillColor(colors.onSurfaceVariant)
       .font("Helvetica")
-      .text(`No ${type.toLowerCase()} experience recorded`, 50, startY);
+      .text("No aircraft experience recorded", 50, startY);
     return startY + 30;
   }
   
-  // Sort by entry number
-  const sortedEntries = [...entries].sort((a, b) => a.entryNumber - b.entryNumber);
+  // Sort by type first, then entry number
+  const sortedEntries = allEntries.sort((a, b) => {
+    if (a.type !== b.type) {
+      const order = { "Airframe": 1, "Powerplant": 2, "Avionics": 3 };
+      return order[a.type] - order[b.type];
+    }
+    return a.entryNumber - b.entryNumber;
+  });
   
-  for (const entry of sortedEntries) {
-    checkPageSpace(doc, startY, 120);
+  for (const { type, data: entry } of sortedEntries) {
+    // Fit at least 2 entries per page (~320px each)
+    const entryHeight = 240;
+    startY = checkPageSpace(doc, startY, entryHeight);
     
     // Entry box
-    const boxHeight = 100;
     doc
-      .rect(50, startY, doc.page.width - 100, boxHeight)
+      .rect(50, startY, doc.page.width - 100, entryHeight)
       .fillAndStroke(colors.surface, colors.outline);
     
-    let entryY = startY + 15;
+    let entryY = startY + 12;
     
-    // Entry number
+    // Type and entry number header
     doc
       .fontSize(typography.titleMedium)
       .fillColor(colors.primary)
       .font("Helvetica-Bold")
-      .text(`Entry #${entry.entryNumber}`, 60, entryY);
+      .text(`${type} - Entry #${entry.entryNumber}`, 60, entryY);
     
-    entryY += 25;
+    entryY += 22;
     
-    // Equipment info
+    // Equipment info (make, model, series)
     const make = getEquipmentField(entry, "make") || "N/A";
     const model = getEquipmentField(entry, "model") || "N/A";
     const series = getEquipmentField(entry, "series") || "";
@@ -451,21 +474,103 @@ function addAircraftExperience(
       .fontSize(typography.bodyLarge)
       .fillColor(colors.onSurface)
       .font("Helvetica-Bold")
-      .text(`${make} ${model}${series ? " " + series : ""}`, 60, entryY);
+      .text(`${make} ${model}${series ? " " + series : ""}`, 60, entryY, { width: doc.page.width - 120 });
     
-    entryY += 20;
+    entryY += 22;
     
-    // Additional experience flags
+    // Selected capabilities/skills (only checked ones)
     const flags = getExperienceFlags(entry, type);
     if (flags.length > 0) {
       doc
-        .fontSize(typography.bodySmall)
+        .fontSize(typography.labelSmall)
         .fillColor(colors.onSurfaceVariant)
+        .font("Helvetica-Bold")
+        .text("Capabilities:", 60, entryY);
+      
+      entryY += 14;
+      
+      doc
+        .fontSize(typography.bodySmall)
+        .fillColor(colors.onSurface)
         .font("Helvetica")
         .text(flags.join(" • "), 60, entryY, { width: doc.page.width - 120 });
+      
+      entryY += 18;
     }
     
-    startY += boxHeight + 10;
+    // Duration calculation
+    let durationText = "0 months";
+    let durationMonths = 0;
+    
+    if (entry.useManualDuration) {
+      const years = entry.manualYears || 0;
+      const months = entry.manualMonths || 0;
+      durationMonths = years * 12 + months;
+      if (years > 0 && months > 0) {
+        durationText = `${years} year${years !== 1 ? 's' : ''}, ${months} month${months !== 1 ? 's' : ''}`;
+      } else if (years > 0) {
+        durationText = `${years} year${years !== 1 ? 's' : ''}`;
+      } else {
+        durationText = `${months} month${months !== 1 ? 's' : ''}`;
+      }
+    } else {
+      const years = entry.yearsExperience || 0;
+      const months = entry.monthsExperience || 0;
+      durationMonths = years * 12 + months;
+      if (years > 0 && months > 0) {
+        durationText = `${years} year${years !== 1 ? 's' : ''}, ${months} month${months !== 1 ? 's' : ''}`;
+      } else if (years > 0) {
+        durationText = `${years} year${years !== 1 ? 's' : ''}`;
+      } else {
+        durationText = `${months} month${months !== 1 ? 's' : ''}`;
+      }
+    }
+    
+    doc
+      .fontSize(typography.bodyMedium)
+      .fillColor(colors.onSurfaceVariant)
+      .font("Helvetica")
+      .text(`Duration: ${durationText}`, 60, entryY);
+    
+    entryY += 18;
+    
+    // Employment entry references (location/time source)
+    if (entry.selectedEmploymentIds && entry.selectedEmploymentIds.length > 0) {
+      const selectedRefs = entry.selectedEmploymentIds
+        .map(id => {
+          const emp = employmentEntries.find(e => e.id === id);
+          return emp ? `Entry #${emp.entryNumber} (${emp.companyName || 'N/A'})` : null;
+        })
+        .filter(Boolean);
+      
+      if (selectedRefs.length > 0) {
+        doc
+          .fontSize(typography.labelSmall)
+          .fillColor(colors.onSurfaceVariant)
+          .font("Helvetica-Bold")
+          .text("Employment Reference:", 60, entryY);
+        
+        entryY += 14;
+        
+        doc
+          .fontSize(typography.bodySmall)
+          .fillColor(colors.onSurface)
+          .font("Helvetica")
+          .text(selectedRefs.join(", "), 60, entryY, { width: doc.page.width - 120 });
+        
+        entryY += 18;
+      }
+    }
+    
+    if (entry.includeCurrentEmployment) {
+      doc
+        .fontSize(typography.bodySmall)
+        .fillColor(colors.onSurface)
+        .font("Helvetica")
+        .text("Includes current employment at Elevate MRO", 60, entryY);
+    }
+    
+    startY += entryHeight + 15;
   }
   
   return startY + 20;
