@@ -87,10 +87,9 @@ export function ProcessingModal({ isOpen, progress, status, errorMessage }: Proc
                 {/* Left Side - Progress Circle */}
                 <div className="relative flex items-center justify-center" data-testid="container-progress-circle">
                   <svg 
-                    className={`transform -rotate-90 ${status === "processing" ? "animate-spin" : ""}`}
+                    className="transform -rotate-90"
                     width="180" 
                     height="180"
-                    style={status === "processing" ? { animationDuration: "3s" } : undefined}
                   >
                     {/* Background circle */}
                     <circle
@@ -116,7 +115,35 @@ export function ProcessingModal({ isOpen, progress, status, errorMessage }: Proc
                       strokeDashoffset={offset}
                       strokeLinecap="round"
                     />
+                    {/* Continuous loading animation circle - only show when processing */}
+                    {status === "processing" && (
+                      <circle
+                        cx="90"
+                        cy="90"
+                        r="54"
+                        stroke="currentColor"
+                        strokeWidth="3"
+                        fill="none"
+                        className="text-primary"
+                        strokeDasharray={`${circumference * 0.25} ${circumference * 0.75}`}
+                        strokeLinecap="round"
+                        opacity="0.6"
+                        style={{
+                          animation: 'spin-loading 2s linear infinite',
+                        }}
+                      />
+                    )}
                   </svg>
+                  <style>{`
+                    @keyframes spin-loading {
+                      0% {
+                        stroke-dashoffset: 0;
+                      }
+                      100% {
+                        stroke-dashoffset: -${circumference};
+                      }
+                    }
+                  `}</style>
                   {/* Center content */}
                   <div className="absolute inset-0 flex items-center justify-center">
                     {status === "completed" ? (
