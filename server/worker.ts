@@ -488,7 +488,7 @@ async function processTrainingTask(task: any) {
     if (task.userId) {
       for (const mapping of mappings) {
         for (const itemId of mapping.itemIds) {
-          await storage.updateChecklistCompletion(task.userId, itemId, true);
+          await storage.updateChecklistCompletion(task.userId, itemId, true, task.userId, false);
         }
       }
     }

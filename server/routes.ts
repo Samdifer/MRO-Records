@@ -660,6 +660,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get processing task status by document ID
+  app.get("/api/processing/status/:documentType/:documentId", isAuthenticated, async (req, res, next) => {
+    try {
+      const { documentType, documentId } = req.params;
+      const userId = (req as any).effectiveUser.id;
+      
+      // Get processing task for this document
+      const queue = await storage.getProcessingQueueByUser(userId);
+      const task = queue.find(t => t.documentType === documentType && t.documentId === documentId);
+      
+      if (!task) {
+        return res.status(404).json({ error: "Processing task not found" });
+      }
+      
+      res.json({
+        status: task.status,
+        progress: task.progress || 0,
+        errorMessage: task.errorMessage,
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   // Delete uploaded document
   app.delete("/api/uploads/:documentType/:id", isAuthenticated, async (req, res, next) => {
     try {

@@ -31,6 +31,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ProcessingModal } from "@/components/ProcessingModal";
 
 export default function UploadPage() {
   const [documentType, setDocumentType] = useState<"resume" | "training">("resume");
@@ -43,9 +44,16 @@ export default function UploadPage() {
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
   const [showErrorDialog, setShowErrorDialog] = useState(false);
   const [errorMessage, setErrorMessage] = useState({ title: "", description: "" });
+  const [showProcessingModal, setShowProcessingModal] = useState(false);
+  const [processingDocumentId, setProcessingDocumentId] = useState<string | null>(null);
+  const [processingDocumentType, setProcessingDocumentType] = useState<"resume" | "training" | null>(null);
+  const [processingProgress, setProcessingProgress] = useState(0);
+  const [processingStatus, setProcessingStatus] = useState<"processing" | "completed" | "failed">("processing");
+  const [processingError, setProcessingError] = useState<string | undefined>();
   const { toast } = useToast();
   const [, navigate] = useLocation();
   const previousDocumentsRef = useRef<any[]>([]);
+  const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   // Fetch uploaded documents
   const { data: documents = [], isLoading: documentsLoading } = useQuery<any[]>({
@@ -64,8 +72,79 @@ export default function UploadPage() {
     queryKey: ["/api/work-history/active"],
   });
 
-  // Watch for processing completion
+  // Poll for processing status when modal is open
   useEffect(() => {
+    if (!showProcessingModal || !processingDocumentId || !processingDocumentType) {
+      return;
+    }
+
+    // Initial poll
+    const pollStatus = async () => {
+      try {
+        const response = await fetch(`/api/processing/status/${processingDocumentType}/${processingDocumentId}`, {
+          credentials: 'include',
+        });
+        
+        if (!response.ok) {
+          // Task not found or error
+          return;
+        }
+        
+        const data = await response.json();
+        setProcessingProgress(data.progress || 0);
+        
+        if (data.status === "completed") {
+          setProcessingStatus("completed");
+          setProcessingProgress(100); // Force to 100% for consistent UX
+          // Clear polling
+          if (pollingIntervalRef.current) {
+            clearInterval(pollingIntervalRef.current);
+            pollingIntervalRef.current = null;
+          }
+          // Redirect to forms page after 2 seconds
+          setTimeout(() => {
+            setShowProcessingModal(false);
+            setProcessingDocumentId(null);
+            setProcessingDocumentType(null);
+            navigate("/forms");
+            queryClient.invalidateQueries({ queryKey: ["/api/work-history/active"] });
+            queryClient.invalidateQueries({ queryKey: ["/api/uploads"] });
+          }, 2000);
+        } else if (data.status === "failed") {
+          setProcessingStatus("failed");
+          setProcessingError(data.errorMessage || "Processing failed");
+          // Clear polling
+          if (pollingIntervalRef.current) {
+            clearInterval(pollingIntervalRef.current);
+            pollingIntervalRef.current = null;
+          }
+        }
+      } catch (error) {
+        console.error("Error polling status:", error);
+      }
+    };
+
+    // Poll immediately
+    pollStatus();
+    
+    // Then poll every 2 seconds
+    pollingIntervalRef.current = setInterval(pollStatus, 2000);
+    
+    return () => {
+      if (pollingIntervalRef.current) {
+        clearInterval(pollingIntervalRef.current);
+        pollingIntervalRef.current = null;
+      }
+    };
+  }, [showProcessingModal, processingDocumentId, processingDocumentType, navigate]);
+
+  // Watch for processing completion (only when not using processing modal)
+  useEffect(() => {
+    // Skip this legacy flow if processing modal is active
+    if (showProcessingModal || processingDocumentId) {
+      return;
+    }
+    
     if (!documents || documents.length === 0) {
       previousDocumentsRef.current = [];
       return;
@@ -87,7 +166,7 @@ export default function UploadPage() {
 
     // Update reference
     previousDocumentsRef.current = documents;
-  }, [documents]);
+  }, [documents, showProcessingModal, processingDocumentId]);
 
   // Validate file type
   const validateFileType = (file: File): { valid: boolean; error?: { title: string; description: string } } => {
@@ -183,12 +262,25 @@ export default function UploadPage() {
         setUploading(false);
       }
     },
-    onSuccess: () => {
-      toast({
-        title: "Upload successful",
-        description: `Your ${documentType === "resume" ? "resume" : "training document"} has been queued for processing.`,
-      });
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/uploads"] });
+      
+      // For resume uploads, show processing modal
+      if (documentType === "resume" && data.id) {
+        setProcessingDocumentId(data.id);
+        setProcessingDocumentType("resume");
+        setProcessingProgress(10);
+        setProcessingStatus("processing");
+        setProcessingError(undefined);
+        setShowProcessingModal(true);
+      } else {
+        // For training documents, just show toast
+        toast({
+          title: "Upload successful",
+          description: `Your ${documentType === "training" ? "training document" : "document"} has been queued for processing.`,
+        });
+      }
+      
       setTimeout(() => {
         setUploadStatus("idle");
         setUploadProgress(0);
@@ -626,6 +718,14 @@ export default function UploadPage() {
       </AlertDialog>
 
       {/* Processing Complete Dialog */}
+      {/* Processing Modal - Material Design */}
+      <ProcessingModal
+        isOpen={showProcessingModal}
+        progress={processingProgress}
+        status={processingStatus}
+        errorMessage={processingError}
+      />
+
       <Dialog open={showSuccessDialog} onOpenChange={setShowSuccessDialog}>
         <DialogContent data-testid="dialog-processing-complete">
           <DialogHeader>
