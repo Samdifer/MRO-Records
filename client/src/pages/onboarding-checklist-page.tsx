@@ -21,9 +21,9 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { useParams, useLocation } from "wouter";
-import { Loader2, CheckCircle2, XCircle, AlertCircle, ArrowLeft, Edit, Trash2, Plus, Settings } from "lucide-react";
+import { Loader2, CheckCircle2, XCircle, AlertCircle, ArrowLeft, Edit, Trash2, Plus, Settings, Download, Upload } from "lucide-react";
 import { format } from "date-fns";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { ChecklistSectionEditor } from "@/components/checklist-section-editor";
 import { ChecklistItemEditor } from "@/components/checklist-item-editor";
 
@@ -91,6 +91,7 @@ export default function OnboardingChecklistPage() {
   const [, navigate] = useLocation();
   const { user } = useAuth();
   const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const isAdmin = user?.role === "admin";
   
   // If no userId in URL, use current user's ID
@@ -250,6 +251,79 @@ export default function OnboardingChecklistPage() {
     setDeleteDialogOpen(true);
   };
 
+  // CSV Download Template
+  const handleDownloadTemplate = async () => {
+    try {
+      const res = await fetch("/api/admin/checklists/onboarding/template");
+      if (!res.ok) throw new Error("Failed to download template");
+      
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = "onboarding_checklist_template.csv";
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      
+      toast({
+        title: "Template downloaded",
+        description: "CSV template downloaded successfully",
+      });
+    } catch (error) {
+      toast({
+        title: "Download failed",
+        description: error instanceof Error ? error.message : "Failed to download template",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Upload CSV mutation
+  const uploadMutation = useMutation({
+    mutationFn: async (csvData: string) => {
+      const res = await apiRequest("POST", "/api/admin/checklists/onboarding/upload", {
+        csvData,
+      });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Upload successful",
+        description: `Created ${data.tabsCreated} tabs, ${data.sectionsCreated} sections, and ${data.itemsCreated} items`,
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/checklists", "onboarding", targetUserId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/checklists/onboarding/stats", targetUserId] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Upload failed",
+        description: error.message || "Failed to upload CSV",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Handle file upload
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const csvData = e.target?.result as string;
+      if (csvData) {
+        uploadMutation.mutate(csvData);
+      }
+    };
+    reader.readAsText(file);
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
   // Only block access if user is trying to view another user's checklist without being admin
   if (!isViewingOwnChecklist && !isAdmin) {
     return (
@@ -322,6 +396,37 @@ export default function OnboardingChecklistPage() {
                 )}
               </div>
               <div className="flex items-center gap-3">
+                {isAdmin && editMode && (
+                  <>
+                    <Button
+                      variant="outline"
+                      onClick={handleDownloadTemplate}
+                      data-testid="button-download-template"
+                      className="gap-2"
+                    >
+                      <Download className="h-4 w-4" />
+                      Download Template
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploadMutation.isPending}
+                      data-testid="button-upload-csv"
+                      className="gap-2"
+                    >
+                      <Upload className="h-4 w-4" />
+                      {uploadMutation.isPending ? "Uploading..." : "Upload CSV"}
+                    </Button>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".csv"
+                      onChange={handleFileUpload}
+                      className="hidden"
+                      data-testid="input-csv-file"
+                    />
+                  </>
+                )}
                 {isAdmin && (
                   <Button
                     variant={editMode ? "default" : "outline"}

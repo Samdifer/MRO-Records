@@ -9,7 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { useLocation, useParams } from "wouter";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, Info, Edit, Trash2, Plus, Settings } from "lucide-react";
+import { ChevronLeft, Info, Edit, Trash2, Plus, Settings, Download, Upload } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { ChecklistSectionEditor } from "@/components/checklist-section-editor";
 import { ChecklistItemEditor } from "@/components/checklist-item-editor";
-import { useState } from "react";
+import { useState, useRef } from "react";
 
 interface ChecklistItem {
   id: string;
@@ -78,6 +78,7 @@ export default function RepairStationChecklistPage() {
   const { userId: routeUserId } = useParams<{ userId?: string }>();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [editMode, setEditMode] = useState(false);
   const [sectionEditorOpen, setSectionEditorOpen] = useState(false);
   const [itemEditorOpen, setItemEditorOpen] = useState(false);
@@ -249,6 +250,79 @@ export default function RepairStationChecklistPage() {
     setDeleteDialogOpen(true);
   };
 
+  // CSV Download Template
+  const handleDownloadTemplate = async () => {
+    try {
+      const res = await fetch("/api/admin/checklists/repair_station/template");
+      if (!res.ok) throw new Error("Failed to download template");
+      
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = "repair_station_checklist_template.csv";
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      
+      toast({
+        title: "Template downloaded",
+        description: "CSV template downloaded successfully",
+      });
+    } catch (error) {
+      toast({
+        title: "Download failed",
+        description: error instanceof Error ? error.message : "Failed to download template",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Upload CSV mutation
+  const uploadMutation = useMutation({
+    mutationFn: async (csvData: string) => {
+      const res = await apiRequest("POST", "/api/admin/checklists/repair_station/upload", {
+        csvData,
+      });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Upload successful",
+        description: `Created ${data.tabsCreated} tabs, ${data.sectionsCreated} sections, and ${data.itemsCreated} items`,
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/checklists", "repair_station", effectiveUserId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/checklists/repair_station/stats", effectiveUserId] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Upload failed",
+        description: error.message || "Failed to upload CSV",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Handle file upload
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const csvData = e.target?.result as string;
+      if (csvData) {
+        uploadMutation.mutate(csvData);
+      }
+    };
+    reader.readAsText(file);
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
   const handleCheckboxChange = (itemId: string, currentlyCompleted: boolean) => {
     toggleCompletionMutation.mutate({
       itemId,
@@ -333,6 +407,37 @@ export default function RepairStationChecklistPage() {
                 </div>
               </div>
               <div className="flex items-center gap-3">
+                {isAdmin && !isViewingOtherUser && editMode && (
+                  <>
+                    <Button
+                      variant="outline"
+                      onClick={handleDownloadTemplate}
+                      data-testid="button-download-template"
+                      className="gap-2"
+                    >
+                      <Download className="h-4 w-4" />
+                      Download Template
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploadMutation.isPending}
+                      data-testid="button-upload-csv"
+                      className="gap-2"
+                    >
+                      <Upload className="h-4 w-4" />
+                      {uploadMutation.isPending ? "Uploading..." : "Upload CSV"}
+                    </Button>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".csv"
+                      onChange={handleFileUpload}
+                      className="hidden"
+                      data-testid="input-csv-file"
+                    />
+                  </>
+                )}
                 {isAdmin && !isViewingOtherUser && (
                   <Button
                     variant={editMode ? "default" : "outline"}
