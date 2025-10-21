@@ -485,6 +485,12 @@ export function TechnicianExperienceScatter({ baseOfOperations, billableFilter }
                         tickFormatter={(value) => Math.round(value).toString()}
                         domain={xDomain}
                         allowDataOverflow
+                        label={{ 
+                          value: "Years of Experience", 
+                          position: "insideBottom", 
+                          offset: -10,
+                          style: { fill: 'hsl(var(--foreground))', fontSize: '14px', fontWeight: 500 }
+                        }}
                       />
                       <YAxis 
                         type="number" 
@@ -496,6 +502,12 @@ export function TechnicianExperienceScatter({ baseOfOperations, billableFilter }
                         tickFormatter={(value) => Math.round(value).toString()}
                         domain={yDomain}
                         allowDataOverflow
+                        label={{ 
+                          value: "Equipment Entries", 
+                          angle: -90, 
+                          position: "insideLeft",
+                          style: { fill: 'hsl(var(--foreground))', fontSize: '14px', fontWeight: 500, textAnchor: 'middle' }
+                        }}
                       />
                       <Tooltip content={<CustomTooltip />} cursor={{ strokeDasharray: '3 3' }} />
                       {zoomArea && zoomArea.isShiftKey && zoomArea.x2 !== undefined && zoomArea.y2 !== undefined && (
