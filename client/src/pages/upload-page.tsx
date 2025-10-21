@@ -724,6 +724,11 @@ export default function UploadPage() {
         progress={processingProgress}
         status={processingStatus}
         errorMessage={processingError}
+        onClose={() => {
+          setShowProcessingModal(false);
+          // Note: We don't clear processingDocumentId or stop polling
+          // Processing continues in the background
+        }}
       />
 
       <Dialog open={showSuccessDialog} onOpenChange={setShowSuccessDialog}>

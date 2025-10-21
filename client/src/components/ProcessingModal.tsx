@@ -6,6 +6,7 @@ interface ProcessingModalProps {
   progress: number;
   status: "processing" | "completed" | "failed";
   errorMessage?: string;
+  onClose?: () => void;
 }
 
 function getProcessingStep(progress: number): { title: string; description: string } {
@@ -47,15 +48,15 @@ function getProcessingStep(progress: number): { title: string; description: stri
   }
 }
 
-export function ProcessingModal({ isOpen, progress, status, errorMessage }: ProcessingModalProps) {
+export function ProcessingModal({ isOpen, progress, status, errorMessage, onClose }: ProcessingModalProps) {
   const step = getProcessingStep(progress);
   const circumference = 2 * Math.PI * 54; // radius = 54
   const offset = circumference - (progress / 100) * circumference;
 
   return (
-    <Dialog open={isOpen}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose?.()}>
       <DialogContent 
-        className="sm:max-w-2xl [&>button]:hidden"
+        className="sm:max-w-2xl"
         data-testid="dialog-processing-modal"
       >
         <div className="flex flex-col items-center gap-8 py-8">
