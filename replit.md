@@ -38,7 +38,20 @@ The admin user management table includes quick-access buttons for each user: Onb
   - **Employment History:** Displays ALL fields including location, operation category, full-time status, and aviation experience flag. Optimized layout fits 2 entries per page (~320px each) for efficient space utilization.
   - **Consolidated Aircraft Experience:** Single unified section combining all experience types (Airframe, Powerplant, Avionics) with type labels. Each entry shows: type identifier, entry number, make/model/series (gracefully handles missing make values), selected capabilities only (filters unchecked skills), duration (supports both manual and calculated values with proper year/month formatting), and employment references (displays linked employment entry numbers and company names). Optimized layout fits 2+ entries per page (~240px each).
 - **Admin Panel:** User management, processing queue monitoring, and AI prompt management. Includes comprehensive user management for employee data and bulk user upload via CSV/XLSX.
-- **AI Extraction:** Enhanced AI for detailed employment and aircraft experience data extraction. This includes comprehensive aircraft experience extraction with classification rules, intelligent capability detection based on keyword analysis (e.g., Sheet Metal Repair, Hot Section Inspection), and automatic employment mapping to pre-select employment periods for duration calculation.
+- **AI Extraction:** Enhanced AI for detailed employment and aircraft experience data extraction.
+  
+  **Employment History Extraction Framework:** Structured guidance for capturing complete work history data including:
+  - Employer name extraction (with parent company/division formatting, e.g., "Amentum / Buckley AFB")
+  - Employment dates with strict formatting rules (YYYY-MM or YYYY-MM-DD, never fabricating missing precision)
+  - Position titles with seniority indicators
+  - Work location (city, state, facility/base details)
+  - Operation category classification with detailed criteria (Part 145 Repair Station, Part 121 Air Carrier, Part 135 Air Carrier, General Aviation, Corporate Aviation, Military Aviation, Other)
+  - Comprehensive responsibilities extraction (maintenance tasks, inspections, qualifications, supervisory duties)
+  - Employment status detection (full-time vs part-time)
+  - Automatic aviation relevance filtering (non-aviation jobs excluded)
+  - Multiple worked examples demonstrating various resume formats and operation types
+  
+  **Aircraft Experience Extraction:** Comprehensive aircraft experience extraction with classification rules, intelligent capability detection based on keyword analysis (e.g., Sheet Metal Repair, Hot Section Inspection), and automatic employment mapping to pre-select employment periods for duration calculation.
 - **Personal & Team Dashboards:** For tracking progress and analytics, built on a reusable architecture. Displays admin-managed employee information and features interactive chart visualizations (Equipment Experience Chart, Skills & Capabilities Chart) with Recharts and Framer Motion, providing instant updates and auto-refresh. The Team Dashboard includes an interactive Technician Experience Scatter Plot with color coding, zoom/pan functionality, intelligent label positioning, and drill-down capabilities.
 - **Hierarchical Training Checklists:** Comprehensive system for managing training progress across three checklist types:
   - **Maintenance P&P Checklist** (/checklists): User self-attestation for policies and procedures
