@@ -5,39 +5,56 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, CheckCircle2, XCircle, AlertCircle } from "lucide-react";
+import { Loader2, CheckCircle2, XCircle, AlertCircle, Edit, Trash2, Plus, Settings } from "lucide-react";
 import { format } from "date-fns";
+import { useState } from "react";
+import { ChecklistSectionEditor } from "@/components/checklist-section-editor";
+import { ChecklistItemEditor } from "@/components/checklist-item-editor";
 
 type ChecklistTab = {
   id: string;
   checklistType: "maintenance_pp" | "onboarding" | "repair_station";
   name: string;
-  description: string;
-  displayOrder: number;
+  description: string | null;
+  order: number;
+  createdAt: Date;
 };
 
 type ChecklistSection = {
   id: string;
   tabId: string;
   name: string;
-  description: string;
-  displayOrder: number;
+  description: string | null;
+  order: number;
+  createdAt: Date;
 };
 
 type ChecklistItem = {
   id: string;
   sectionId: string;
-  itemCode: string;
+  itemCode: string | null;
   content: string;
-  revisionNumber: string;
-  date: string;
-  rescinded: boolean;
-  adminOnly: boolean;
-  displayOrder: number;
+  revisionNumber: string | null;
+  date: Date | null;
+  rescinded: boolean | null;
+  adminOnly: boolean | null;
+  order: number;
+  createdAt: Date;
 };
 
 type ChecklistItemWithCompletion = ChecklistItem & {
@@ -64,6 +81,15 @@ type ChecklistStats = {
 export default function ChecklistsPage() {
   const { user } = useAuth();
   const { toast } = useToast();
+  const [editMode, setEditMode] = useState(false);
+  const [sectionEditorOpen, setSectionEditorOpen] = useState(false);
+  const [itemEditorOpen, setItemEditorOpen] = useState(false);
+  const [editingSection, setEditingSection] = useState<ChecklistSection | null>(null);
+  const [editingItem, setEditingItem] = useState<ChecklistItem | null>(null);
+  const [currentTabId, setCurrentTabId] = useState<string>("");
+  const [currentSectionId, setCurrentSectionId] = useState<string>("");
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ type: "section" | "item"; id: string; name: string } | null>(null);
 
   const { data: tabs = [], isLoading: tabsLoading } = useQuery<ChecklistTabWithSections[]>({
     queryKey: ["/api/checklists", "maintenance_pp"],
@@ -104,6 +130,94 @@ export default function ChecklistsPage() {
     },
   });
 
+  const deleteSectionMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("DELETE", `/api/checklists/sections/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/checklists", "maintenance_pp"] });
+      toast({
+        title: "Success",
+        description: "Section deleted successfully",
+      });
+      setDeleteDialogOpen(false);
+      setDeleteTarget(null);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete section",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteItemMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("DELETE", `/api/checklists/items/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/checklists", "maintenance_pp"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/checklists/maintenance_pp/stats"] });
+      toast({
+        title: "Success",
+        description: "Item deleted successfully",
+      });
+      setDeleteDialogOpen(false);
+      setDeleteTarget(null);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete item",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleDeleteConfirm = () => {
+    if (!deleteTarget) return;
+    if (deleteTarget.type === "section") {
+      deleteSectionMutation.mutate(deleteTarget.id);
+    } else {
+      deleteItemMutation.mutate(deleteTarget.id);
+    }
+  };
+
+  const handleAddSection = (tabId: string) => {
+    setCurrentTabId(tabId);
+    setEditingSection(null);
+    setSectionEditorOpen(true);
+  };
+
+  const handleEditSection = (section: ChecklistSection, tabId: string) => {
+    setCurrentTabId(tabId);
+    setEditingSection(section);
+    setSectionEditorOpen(true);
+  };
+
+  const handleDeleteSection = (section: ChecklistSection) => {
+    setDeleteTarget({ type: "section", id: section.id, name: section.name });
+    setDeleteDialogOpen(true);
+  };
+
+  const handleAddItem = (sectionId: string) => {
+    setCurrentSectionId(sectionId);
+    setEditingItem(null);
+    setItemEditorOpen(true);
+  };
+
+  const handleEditItem = (item: ChecklistItem) => {
+    setCurrentSectionId(item.sectionId);
+    setEditingItem(item);
+    setItemEditorOpen(true);
+  };
+
+  const handleDeleteItem = (item: ChecklistItem) => {
+    setDeleteTarget({ type: "item", id: item.id, name: item.itemCode || item.content });
+    setDeleteDialogOpen(true);
+  };
+
   if (tabsLoading || statsLoading) {
     return (
       <div className="min-h-screen bg-background">
@@ -136,7 +250,18 @@ export default function ChecklistsPage() {
                 Self-attest to reading and understanding maintenance policies
               </p>
             </div>
-            <div className="text-right">
+            <div className="flex items-center gap-3">
+              {user?.role === "admin" && (
+                <Button
+                  variant={editMode ? "default" : "outline"}
+                  onClick={() => setEditMode(!editMode)}
+                  data-testid="button-toggle-edit-mode"
+                  className="gap-2"
+                >
+                  <Settings className="h-4 w-4" />
+                  {editMode ? "Exit Edit Mode" : "Edit Mode"}
+                </Button>
+              )}
               {percentComplete === 100 ? (
                 <Badge className="bg-green-600 hover:bg-green-700 text-white gap-2" data-testid="badge-complete">
                   <CheckCircle2 className="h-4 w-4" />
@@ -212,12 +337,40 @@ export default function ChecklistsPage() {
                   {tab.sections.map((section) => (
                     <Card key={section.id}>
                       <CardHeader>
-                        <CardTitle className="text-xl" data-testid={`section-title-${section.name.toLowerCase().replace(/\s+/g, '-')}`}>
-                          {section.name}
-                        </CardTitle>
-                        {section.description && (
-                          <CardDescription>{section.description}</CardDescription>
-                        )}
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="flex-1">
+                            <CardTitle className="text-xl" data-testid={`section-title-${section.name.toLowerCase().replace(/\s+/g, '-')}`}>
+                              {section.name}
+                            </CardTitle>
+                            {section.description && (
+                              <CardDescription>{section.description}</CardDescription>
+                            )}
+                          </div>
+                          {editMode && user?.role === "admin" && (
+                            <div className="flex items-center gap-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleEditSection(section, tab.id)}
+                                data-testid={`button-edit-section-${section.id}`}
+                                className="gap-2"
+                              >
+                                <Edit className="h-4 w-4" />
+                                Edit
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleDeleteSection(section)}
+                                data-testid={`button-delete-section-${section.id}`}
+                                className="gap-2"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                                Delete
+                              </Button>
+                            </div>
+                          )}
+                        </div>
                       </CardHeader>
                       <CardContent>
                         <div className="overflow-x-auto">
@@ -231,12 +384,15 @@ export default function ChecklistsPage() {
                                 <TableHead className="w-24 text-center">Complete</TableHead>
                                 <TableHead className="w-40">Date Completed</TableHead>
                                 <TableHead className="w-40">Recurrent Training<br />Next Due</TableHead>
+                                {editMode && user?.role === "admin" && (
+                                  <TableHead className="w-32">Actions</TableHead>
+                                )}
                               </TableRow>
                             </TableHeader>
                             <TableBody>
                               {section.items.length === 0 ? (
                                 <TableRow>
-                                  <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
+                                  <TableCell colSpan={editMode && user?.role === "admin" ? 8 : 7} className="text-center text-muted-foreground py-8">
                                     No items in this section
                                   </TableCell>
                                 </TableRow>
@@ -286,21 +442,124 @@ export default function ChecklistsPage() {
                                         ? format(new Date(item.recurrentTrainingDue), "MM/dd/yyyy")
                                         : "-"}
                                     </TableCell>
+                                    {editMode && user?.role === "admin" && (
+                                      <TableCell>
+                                        <div className="flex items-center gap-1">
+                                          <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            onClick={() => handleEditItem(item)}
+                                            data-testid={`button-edit-item-${item.id}`}
+                                          >
+                                            <Edit className="h-4 w-4" />
+                                          </Button>
+                                          <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            onClick={() => handleDeleteItem(item)}
+                                            data-testid={`button-delete-item-${item.id}`}
+                                          >
+                                            <Trash2 className="h-4 w-4" />
+                                          </Button>
+                                        </div>
+                                      </TableCell>
+                                    )}
                                   </TableRow>
                                 ))
                               )}
                             </TableBody>
                           </Table>
                         </div>
+                        {editMode && user?.role === "admin" && (
+                          <div className="mt-4 pt-4 border-t">
+                            <Button
+                              variant="outline"
+                              onClick={() => handleAddItem(section.id)}
+                              data-testid={`button-add-item-${section.id}`}
+                              className="gap-2"
+                            >
+                              <Plus className="h-4 w-4" />
+                              Add Item
+                            </Button>
+                          </div>
+                        )}
                       </CardContent>
                     </Card>
                   ))}
+                  
+                  {editMode && user?.role === "admin" && (
+                    <Card className="border-dashed">
+                      <CardContent className="pt-6">
+                        <Button
+                          variant="outline"
+                          onClick={() => handleAddSection(tab.id)}
+                          data-testid={`button-add-section-${tab.id}`}
+                          className="gap-2 w-full"
+                        >
+                          <Plus className="h-4 w-4" />
+                          Add Section
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  )}
                 </TabsContent>
               ))}
             </Tabs>
           )}
         </div>
       </main>
+
+      {/* Section Editor Dialog */}
+      <ChecklistSectionEditor
+        open={sectionEditorOpen}
+        onOpenChange={setSectionEditorOpen}
+        section={editingSection}
+        tabId={currentTabId}
+        checklistType="maintenance_pp"
+      />
+
+      {/* Item Editor Dialog */}
+      <ChecklistItemEditor
+        open={itemEditorOpen}
+        onOpenChange={setItemEditorOpen}
+        item={editingItem}
+        sectionId={currentSectionId}
+        checklistType="maintenance_pp"
+      />
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle data-testid="dialog-title-delete-confirm">
+              Are you sure?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the {deleteTarget?.type} "{deleteTarget?.name}".
+              {deleteTarget?.type === "section" && " All items in this section will also be deleted."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteConfirm}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              data-testid="button-confirm-delete"
+            >
+              {deleteSectionMutation.isPending || deleteItemMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                "Delete"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
