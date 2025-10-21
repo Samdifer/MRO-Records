@@ -787,6 +787,48 @@ export default function AdminPage() {
                               <td className="p-4 text-sm text-muted-foreground">
                                 {u.dateOfHire ? new Date(u.dateOfHire).toLocaleDateString() : "—"}
                               </td>
+                              <td className="p-4">
+                                <div className="flex justify-end gap-2">
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    asChild
+                                    data-testid={`button-onboarding-${u.id}`}
+                                  >
+                                    <Link href={`/onboarding/${u.id}`}>
+                                      <CheckSquare className="h-4 w-4" />
+                                    </Link>
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => handleEditUser(u)}
+                                    data-testid={`button-edit-user-${u.id}`}
+                                  >
+                                    <Pencil className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => {
+                                      setSelectedUser(u);
+                                      setPasswordResetDialogOpen(true);
+                                    }}
+                                    data-testid={`button-reset-password-${u.id}`}
+                                  >
+                                    <Key className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => handleDeleteUser(u)}
+                                    data-testid={`button-delete-user-${u.id}`}
+                                    disabled={u.id === user?.id}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              </td>
                             </tr>
                           ))}
                         </tbody>

@@ -214,15 +214,17 @@ export function AppHeader() {
                     {item.items.map((subItem) => {
                       const SubIcon = subItem.icon;
                       return (
-                        <Link key={subItem.path} href={subItem.path}>
-                          <DropdownMenuItem 
-                            className="cursor-pointer"
-                            data-testid={`nav-${subItem.label.toLowerCase().replace(/\s+/g, '-')}`}
-                          >
+                        <DropdownMenuItem 
+                          key={subItem.path}
+                          asChild
+                          className="cursor-pointer"
+                          data-testid={`nav-${subItem.label.toLowerCase().replace(/\s+/g, '-')}`}
+                        >
+                          <Link href={subItem.path}>
                             <SubIcon className="mr-2 h-4 w-4" />
                             {subItem.label}
-                          </DropdownMenuItem>
-                        </Link>
+                          </Link>
+                        </DropdownMenuItem>
                       );
                     })}
                   </DropdownMenuContent>
@@ -231,21 +233,23 @@ export function AppHeader() {
             } else {
               const isActive = location === item.path;
               return (
-                <Link key={item.path} href={item.path}>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className={`gap-2 hover-elevate ${
-                      isActive 
-                        ? "bg-primary-foreground/10 text-primary-foreground" 
-                        : "text-primary-foreground/80 hover:text-primary-foreground"
-                    }`}
-                    data-testid={`nav-${item.label.toLowerCase()}`}
-                  >
+                <Button
+                  key={item.path}
+                  asChild
+                  variant="ghost"
+                  size="sm"
+                  className={`gap-2 hover-elevate ${
+                    isActive 
+                      ? "bg-primary-foreground/10 text-primary-foreground" 
+                      : "text-primary-foreground/80 hover:text-primary-foreground"
+                  }`}
+                  data-testid={`nav-${item.label.toLowerCase()}`}
+                >
+                  <Link href={item.path}>
                     <Icon className="h-4 w-4" />
                     {item.label}
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
               );
             }
           })}
@@ -348,15 +352,16 @@ export function AppHeader() {
                   <DropdownMenuSeparator />
                   {isRealAdmin && (
                     <>
-                      <Link href="/admin">
-                        <DropdownMenuItem
-                          className="cursor-pointer"
-                          data-testid="menu-item-admin"
-                        >
+                      <DropdownMenuItem
+                        asChild
+                        className="cursor-pointer"
+                        data-testid="menu-item-admin"
+                      >
+                        <Link href="/admin">
                           <Shield className="mr-2 h-4 w-4" />
                           Admin Panel
-                        </DropdownMenuItem>
-                      </Link>
+                        </Link>
+                      </DropdownMenuItem>
                       <DropdownMenuSeparator />
                     </>
                   )}

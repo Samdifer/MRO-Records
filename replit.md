@@ -9,7 +9,14 @@ I want iterative development. Ask before making major changes. I prefer detailed
 ## System Architecture
 
 ### UI/UX Decisions
-The frontend is built with React + Vite, utilizing Material Design 3. The design emphasizes clarity and professionalism, with a primary blue color and neutral grey for secondary actions. Roboto is the primary font. Navigation includes a header with dropdowns (Home, Record Tools, Checklists, Dashboards, Admin) and a mobile-friendly horizontal scroll.
+The frontend is built with React + Vite, utilizing Material Design 3. The design emphasizes clarity and professionalism, with a primary blue color and neutral grey for secondary actions. Roboto is the primary font. Navigation includes a header with dropdowns:
+- **Home**: Link to homepage
+- **Record Tools** (dropdown): Upload, Work History
+- **Checklists** (dropdown): Maintenance P&P, Repair Station
+- **Dashboards** (dropdown): Personal Dashboard, Team Dashboard
+- **Admin** (dropdown, admin-only): Admin Panel, Checklist Management
+
+The admin user management table includes quick-access buttons for each user: Onboarding Checklist, Edit, Reset Password, and Delete.
 
 ### Technical Implementations
 - **Frontend:** React, Vite, Wouter
@@ -29,7 +36,12 @@ The frontend is built with React + Vite, utilizing Material Design 3. The design
 - **Admin Panel:** User management, processing queue monitoring, and AI prompt management. Includes comprehensive user management for employee data and bulk user upload via CSV/XLSX.
 - **AI Extraction:** Enhanced AI for detailed employment and aircraft experience data extraction. This includes comprehensive aircraft experience extraction with classification rules, intelligent capability detection based on keyword analysis (e.g., Sheet Metal Repair, Hot Section Inspection), and automatic employment mapping to pre-select employment periods for duration calculation.
 - **Personal & Team Dashboards:** For tracking progress and analytics, built on a reusable architecture. Displays admin-managed employee information and features interactive chart visualizations (Equipment Experience Chart, Skills & Capabilities Chart) with Recharts and Framer Motion, providing instant updates and auto-refresh. The Team Dashboard includes an interactive Technician Experience Scatter Plot with color coding, zoom/pan functionality, intelligent label positioning, and drill-down capabilities.
-- **Hierarchical Training Checklists:** System for managing training progress.
+- **Hierarchical Training Checklists:** Comprehensive system for managing training progress across three checklist types:
+  - **Maintenance P&P Checklist** (/checklists): User self-attestation for policies and procedures
+  - **Onboarding Checklist** (/onboarding/:userId): Admin-only completion tracking, accessible from user management table
+  - **Repair Station Documentation Review** (/repair-station, /repair-station/:userId): Hybrid user self-completion and admin override capabilities
+  
+  Each checklist features multi-section structure, progress tracking, revision management, completion timestamps, and recurrent training date calculations (12 months from completion). Admin dashboard (/admin/checklists) displays completion percentages across all users with search/filter, sortable columns, and status badges.
 - **AI Prompt Management System:** Admins can customize AI prompts via a dedicated UI.
 
 ## External Dependencies
