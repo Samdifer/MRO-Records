@@ -1,5 +1,6 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { AppHeader } from "@/components/app-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -149,10 +150,13 @@ export default function RepairStationChecklistPage() {
 
   if (tabsLoading || targetUserLoading || statsLoading) {
     return (
-      <div className="container mx-auto py-8" data-testid="container-loading">
-        <div className="flex items-center justify-center">
-          <p>Loading...</p>
-        </div>
+      <div className="min-h-screen bg-background">
+        <AppHeader />
+        <main className="py-8 px-4 md:px-6 lg:px-8">
+          <div className="max-w-7xl mx-auto flex items-center justify-center py-12" data-testid="container-loading">
+            <p>Loading...</p>
+          </div>
+        </main>
       </div>
     );
   }
@@ -160,24 +164,32 @@ export default function RepairStationChecklistPage() {
   // Check if user needs admin access to view another user
   if (isViewingOtherUser && !isAdmin) {
     return (
-      <div className="container mx-auto py-8" data-testid="container-access-denied">
-        <Card>
-          <CardHeader>
-            <CardTitle>Access Denied</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p>You do not have permission to view this page.</p>
-            <Button className="mt-4" onClick={() => setLocation("/")} data-testid="button-return-home">
-              Return Home
-            </Button>
-          </CardContent>
-        </Card>
+      <div className="min-h-screen bg-background">
+        <AppHeader />
+        <main className="py-8 px-4 md:px-6 lg:px-8">
+          <div className="max-w-7xl mx-auto" data-testid="container-access-denied">
+            <Card>
+              <CardHeader>
+                <CardTitle>Access Denied</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p>You do not have permission to view this page.</p>
+                <Button className="mt-4" onClick={() => setLocation("/")} data-testid="button-return-home">
+                  Return Home
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+        </main>
       </div>
     );
   }
 
   return (
-    <div className="container mx-auto py-8" data-testid="container-repair-station-checklist">
+    <div className="min-h-screen bg-background">
+      <AppHeader />
+      <main className="py-8 px-4 md:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto" data-testid="container-repair-station-checklist">
       <div className="mb-6">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-4">
@@ -334,6 +346,8 @@ export default function RepairStationChecklistPage() {
           </TabsContent>
         ))}
       </Tabs>
+    </div>
+  </main>
     </div>
   );
 }
