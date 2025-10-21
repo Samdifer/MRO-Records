@@ -577,10 +577,24 @@ function addConsolidatedAircraftExperience(
 }
 
 function getEquipmentField(entry: any, field: string): string | null {
-  // Try type-specific field names
-  if (entry.aircraftMake) return entry[`aircraft${field.charAt(0).toUpperCase() + field.slice(1)}`];
-  if (entry.powerplantMake) return entry[`powerplant${field.charAt(0).toUpperCase() + field.slice(1)}`];
-  if (entry.avionicsMake) return entry[`avionics${field.charAt(0).toUpperCase() + field.slice(1)}`];
+  // Determine entry type by checking which field names exist (not their values)
+  const fieldName = field.charAt(0).toUpperCase() + field.slice(1);
+  
+  // Check for airframe fields
+  if (`aircraft${fieldName}` in entry) {
+    return entry[`aircraft${fieldName}`] || null;
+  }
+  
+  // Check for powerplant fields
+  if (`powerplant${fieldName}` in entry) {
+    return entry[`powerplant${fieldName}`] || null;
+  }
+  
+  // Check for avionics fields
+  if (`avionics${fieldName}` in entry) {
+    return entry[`avionics${fieldName}`] || null;
+  }
+  
   return null;
 }
 
