@@ -72,9 +72,9 @@ export default function UploadPage() {
     queryKey: ["/api/work-history/active"],
   });
 
-  // Poll for processing status when modal is open
+  // Poll for processing status
   useEffect(() => {
-    if (!showProcessingModal || !processingDocumentId || !processingDocumentType) {
+    if (!processingDocumentId || !processingDocumentType) {
       return;
     }
 
@@ -136,7 +136,7 @@ export default function UploadPage() {
         pollingIntervalRef.current = null;
       }
     };
-  }, [showProcessingModal, processingDocumentId, processingDocumentType, navigate]);
+  }, [processingDocumentId, processingDocumentType, navigate]);
 
   // Watch for processing completion (only when not using processing modal)
   useEffect(() => {
