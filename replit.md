@@ -12,7 +12,7 @@ I want iterative development. Ask before making major changes. I prefer detailed
 The frontend is built with React + Vite, utilizing Material Design 3. The design emphasizes clarity and professionalism, with a primary blue color and neutral grey for secondary actions. Roboto is the primary font. Navigation includes a header with dropdowns:
 - **Home**: Link to homepage
 - **Record Tools** (dropdown): Upload, Work History
-- **Checklists** (dropdown): Maintenance P&P, Repair Station
+- **Checklists** (dropdown): Maintenance P&P, Onboarding, Repair Station
 - **Dashboards** (dropdown): Personal Dashboard, Team Dashboard
 - **Admin** (dropdown, admin-only): Admin Panel, Checklist Management
 
@@ -38,7 +38,7 @@ The admin user management table includes quick-access buttons for each user: Onb
 - **Personal & Team Dashboards:** For tracking progress and analytics, built on a reusable architecture. Displays admin-managed employee information and features interactive chart visualizations (Equipment Experience Chart, Skills & Capabilities Chart) with Recharts and Framer Motion, providing instant updates and auto-refresh. The Team Dashboard includes an interactive Technician Experience Scatter Plot with color coding, zoom/pan functionality, intelligent label positioning, and drill-down capabilities.
 - **Hierarchical Training Checklists:** Comprehensive system for managing training progress across three checklist types:
   - **Maintenance P&P Checklist** (/checklists): User self-attestation for policies and procedures
-  - **Onboarding Checklist** (/onboarding/:userId): Admin-only completion tracking, accessible from user management table
+  - **Onboarding Checklist**: Accessible via Checklists dropdown menu (/onboarding for current user's own checklist) and Admin Panel user table (/onboarding/:userId for admins viewing specific users). Users can complete their own checklist items; admins have full editing capabilities.
   - **Repair Station Documentation Review** (/repair-station, /repair-station/:userId): Hybrid user self-completion and admin override capabilities
   
   Each checklist features multi-section structure, progress tracking, revision management, completion timestamps, and recurrent training date calculations (12 months from completion). Admin dashboard (/admin/checklists) displays completion percentages across all users with search/filter, sortable columns, and status badges.
