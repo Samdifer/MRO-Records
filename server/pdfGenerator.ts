@@ -290,15 +290,16 @@ function addEmploymentEntries(doc: PDFKit.PDFDocument, entries: EmploymentEntry[
   const sortedEntries = [...entries].sort((a, b) => a.entryNumber - b.entryNumber);
   
   for (const entry of sortedEntries) {
-    checkPageSpace(doc, startY, 180);
+    // Check if we need space for 2 entries per page (each ~320px)
+    const entryHeight = 320;
+    startY = checkPageSpace(doc, startY, entryHeight);
     
-    // Entry box
-    const boxHeight = 150;
+    // Entry box - increased height to fit all information
     doc
-      .rect(50, startY, doc.page.width - 100, boxHeight)
+      .rect(50, startY, doc.page.width - 100, entryHeight)
       .fillAndStroke(colors.surface, colors.outline);
     
-    let entryY = startY + 15;
+    let entryY = startY + 12;
     
     // Entry number header
     doc
@@ -307,7 +308,7 @@ function addEmploymentEntries(doc: PDFKit.PDFDocument, entries: EmploymentEntry[
       .font("Helvetica-Bold")
       .text(`Entry #${entry.entryNumber}`, 60, entryY);
     
-    entryY += 25;
+    entryY += 22;
     
     // Company and position
     const company = entry.companyName || "N/A";
@@ -327,24 +328,66 @@ function addEmploymentEntries(doc: PDFKit.PDFDocument, entries: EmploymentEntry[
       .fontSize(typography.bodyMedium)
       .fillColor(colors.onSurfaceVariant)
       .font("Helvetica")
-      .text(`${startDate} - ${endDate}`, 60, entryY);
+      .text(`Dates: ${startDate} - ${endDate}`, 60, entryY);
     
-    entryY += 20;
+    entryY += 18;
     
-    // Responsibilities
+    // Work address (location)
+    if (entry.workAddress) {
+      doc
+        .fontSize(typography.bodyMedium)
+        .fillColor(colors.onSurfaceVariant)
+        .font("Helvetica")
+        .text(`Location: ${entry.workAddress}`, 60, entryY, { width: doc.page.width - 120 });
+      entryY += 18;
+    }
+    
+    // Operation category
+    if (entry.operationCategory) {
+      doc
+        .fontSize(typography.bodyMedium)
+        .fillColor(colors.onSurfaceVariant)
+        .font("Helvetica")
+        .text(`Operation Category: ${entry.operationCategory}`, 60, entryY);
+      entryY += 18;
+    }
+    
+    // Employment status flags
+    const statusFlags = [];
+    if (entry.isFullTime) statusFlags.push("Full-Time");
+    if (entry.countAsAviationExperience) statusFlags.push("Counts as Aviation Experience");
+    
+    if (statusFlags.length > 0) {
+      doc
+        .fontSize(typography.bodySmall)
+        .fillColor(colors.primary)
+        .font("Helvetica")
+        .text(statusFlags.join(" • "), 60, entryY);
+      entryY += 18;
+    }
+    
+    // Responsibilities - allow more space
     if (entry.responsibilities) {
+      doc
+        .fontSize(typography.labelSmall)
+        .fillColor(colors.onSurfaceVariant)
+        .font("Helvetica-Bold")
+        .text("Responsibilities:", 60, entryY);
+      
+      entryY += 14;
+      
       doc
         .fontSize(typography.bodySmall)
         .fillColor(colors.onSurface)
         .font("Helvetica")
         .text(entry.responsibilities, 60, entryY, { 
           width: doc.page.width - 120,
-          height: 40,
+          height: 120,
           ellipsis: true 
         });
     }
     
-    startY += boxHeight + 10;
+    startY += entryHeight + 15;
   }
   
   return startY + 20;
