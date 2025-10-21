@@ -67,6 +67,7 @@ export const users = pgTable("users", {
   employeeNumber: text("employee_number"),
   dateOfHire: text("date_of_hire"),
   baseOfOperations: text("base_of_operations"),
+  billable: boolean("billable").notNull().default(true),
   
   // Onboarding preferences
   onboardingCompleted: boolean("onboarding_completed").notNull().default(false),

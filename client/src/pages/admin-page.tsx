@@ -67,6 +67,7 @@ type User = {
   employeeNumber?: string | null;
   dateOfHire?: string | null;
   baseOfOperations?: string | null;
+  billable?: boolean | null;
   createdAt: string;
 };
 
@@ -285,8 +286,10 @@ export default function AdminPage() {
   const [bulkDeleteDialogOpen, setBulkDeleteDialogOpen] = useState(false);
   const [bulkJobTitleDialogOpen, setBulkJobTitleDialogOpen] = useState(false);
   const [bulkLevelDialogOpen, setBulkLevelDialogOpen] = useState(false);
+  const [bulkBillableDialogOpen, setBulkBillableDialogOpen] = useState(false);
   const [bulkJobTitle, setBulkJobTitle] = useState("");
   const [bulkTechnicianLevel, setBulkTechnicianLevel] = useState("");
+  const [bulkBillable, setBulkBillable] = useState<boolean>(true);
   
   const [formData, setFormData] = useState({
     fullName: "",
@@ -297,7 +300,8 @@ export default function AdminPage() {
     technicianLevel: "",
     employeeNumber: "",
     dateOfHire: "",
-    baseOfOperations: ""
+    baseOfOperations: "",
+    billable: true
   });
 
   // Redirect non-admin users (using useEffect to avoid React render violations)
@@ -452,7 +456,7 @@ export default function AdminPage() {
   });
 
   const bulkUpdateMutation = useMutation({
-    mutationFn: async (data: { userIds: string[]; updates: { roleTitle?: string; technicianLevel?: string } }) => {
+    mutationFn: async (data: { userIds: string[]; updates: { roleTitle?: string; technicianLevel?: string; billable?: boolean } }) => {
       return await apiRequest("POST", "/api/admin/users/bulk-update", data);
     },
     onSuccess: async (_, variables) => {
@@ -460,8 +464,10 @@ export default function AdminPage() {
       setSelectedUserIds(new Set());
       setBulkJobTitleDialogOpen(false);
       setBulkLevelDialogOpen(false);
+      setBulkBillableDialogOpen(false);
       setBulkJobTitle("");
       setBulkTechnicianLevel("");
+      setBulkBillable(true);
       toast({
         title: "Users updated",
         description: `Successfully updated ${variables.userIds.length} user(s).`,
@@ -486,7 +492,8 @@ export default function AdminPage() {
       technicianLevel: "NONE",
       employeeNumber: "",
       dateOfHire: "",
-      baseOfOperations: "NONE"
+      baseOfOperations: "NONE",
+      billable: true
     });
     setAddDialogOpen(true);
   };
@@ -502,7 +509,8 @@ export default function AdminPage() {
       technicianLevel: user.technicianLevel || "NONE",
       employeeNumber: user.employeeNumber || "",
       dateOfHire: user.dateOfHire || "",
-      baseOfOperations: user.baseOfOperations || "NONE"
+      baseOfOperations: user.baseOfOperations || "NONE",
+      billable: user.billable ?? true
     });
     setEditDialogOpen(true);
   };
@@ -572,6 +580,14 @@ export default function AdminPage() {
     });
   };
 
+  const handleBulkBillableChange = () => {
+    const userIds = Array.from(selectedUserIds);
+    bulkUpdateMutation.mutate({ 
+      userIds, 
+      updates: { billable: bulkBillable } 
+    });
+  };
+
   const handleCreateSubmit = () => {
     if (!formData.fullName || !formData.email || !formData.password) {
       toast({
@@ -602,6 +618,7 @@ export default function AdminPage() {
       employeeNumber: formData.employeeNumber || null,
       dateOfHire: formData.dateOfHire || null,
       baseOfOperations: formData.baseOfOperations === "NONE" ? null : (formData.baseOfOperations || null),
+      billable: formData.billable,
     };
     if (formData.password) {
       updates.password = formData.password;
@@ -702,6 +719,15 @@ export default function AdminPage() {
                           Change Level
                         </Button>
                         <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setBulkBillableDialogOpen(true)}
+                          data-testid="button-bulk-billable"
+                        >
+                          <Pencil className="h-4 w-4 mr-2" />
+                          Change Billable Status
+                        </Button>
+                        <Button
                           variant="destructive"
                           size="sm"
                           onClick={() => setBulkDeleteDialogOpen(true)}
@@ -746,6 +772,7 @@ export default function AdminPage() {
                             <th className="text-left p-4 font-medium">Level</th>
                             <th className="text-left p-4 font-medium">Employee #</th>
                             <th className="text-left p-4 font-medium">Hire Date</th>
+                            <th className="text-left p-4 font-medium">Billable</th>
                             <th className="text-right p-4 font-medium">Actions</th>
                           </tr>
                         </thead>
@@ -786,6 +813,14 @@ export default function AdminPage() {
                               </td>
                               <td className="p-4 text-sm text-muted-foreground">
                                 {u.dateOfHire ? new Date(u.dateOfHire).toLocaleDateString() : "—"}
+                              </td>
+                              <td className="p-4">
+                                <Badge 
+                                  variant={u.billable ?? true ? "default" : "secondary"}
+                                  data-testid={`badge-billable-${u.id}`}
+                                >
+                                  {u.billable ?? true ? "Billable" : "Non-Billable"}
+                                </Badge>
                               </td>
                               <td className="p-4">
                                 <div className="flex justify-end gap-2">
@@ -1046,6 +1081,17 @@ export default function AdminPage() {
                 </SelectContent>
               </Select>
             </div>
+            <div className="flex items-center space-x-2">
+              <Checkbox
+                id="add-billable"
+                data-testid="checkbox-add-billable"
+                checked={formData.billable}
+                onCheckedChange={(checked) => setFormData({ ...formData, billable: checked as boolean })}
+              />
+              <Label htmlFor="add-billable" className="text-sm font-normal cursor-pointer">
+                Billable
+              </Label>
+            </div>
           </div>
           <DialogFooter>
             <Button 
@@ -1208,6 +1254,18 @@ export default function AdminPage() {
                       <SelectItem value="BJC">BJC - Broomfield</SelectItem>
                     </SelectContent>
                   </Select>
+                </div>
+
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="edit-billable"
+                    data-testid="checkbox-edit-billable"
+                    checked={formData.billable}
+                    onCheckedChange={(checked) => setFormData({ ...formData, billable: checked as boolean })}
+                  />
+                  <Label htmlFor="edit-billable" className="text-sm font-normal cursor-pointer">
+                    Billable
+                  </Label>
                 </div>
               </div>
             </div>
@@ -1390,6 +1448,51 @@ export default function AdminPage() {
             <Button 
               onClick={handleBulkLevelChange}
               data-testid="button-submit-bulk-level"
+              disabled={bulkUpdateMutation.isPending}
+            >
+              {bulkUpdateMutation.isPending ? "Updating..." : `Update ${selectedUserIds.size} User(s)`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk Billable Status Change Dialog */}
+      <Dialog open={bulkBillableDialogOpen} onOpenChange={setBulkBillableDialogOpen}>
+        <DialogContent data-testid="dialog-bulk-billable">
+          <DialogHeader>
+            <DialogTitle>Change Billable Status</DialogTitle>
+            <DialogDescription>
+              Update the billable status for <strong>{selectedUserIds.size} selected user(s)</strong>.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="bulk-billable">Billable Status</Label>
+              <Select
+                value={bulkBillable ? "true" : "false"}
+                onValueChange={(value) => setBulkBillable(value === "true")}
+              >
+                <SelectTrigger id="bulk-billable" data-testid="select-bulk-billable">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="true">Billable</SelectItem>
+                  <SelectItem value="false">Non-Billable</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setBulkBillableDialogOpen(false)}
+              data-testid="button-cancel-bulk-billable"
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleBulkBillableChange}
+              data-testid="button-submit-bulk-billable"
               disabled={bulkUpdateMutation.isPending}
             >
               {bulkUpdateMutation.isPending ? "Updating..." : `Update ${selectedUserIds.size} User(s)`}

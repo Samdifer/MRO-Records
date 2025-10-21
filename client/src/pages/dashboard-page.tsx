@@ -83,6 +83,13 @@ export default function DashboardPage() {
                       {formatDuration(calculateDurationInMonths(user.dateOfHire, null))} at Elevate MRO
                     </Badge>
                   )}
+                  <Badge 
+                    variant="secondary" 
+                    className="bg-primary-foreground/10 text-primary-foreground border-primary-foreground/20 text-base px-4 py-2"
+                    data-testid="badge-billing-status"
+                  >
+                    {user?.billable ? 'Billable' : 'Non-Billable'}
+                  </Badge>
                 </div>
               </div>
             </CardHeader>

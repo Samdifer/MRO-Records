@@ -1300,9 +1300,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/admin/users/template", isAdmin, async (req, res, next) => {
     try {
       const csv = [
-        ["Email", "Password", "Full Name", "Role", "Job Title", "Technician Level", "Employee Number", "Date of Hire", "Base of Operations"],
-        ["user1@example.com", "TempPass123!", "John Doe", "user", "A&P Mechanic", "Level 2", "EMP001", "2024-01-15", "SLC"],
-        ["user2@example.com", "TempPass123!", "Jane Smith", "user", "Avionics Technician", "Level 3", "EMP002", "2024-02-01", "BJC"],
+        ["Email", "Password", "Full Name", "Role", "Job Title", "Technician Level", "Employee Number", "Date of Hire", "Base of Operations", "Billable"],
+        ["user1@example.com", "TempPass123!", "John Doe", "user", "A&P Mechanic", "Level 2", "EMP001", "2024-01-15", "SLC", "true"],
+        ["user2@example.com", "TempPass123!", "Jane Smith", "user", "Avionics Technician", "Level 3", "EMP002", "2024-02-01", "BJC", "true"],
       ].map(row => row.join(",")).join("\n");
 
       res.setHeader("Content-Type", "text/csv");
@@ -1750,12 +1750,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/team-dashboard/stats", isAuthenticated, async (req, res, next) => {
     try {
       const baseOfOperations = req.query.baseOfOperations as string | undefined;
+      const billableParam = req.query.billable as string | undefined;
       
-      // Get all users, filtered by base of operations if specified
+      // Get all users, filtered by base of operations and billable if specified
       const allUsers = await storage.getAllUsers();
-      const filteredUsers = baseOfOperations && baseOfOperations !== 'ALL'
+      let filteredUsers = baseOfOperations && baseOfOperations !== 'ALL'
         ? allUsers.filter(u => u.baseOfOperations === baseOfOperations)
         : allUsers;
+      
+      // Apply billable filter if specified
+      if (billableParam === 'true') {
+        filteredUsers = filteredUsers.filter(u => u.billable === true);
+      } else if (billableParam === 'false') {
+        filteredUsers = filteredUsers.filter(u => u.billable === false);
+      }
       
       // Calculate total technicians
       const totalTechnicians = filteredUsers.length;
@@ -1804,12 +1812,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/team-dashboard/equipment-chart", isAuthenticated, async (req, res, next) => {
     try {
       const baseOfOperations = req.query.baseOfOperations as string | undefined;
+      const billableParam = req.query.billable as string | undefined;
       
-      // Get all users, filtered by base of operations if specified
+      // Get all users, filtered by base of operations and billable if specified
       const allUsers = await storage.getAllUsers();
-      const filteredUsers = baseOfOperations && baseOfOperations !== 'ALL'
+      let filteredUsers = baseOfOperations && baseOfOperations !== 'ALL'
         ? allUsers.filter(u => u.baseOfOperations === baseOfOperations)
         : allUsers;
+      
+      // Apply billable filter if specified
+      if (billableParam === 'true') {
+        filteredUsers = filteredUsers.filter(u => u.billable === true);
+      } else if (billableParam === 'false') {
+        filteredUsers = filteredUsers.filter(u => u.billable === false);
+      }
       
       // Aggregate equipment experience across all filtered users
       const airframeMap = new Map<string, { name: string; count: number; months: number }>();
@@ -1898,21 +1914,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/team-dashboard/equipment-breakdown", isAuthenticated, async (req, res, next) => {
     try {
-      const { equipmentType, equipmentName, baseOfOperations } = req.query as {
+      const { equipmentType, equipmentName, baseOfOperations, billable } = req.query as {
         equipmentType: string;
         equipmentName: string;
         baseOfOperations?: string;
+        billable?: string;
       };
 
       if (!equipmentType || !equipmentName) {
         return res.status(400).json({ error: "equipmentType and equipmentName are required" });
       }
 
-      // Get all users, filtered by base of operations if specified
+      // Get all users, filtered by base of operations and billable if specified
       const allUsers = await storage.getAllUsers();
-      const filteredUsers = baseOfOperations && baseOfOperations !== 'ALL'
+      let filteredUsers = baseOfOperations && baseOfOperations !== 'ALL'
         ? allUsers.filter(u => u.baseOfOperations === baseOfOperations)
         : allUsers;
+      
+      // Apply billable filter if specified
+      if (billable === 'true') {
+        filteredUsers = filteredUsers.filter(u => u.billable === true);
+      } else if (billable === 'false') {
+        filteredUsers = filteredUsers.filter(u => u.billable === false);
+      }
 
       // Collect user breakdown data with detailed equipment entries
       const userBreakdown: Array<{
@@ -2041,12 +2065,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/team-dashboard/technician-scatter", isAuthenticated, async (req, res, next) => {
     try {
       const baseOfOperations = req.query.baseOfOperations as string | undefined;
+      const billableParam = req.query.billable as string | undefined;
       
-      // Get all users, filtered by base of operations if specified
+      // Get all users, filtered by base of operations and billable if specified
       const allUsers = await storage.getAllUsers();
-      const filteredUsers = baseOfOperations && baseOfOperations !== 'ALL'
+      let filteredUsers = baseOfOperations && baseOfOperations !== 'ALL'
         ? allUsers.filter(u => u.baseOfOperations === baseOfOperations)
         : allUsers;
+      
+      // Apply billable filter if specified
+      if (billableParam === 'true') {
+        filteredUsers = filteredUsers.filter(u => u.billable === true);
+      } else if (billableParam === 'false') {
+        filteredUsers = filteredUsers.filter(u => u.billable === false);
+      }
       
       // Calculate scatter plot data for each technician
       const technicianData = [];

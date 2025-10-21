@@ -37,9 +37,10 @@ interface TechnicianDetail {
 
 interface TechnicianExperienceScatterProps {
   baseOfOperations: "ALL" | "SLC" | "BJC";
+  billableFilter: "ALL" | "BILLABLE" | "NON_BILLABLE";
 }
 
-export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExperienceScatterProps) {
+export function TechnicianExperienceScatter({ baseOfOperations, billableFilter }: TechnicianExperienceScatterProps) {
   const [selectedTechnician, setSelectedTechnician] = useState<string | null>(null);
   const [xDomain, setXDomain] = useState<[number | string, number | string]>(["auto", "auto"]);
   const [yDomain, setYDomain] = useState<[number | string, number | string]>(["auto", "auto"]);
@@ -49,11 +50,16 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
   const [isDragging, setIsDragging] = useState(false);
 
   const { data, isLoading } = useQuery<TechnicianScatterData[]>({
-    queryKey: ["/api/team-dashboard/technician-scatter", baseOfOperations],
+    queryKey: ["/api/team-dashboard/technician-scatter", baseOfOperations, billableFilter],
     queryFn: async () => {
       const params = new URLSearchParams();
       if (baseOfOperations !== "ALL") {
         params.set("baseOfOperations", baseOfOperations);
+      }
+      if (billableFilter === "BILLABLE") {
+        params.set("billable", "true");
+      } else if (billableFilter === "NON_BILLABLE") {
+        params.set("billable", "false");
       }
       const res = await fetch(`/api/team-dashboard/technician-scatter?${params}`);
       if (!res.ok) throw new Error("Failed to fetch technician scatter data");
@@ -164,7 +170,7 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
   // Reset zoom when filter changes
   useEffect(() => {
     handleResetZoom();
-  }, [baseOfOperations]);
+  }, [baseOfOperations, billableFilter]);
 
   const handleResetZoom = () => {
     setXDomain(["auto", "auto"]);
@@ -450,7 +456,7 @@ export function TechnicianExperienceScatter({ baseOfOperations }: TechnicianExpe
         <CardContent>
           <AnimatePresence mode="wait">
             <motion.div
-              key={baseOfOperations}
+              key={`${baseOfOperations}-${billableFilter}`}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}

@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 type BaseOfOperations = "ALL" | "SLC" | "BJC";
+type BillableFilter = "ALL" | "BILLABLE" | "NON_BILLABLE";
 
 type TeamStats = {
   totalTechnicians: number;
@@ -71,15 +72,21 @@ type BreakdownData = {
 
 export default function TeamPage() {
   const [baseOfOperations, setBaseOfOperations] = useState<BaseOfOperations>("ALL");
+  const [billableFilter, setBillableFilter] = useState<BillableFilter>("ALL");
   const [selectedEquipment, setSelectedEquipment] = useState<SelectedEquipment | null>(null);
 
   // Fetch team stats with filter - always refetch on page load
-  const { data: stats, isLoading: statsLoading } = useQuery<TeamStats>({
-    queryKey: ["/api/team-dashboard/stats", baseOfOperations],
+  const { data: stats, isLoading: statsLoading} = useQuery<TeamStats>({
+    queryKey: ["/api/team-dashboard/stats", baseOfOperations, billableFilter],
     queryFn: async () => {
       const params = new URLSearchParams();
       if (baseOfOperations !== "ALL") {
         params.set("baseOfOperations", baseOfOperations);
+      }
+      if (billableFilter === "BILLABLE") {
+        params.set("billable", "true");
+      } else if (billableFilter === "NON_BILLABLE") {
+        params.set("billable", "false");
       }
       const res = await fetch(`/api/team-dashboard/stats?${params}`);
       if (!res.ok) throw new Error("Failed to fetch team stats");
@@ -91,11 +98,16 @@ export default function TeamPage() {
 
   // Fetch team equipment data with filter - always refetch on page load
   const { data: equipmentData, isLoading: equipmentLoading } = useQuery<EquipmentData>({
-    queryKey: ["/api/team-dashboard/equipment-chart", baseOfOperations],
+    queryKey: ["/api/team-dashboard/equipment-chart", baseOfOperations, billableFilter],
     queryFn: async () => {
       const params = new URLSearchParams();
       if (baseOfOperations !== "ALL") {
         params.set("baseOfOperations", baseOfOperations);
+      }
+      if (billableFilter === "BILLABLE") {
+        params.set("billable", "true");
+      } else if (billableFilter === "NON_BILLABLE") {
+        params.set("billable", "false");
       }
       const res = await fetch(`/api/team-dashboard/equipment-chart?${params}`);
       if (!res.ok) throw new Error("Failed to fetch equipment data");
@@ -112,6 +124,7 @@ export default function TeamPage() {
       selectedEquipment?.type,
       selectedEquipment?.name,
       baseOfOperations,
+      billableFilter,
     ],
     queryFn: async () => {
       if (!selectedEquipment) return null;
@@ -121,6 +134,11 @@ export default function TeamPage() {
       });
       if (baseOfOperations !== "ALL") {
         params.set("baseOfOperations", baseOfOperations);
+      }
+      if (billableFilter === "BILLABLE") {
+        params.set("billable", "true");
+      } else if (billableFilter === "NON_BILLABLE") {
+        params.set("billable", "false");
       }
       const res = await fetch(`/api/team-dashboard/equipment-breakdown?${params}`);
       if (!res.ok) throw new Error("Failed to fetch equipment breakdown");
@@ -172,24 +190,45 @@ export default function TeamPage() {
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
-              <Building2 className="h-5 w-5 text-muted-foreground" />
-              <ToggleGroup 
-                type="single" 
-                value={baseOfOperations} 
-                onValueChange={(value) => value && setBaseOfOperations(value as BaseOfOperations)}
-                data-testid="toggle-base-of-operations"
-              >
-                <ToggleGroupItem value="ALL" data-testid="toggle-all">
-                  All Locations
-                </ToggleGroupItem>
-                <ToggleGroupItem value="SLC" data-testid="toggle-slc">
-                  SLC
-                </ToggleGroupItem>
-                <ToggleGroupItem value="BJC" data-testid="toggle-bjc">
-                  BJC
-                </ToggleGroupItem>
-              </ToggleGroup>
+            <div className="flex flex-col gap-3 md:flex-row md:items-center">
+              <div className="flex items-center gap-3">
+                <Building2 className="h-5 w-5 text-muted-foreground" />
+                <ToggleGroup 
+                  type="single" 
+                  value={baseOfOperations} 
+                  onValueChange={(value) => value && setBaseOfOperations(value as BaseOfOperations)}
+                  data-testid="toggle-base-of-operations"
+                >
+                  <ToggleGroupItem value="ALL" data-testid="toggle-all">
+                    All Locations
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="SLC" data-testid="toggle-slc">
+                    SLC
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="BJC" data-testid="toggle-bjc">
+                    BJC
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+              <div className="flex items-center gap-3">
+                <Users className="h-5 w-5 text-muted-foreground" />
+                <ToggleGroup 
+                  type="single" 
+                  value={billableFilter} 
+                  onValueChange={(value) => value && setBillableFilter(value as BillableFilter)}
+                  data-testid="toggle-billable-filter"
+                >
+                  <ToggleGroupItem value="ALL" data-testid="toggle-billable-all">
+                    All Users
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="BILLABLE" data-testid="toggle-billable">
+                    Billable
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="NON_BILLABLE" data-testid="toggle-non-billable">
+                    Non-Billable
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </div>
             </div>
           </div>
 
@@ -390,7 +429,7 @@ export default function TeamPage() {
           </Card>
 
           {/* Technician Experience Scatter Plot */}
-          <TechnicianExperienceScatter baseOfOperations={baseOfOperations} />
+          <TechnicianExperienceScatter baseOfOperations={baseOfOperations} billableFilter={billableFilter} />
         </div>
       </main>
 
