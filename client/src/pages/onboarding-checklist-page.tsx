@@ -87,11 +87,16 @@ type User = {
 };
 
 export default function OnboardingChecklistPage() {
-  const { userId } = useParams();
+  const { userId: userIdParam } = useParams();
   const [, navigate] = useLocation();
   const { user } = useAuth();
   const { toast } = useToast();
   const isAdmin = user?.role === "admin";
+  
+  // If no userId in URL, use current user's ID
+  const targetUserId = userIdParam || user?.id;
+  const isViewingOwnChecklist = !userIdParam || userIdParam === user?.id;
+  
   const [editMode, setEditMode] = useState(false);
   const [sectionEditorOpen, setSectionEditorOpen] = useState(false);
   const [itemEditorOpen, setItemEditorOpen] = useState(false);
@@ -102,54 +107,51 @@ export default function OnboardingChecklistPage() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ type: "section" | "item"; id: string; name: string } | null>(null);
 
-  // Fetch the target user's information
+  // Fetch the target user's information (only if viewing another user as admin)
   const { data: targetUser, isLoading: userLoading } = useQuery<User>({
-    queryKey: ["/api/users", userId],
+    queryKey: ["/api/users", targetUserId],
     queryFn: async () => {
-      const res = await fetch(`/api/users/${userId}`);
+      const res = await fetch(`/api/users/${targetUserId}`);
       if (!res.ok) throw new Error("Failed to fetch user");
       return res.json();
     },
-    enabled: !!userId && isAdmin,
+    enabled: !!targetUserId && !isViewingOwnChecklist && isAdmin,
   });
 
   // Fetch checklist tabs with completions for the target user
   const { data: tabs = [], isLoading: tabsLoading } = useQuery<ChecklistTabWithSections[]>({
-    queryKey: ["/api/checklists", "onboarding", userId],
+    queryKey: ["/api/checklists", "onboarding", targetUserId],
     queryFn: async () => {
-      const res = await fetch(`/api/checklists?checklistType=onboarding&userId=${userId}`);
+      const res = await fetch(`/api/checklists?checklistType=onboarding&userId=${targetUserId}`);
       if (!res.ok) throw new Error("Failed to fetch checklists");
       return res.json();
     },
-    enabled: !!userId,
+    enabled: !!targetUserId,
   });
 
   // Fetch stats for the target user
   const { data: stats, isLoading: statsLoading } = useQuery<ChecklistStats>({
-    queryKey: ["/api/checklists/onboarding/stats", userId],
+    queryKey: ["/api/checklists/onboarding/stats", targetUserId],
     queryFn: async () => {
-      const res = await fetch(`/api/checklists/onboarding/stats?userId=${userId}`);
+      const res = await fetch(`/api/checklists/onboarding/stats?userId=${targetUserId}`);
       if (!res.ok) throw new Error("Failed to fetch stats");
       return res.json();
     },
-    enabled: !!userId,
+    enabled: !!targetUserId,
   });
 
   const toggleCompletionMutation = useMutation({
     mutationFn: async ({ itemId, completed }: { itemId: string; completed: boolean }) => {
-      if (!isAdmin) {
-        throw new Error("Only administrators can complete onboarding checklist items");
-      }
       const res = await apiRequest("POST", "/api/checklists/completions", {
         itemId,
         completed,
-        targetUserId: userId,
+        targetUserId: targetUserId,
       });
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/checklists", "onboarding", userId] });
-      queryClient.invalidateQueries({ queryKey: ["/api/checklists/onboarding/stats", userId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/checklists", "onboarding", targetUserId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/checklists/onboarding/stats", targetUserId] });
     },
     onError: (error: Error) => {
       toast({
@@ -165,7 +167,7 @@ export default function OnboardingChecklistPage() {
       return await apiRequest("DELETE", `/api/checklists/sections/${id}`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/checklists", "onboarding", userId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/checklists", "onboarding", targetUserId] });
       toast({
         title: "Success",
         description: "Section deleted successfully",
@@ -187,8 +189,8 @@ export default function OnboardingChecklistPage() {
       return await apiRequest("DELETE", `/api/checklists/items/${id}`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/checklists", "onboarding", userId] });
-      queryClient.invalidateQueries({ queryKey: ["/api/checklists/onboarding/stats", userId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/checklists", "onboarding", targetUserId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/checklists/onboarding/stats", targetUserId] });
       toast({
         title: "Success",
         description: "Item deleted successfully",
@@ -248,7 +250,8 @@ export default function OnboardingChecklistPage() {
     setDeleteDialogOpen(true);
   };
 
-  if (!isAdmin) {
+  // Only block access if user is trying to view another user's checklist without being admin
+  if (!isViewingOwnChecklist && !isAdmin) {
     return (
       <div className="min-h-screen bg-background">
         <AppHeader />
@@ -259,7 +262,7 @@ export default function OnboardingChecklistPage() {
                 <XCircle className="h-12 w-12 text-destructive mb-4" />
                 <h2 className="text-xl font-medium mb-2">Access Denied</h2>
                 <p className="text-muted-foreground text-center max-w-md">
-                  Only administrators can view onboarding checklists.
+                  You can only view your own onboarding checklist.
                 </p>
               </CardContent>
             </Card>
@@ -293,23 +296,29 @@ export default function OnboardingChecklistPage() {
       <main className="py-8 px-4 md:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto space-y-6">
           <div className="flex items-center gap-4">
-            <Button 
-              variant="ghost" 
-              size="icon"
-              onClick={() => navigate("/admin")}
-              data-testid="button-back-to-admin"
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
+            {!isViewingOwnChecklist && (
+              <Button 
+                variant="ghost" 
+                size="icon"
+                onClick={() => navigate("/admin")}
+                data-testid="button-back-to-admin"
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </Button>
+            )}
             <div className="flex-1 flex items-start justify-between gap-4">
               <div>
                 <h1 className="text-3xl font-medium mb-2" data-testid="heading-onboarding-checklist">
-                  Onboarding Checklist
+                  {isViewingOwnChecklist ? "My Onboarding Checklist" : "Onboarding Checklist"}
                 </h1>
-                <p className="text-muted-foreground">
-                  Employee: <span className="font-medium" data-testid="text-employee-name">{targetUser?.fullName}</span>
-                </p>
-                <p className="text-sm text-muted-foreground">{targetUser?.email}</p>
+                {!isViewingOwnChecklist && (
+                  <>
+                    <p className="text-muted-foreground">
+                      Employee: <span className="font-medium" data-testid="text-employee-name">{targetUser?.fullName}</span>
+                    </p>
+                    <p className="text-sm text-muted-foreground">{targetUser?.email}</p>
+                  </>
+                )}
               </div>
               <div className="flex items-center gap-3">
                 {isAdmin && (
@@ -343,16 +352,18 @@ export default function OnboardingChecklistPage() {
             </div>
           </div>
 
-          <Card className="bg-muted/30 border-muted">
-            <CardContent className="pt-6">
-              <div className="flex items-center gap-4">
-                <AlertCircle className="h-5 w-5 text-primary" />
-                <p className="text-sm text-muted-foreground">
-                  <strong>Admin Only:</strong> Only administrators can complete onboarding checklist items.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
+          {!isViewingOwnChecklist && (
+            <Card className="bg-muted/30 border-muted">
+              <CardContent className="pt-6">
+                <div className="flex items-center gap-4">
+                  <AlertCircle className="h-5 w-5 text-primary" />
+                  <p className="text-sm text-muted-foreground">
+                    <strong>Admin View:</strong> You are viewing another employee's onboarding checklist.
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           <Card>
             <CardHeader className="pb-3">
@@ -490,7 +501,7 @@ export default function OnboardingChecklistPage() {
                                     <TableCell className="text-center">
                                       <Checkbox
                                         checked={item.completed}
-                                        disabled={!isAdmin || toggleCompletionMutation.isPending}
+                                        disabled={toggleCompletionMutation.isPending || (!isViewingOwnChecklist && !isAdmin)}
                                         onCheckedChange={(checked) => {
                                           toggleCompletionMutation.mutate({
                                             itemId: item.id,
