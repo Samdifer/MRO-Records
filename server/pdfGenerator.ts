@@ -100,9 +100,7 @@ export function generateWorkHistoryPDF(data: PDFGenerationData): PDFKit.PDFDocum
   // Footer with generation info
   addFooter(doc);
 
-  // Finalize the PDF
-  doc.end();
-
+  // Note: Do not call doc.end() here - let the caller pipe and finalize
   return doc;
 }
 

@@ -203,8 +203,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.setHeader("Content-Type", "application/pdf");
       res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
 
-      // Pipe the PDF to the response
+      // Pipe the PDF to the response and finalize
       pdfDoc.pipe(res);
+      pdfDoc.end();
     } catch (error) {
       next(error);
     }
