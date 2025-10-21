@@ -579,39 +579,62 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAllUsersChecklistStats(checklistType: "maintenance_pp" | "onboarding" | "repair_station"): Promise<Array<{ userId: string; userName: string; userEmail: string; totalItems: number; completedItems: number; percentComplete: number; lastUpdated: Date | null }>> {
-    // Get all users with their completion stats for the given checklist type
-    const results = await db
+    // Get all users
+    const allUsers = await db.select({
+      id: users.id,
+      fullName: users.fullName,
+      email: users.email,
+    }).from(users);
+
+    // Get total items for this checklist type
+    const totalItemsResult = await db
       .select({
-        userId: users.id,
-        userName: users.fullName,
-        userEmail: users.email,
-        totalItems: sql<number>`COUNT(DISTINCT ${checklistItems.id})`,
-        completedItems: sql<number>`COUNT(DISTINCT CASE WHEN ${userChecklistCompletions.completed} = true THEN ${checklistItems.id} END)`,
-        lastUpdated: sql<Date | null>`MAX(${userChecklistCompletions.completedAt})`,
+        total: sql<number>`COUNT(DISTINCT ${checklistItems.id})`,
       })
-      .from(users)
-      .crossJoin(checklistItems)
+      .from(checklistItems)
       .innerJoin(checklistSections, eq(checklistItems.sectionId, checklistSections.id))
       .innerJoin(checklistTabs, eq(checklistSections.tabId, checklistTabs.id))
-      .leftJoin(
-        userChecklistCompletions,
-        and(
-          eq(userChecklistCompletions.itemId, checklistItems.id),
-          eq(userChecklistCompletions.userId, users.id)
-        )
-      )
-      .where(eq(checklistTabs.checklistType, checklistType))
-      .groupBy(users.id, users.fullName, users.email);
+      .where(and(
+        eq(checklistTabs.checklistType, checklistType),
+        eq(checklistItems.rescinded, false)
+      ));
 
-    return results.map(row => ({
-      userId: row.userId,
-      userName: row.userName,
-      userEmail: row.userEmail,
-      totalItems: row.totalItems || 0,
-      completedItems: row.completedItems || 0,
-      percentComplete: row.totalItems > 0 ? Math.round((row.completedItems / row.totalItems) * 100) : 0,
-      lastUpdated: row.lastUpdated,
+    const totalItems = totalItemsResult[0]?.total || 0;
+
+    // Get completion stats for each user
+    const results = await Promise.all(allUsers.map(async (user) => {
+      const completionResult = await db
+        .select({
+          completedItems: sql<number>`COUNT(DISTINCT ${userChecklistCompletions.itemId})`,
+          lastUpdated: sql<Date | null>`MAX(${userChecklistCompletions.completedAt})`,
+        })
+        .from(userChecklistCompletions)
+        .innerJoin(checklistItems, eq(userChecklistCompletions.itemId, checklistItems.id))
+        .innerJoin(checklistSections, eq(checklistItems.sectionId, checklistSections.id))
+        .innerJoin(checklistTabs, eq(checklistSections.tabId, checklistTabs.id))
+        .where(and(
+          eq(userChecklistCompletions.userId, user.id),
+          eq(userChecklistCompletions.completed, true),
+          eq(checklistTabs.checklistType, checklistType),
+          eq(checklistItems.rescinded, false)
+        ));
+
+      const completedItems = completionResult[0]?.completedItems || 0;
+      const lastUpdated = completionResult[0]?.lastUpdated || null;
+      const percentComplete = totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0;
+
+      return {
+        userId: user.id,
+        userName: user.fullName,
+        userEmail: user.email,
+        totalItems,
+        completedItems,
+        percentComplete,
+        lastUpdated,
+      };
     }));
+
+    return results;
   }
 
   // Processing Queue operations
