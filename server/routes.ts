@@ -990,6 +990,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/checklists", isAuthenticated, async (req, res, next) => {
     try {
       const checklistType = req.query.checklistType as string | undefined;
+      const targetUserId = req.query.userId as string | undefined;
       const allTabs = await storage.getAllChecklistTabs();
       
       // Filter tabs by checklistType if provided
@@ -997,7 +998,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ? allTabs.filter(tab => tab.checklistType === checklistType)
         : allTabs;
       
-      const completions = await storage.getUserChecklistCompletions((req as any).effectiveUser.id);
+      // Determine which user's completions to fetch
+      // If targetUserId is provided and user is admin, fetch for that user
+      // Otherwise, fetch for effectiveUser
+      let userId = (req as any).effectiveUser.id;
+      if (targetUserId && req.user!.role === "admin") {
+        userId = targetUserId;
+      }
+      
+      const completions = await storage.getUserChecklistCompletions(userId);
       
       const result = [];
       for (const tab of tabs) {
@@ -2216,10 +2225,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/checklists/:checklistType/stats", isAuthenticated, async (req, res, next) => {
     try {
       const { checklistType } = req.params;
+      const targetUserId = req.query.userId as string | undefined;
+      
       if (!["maintenance_pp", "onboarding", "repair_station"].includes(checklistType)) {
         return res.status(400).json({ message: "Invalid checklist type" });
       }
-      const userId = (req as any).effectiveUser.id;
+      
+      // Determine which user's stats to fetch
+      // If targetUserId is provided and user is admin, fetch for that user
+      // Otherwise, fetch for effectiveUser
+      let userId = (req as any).effectiveUser.id;
+      if (targetUserId && req.user!.role === "admin") {
+        userId = targetUserId;
+      }
+      
       const stats = await storage.getUserChecklistCompletionStats(userId, checklistType as "maintenance_pp" | "onboarding" | "repair_station");
       res.json(stats);
     } catch (error) {

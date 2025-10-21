@@ -18,6 +18,7 @@ import UploadPage from "@/pages/upload-page";
 import FormsPage from "@/pages/forms-page";
 import FormEditPage from "@/pages/form-edit-page";
 import ChecklistsPage from "@/pages/checklists-page";
+import OnboardingChecklistPage from "@/pages/onboarding-checklist-page";
 import DashboardPage from "@/pages/dashboard-page";
 import TeamPage from "@/pages/team-page";
 import AdminPage from "@/pages/admin-page";
@@ -34,6 +35,7 @@ function Router() {
       <ProtectedRoute path="/forms" component={FormsPage} />
       <ProtectedRoute path="/forms/:id" component={FormEditPage} />
       <ProtectedRoute path="/checklists" component={ChecklistsPage} />
+      <ProtectedRoute path="/onboarding/:userId" component={OnboardingChecklistPage} />
       <ProtectedRoute path="/dashboard" component={DashboardPage} />
       <ProtectedRoute path="/team" component={TeamPage} />
       <ProtectedRoute path="/admin" component={AdminPage} />
