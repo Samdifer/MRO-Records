@@ -272,7 +272,8 @@ export default function OnboardingChecklistPage() {
     );
   }
 
-  if (userLoading || tabsLoading || statsLoading) {
+  // Show loading state until we have a target user ID and data is loaded
+  if (!targetUserId || userLoading || tabsLoading || statsLoading) {
     return (
       <div className="min-h-screen bg-background">
         <AppHeader />

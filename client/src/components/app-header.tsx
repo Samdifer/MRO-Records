@@ -192,7 +192,10 @@ export function AppHeader() {
             const Icon = item.icon;
             
             if (item.type === 'dropdown') {
-              const isAnyActive = item.items.some(subItem => location === subItem.path);
+              const isAnyActive = item.items.some(subItem => {
+                // Handle exact matches and parameterized routes (e.g., /onboarding/:userId)
+                return location === subItem.path || location.startsWith(subItem.path + '/');
+              });
               return (
                 <DropdownMenu key={index}>
                   <DropdownMenuTrigger asChild>
