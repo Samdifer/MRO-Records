@@ -2187,12 +2187,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const activeForm = await storage.getActiveWorkHistoryForm(user.id);
         if (!activeForm) continue;
         
-        // Calculate total years of experience from employment entries
+        // Calculate total years of experience from employment entries marked as aviation experience
         let totalMonths = 0;
         const employmentEntries = await storage.getEmploymentEntriesByForm(activeForm.id);
         
         for (const entry of employmentEntries) {
-          if (entry.startDate) {
+          // Only count entries marked as aviation experience (default to true if not set)
+          const countsAsAviation = entry.countAsAviationExperience ?? true;
+          if (countsAsAviation && entry.startDate) {
             const start = new Date(entry.startDate);
             const end = entry.endDate ? new Date(entry.endDate) : new Date();
             
