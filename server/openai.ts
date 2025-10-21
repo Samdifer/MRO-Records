@@ -176,13 +176,7 @@ You MUST extract employment history as separate, distinct entries for each posit
    - Preserve the original wording where possible
    - If responsibilities are listed as bullet points, combine them into a paragraph separated by periods or semicolons
 
-8. EMPLOYMENT STATUS (isFullTime field)
-   - Set to true if the resume indicates full-time employment
-   - Set to false if explicitly stated as part-time, contract, or temporary
-   - If not specified but typical employment indicators suggest full-time (40 hours/week, benefits mentioned), set to true
-   - When in doubt, omit this field rather than guessing
-
-9. AVIATION RELEVANCE (countAsAviationExperience field - AUTO-SET BY SYSTEM)
+8. AVIATION RELEVANCE (countAsAviationExperience field - AUTO-SET BY SYSTEM)
    - NOTE: You do NOT need to set this field - it defaults to true
    - The system automatically counts all extracted employment as aviation experience
    - Only non-aviation jobs (retail, food service, etc.) should be excluded from extraction entirely
@@ -200,8 +194,7 @@ Extract:
   "endDate": "Present",
   "workAddress": "Buckley Air Force Base, Aurora, CO",
   "operationCategory": "military_aviation",
-  "responsibilities": "Perform maintenance on C-26E Metroliner aircraft. Conduct inspections, troubleshoot systems, and perform repairs.",
-  "isFullTime": true
+  "responsibilities": "Perform maintenance on C-26E Metroliner aircraft. Conduct inspections, troubleshoot systems, and perform repairs."
 }
 
 Example 2 - Past Employment with Multiple Aircraft:
@@ -215,8 +208,7 @@ Extract:
   "endDate": "2020-05",
   "workAddress": "Denver, CO",
   "operationCategory": "part_121_air_carrier",
-  "responsibilities": "Completed maintenance and repairs on Q400, EMB170, and EMB190 aircraft. Performed line maintenance, pre-flight inspections, and troubleshooting.",
-  "isFullTime": true
+  "responsibilities": "Completed maintenance and repairs on Q400, EMB170, and EMB190 aircraft. Performed line maintenance, pre-flight inspections, and troubleshooting."
 }
 
 Example 3 - Part 145 Repair Station:
@@ -230,8 +222,7 @@ Extract:
   "endDate": "2017-12",
   "workAddress": "Centennial, CO",
   "operationCategory": "part_145_repair_station",
-  "responsibilities": "Supervised team of 5 technicians. Conducted annual inspections on Piper and Cessna aircraft. Performed sheet metal repairs and engine overhauls.",
-  "isFullTime": true
+  "responsibilities": "Supervised team of 5 technicians. Conducted annual inspections on Piper and Cessna aircraft. Performed sheet metal repairs and engine overhauls."
 }
 
 IMPORTANT NOTES:
@@ -340,8 +331,7 @@ Respond with a JSON object in this exact format:
       "endDate": "string (YYYY-MM-DD or YYYY-MM format - optional, use 'Present' or omit if currently employed)",
       "responsibilities": "string",
       "operationCategory": "string (optional)",
-      "workAddress": "string (optional)",
-      "isFullTime": "boolean (optional)"
+      "workAddress": "string (optional)"
     }
   ],
   "aircraftExperience": [
