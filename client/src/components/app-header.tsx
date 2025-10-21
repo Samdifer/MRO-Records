@@ -144,7 +144,15 @@ export function AppHeader() {
         { path: "/forms", icon: FileText, label: "Work History" },
       ],
     },
-    { path: "/checklists", icon: CheckSquare, label: "Checklists", type: "link" },
+    {
+      label: "Checklists",
+      icon: CheckSquare,
+      type: "dropdown",
+      items: [
+        { path: "/checklists", icon: CheckSquare, label: "Maintenance P&P" },
+        { path: "/repair-station", icon: FileText, label: "Repair Station" },
+      ],
+    },
     {
       label: "Dashboards",
       icon: BarChart3,
@@ -154,7 +162,15 @@ export function AppHeader() {
         { path: "/team", icon: Users, label: "Team Dashboard" },
       ],
     },
-    ...(isRealAdmin ? [{ path: "/admin", icon: Settings, label: "Admin", type: "link" as const }] : []),
+    ...(isRealAdmin ? [{
+      label: "Admin",
+      icon: Settings,
+      type: "dropdown" as const,
+      items: [
+        { path: "/admin", icon: Settings, label: "Admin Panel" },
+        { path: "/admin/checklists", icon: CheckSquare, label: "Checklist Management" },
+      ],
+    }] : []),
   ];
 
   return (
