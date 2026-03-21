@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useMutation } from "convex/react";
+import { api } from "../../../convex/_generated/api";
+import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -25,10 +26,20 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2 } from "lucide-react";
-import { insertChecklistSectionSchema, type ChecklistSection } from "@shared/schema";
+interface ChecklistSection {
+  id?: string;
+  _id?: string;
+  tabId: string;
+  name: string;
+  description?: string | null;
+  order: number;
+  [key: string]: any;
+}
 
-const sectionFormSchema = insertChecklistSectionSchema.omit({ tabId: true }).extend({
+const sectionFormSchema = z.object({
   name: z.string().min(1, "Section name is required"),
+  description: z.string().optional(),
+  order: z.number().int().min(0).default(0),
 });
 
 type SectionFormValues = z.infer<typeof sectionFormSchema>;
@@ -49,7 +60,12 @@ export function ChecklistSectionEditor({
   checklistType,
 }: ChecklistSectionEditorProps) {
   const { toast } = useToast();
+  const { token } = useAuth();
   const isEditing = !!section;
+  const [isPending, setIsPending] = useState(false);
+
+  const createSection = useMutation(api.checklists.createSection);
+  const updateSection = useMutation(api.checklists.updateSection);
 
   const form = useForm<SectionFormValues>({
     resolver: zodResolver(sectionFormSchema),
@@ -60,59 +76,50 @@ export function ChecklistSectionEditor({
     },
   });
 
-  const createMutation = useMutation({
-    mutationFn: async (data: SectionFormValues) => {
-      return await apiRequest("POST", "/api/checklists/sections", {
-        ...data,
-        tabId,
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/checklists", checklistType] });
-      queryClient.invalidateQueries({ queryKey: ["/api/checklists/tabs", tabId, "sections"] });
-      toast({
-        title: "Success",
-        description: "Section created successfully",
-      });
-      form.reset();
-      onOpenChange(false);
-    },
-    onError: (error: any) => {
+  const createMutation = {
+    isPending,
+  };
+
+  const updateMutation = {
+    isPending,
+  };
+
+  const onSubmit = async (data: SectionFormValues) => {
+    setIsPending(true);
+    try {
+      if (isEditing) {
+        const sectionId = (section as any)._id || section!.id;
+        await updateSection({
+          token: token!,
+          sectionId,
+          ...data,
+        });
+        toast({
+          title: "Success",
+          description: "Section updated successfully",
+        });
+        onOpenChange(false);
+      } else {
+        await createSection({
+          token: token!,
+          tabId,
+          ...data,
+        });
+        toast({
+          title: "Success",
+          description: "Section created successfully",
+        });
+        form.reset();
+        onOpenChange(false);
+      }
+    } catch (error: any) {
       toast({
         title: "Error",
-        description: error.message || "Failed to create section",
+        description: error.message || `Failed to ${isEditing ? "update" : "create"} section`,
         variant: "destructive",
       });
-    },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: async (data: SectionFormValues) => {
-      return await apiRequest("PATCH", `/api/checklists/sections/${section!.id}`, data);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/checklists", checklistType] });
-      queryClient.invalidateQueries({ queryKey: ["/api/checklists/tabs", tabId, "sections"] });
-      toast({
-        title: "Success",
-        description: "Section updated successfully",
-      });
-      onOpenChange(false);
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to update section",
-        variant: "destructive",
-      });
-    },
-  });
-
-  const onSubmit = (data: SectionFormValues) => {
-    if (isEditing) {
-      updateMutation.mutate(data);
-    } else {
-      createMutation.mutate(data);
+    } finally {
+      setIsPending(false);
     }
   };
 

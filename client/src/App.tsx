@@ -1,6 +1,6 @@
 import { Switch, Route } from "wouter";
-import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { ConvexProvider } from "convex/react";
+import { convex } from "./lib/convex";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/hooks/use-auth";
@@ -52,7 +52,7 @@ function Router() {
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
+    <ConvexProvider client={convex}>
       <TooltipProvider>
         <AuthProvider>
           <ProductTourProvider>
@@ -62,7 +62,7 @@ function App() {
           </ProductTourProvider>
         </AuthProvider>
       </TooltipProvider>
-    </QueryClientProvider>
+    </ConvexProvider>
   );
 }
 

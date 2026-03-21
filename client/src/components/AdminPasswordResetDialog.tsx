@@ -1,7 +1,10 @@
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useMutation } from "@tanstack/react-query";
+import { useAction } from "convex/react";
+import { api } from "../../../convex/_generated/api";
+import { useAuth } from "@/hooks/use-auth";
 import {
   Dialog,
   DialogContent,
@@ -21,7 +24,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
 import { Loader2 } from "lucide-react";
 
 const passwordResetSchema = z.object({
@@ -41,14 +43,17 @@ interface AdminPasswordResetDialogProps {
   userName: string | null;
 }
 
-export function AdminPasswordResetDialog({ 
-  open, 
-  onOpenChange, 
+export function AdminPasswordResetDialog({
+  open,
+  onOpenChange,
   userId,
-  userName 
+  userName
 }: AdminPasswordResetDialogProps) {
   const { toast } = useToast();
-  
+  const { token } = useAuth();
+  const [isPending, setIsPending] = useState(false);
+  const adminResetPassword = useAction(api.admin.adminResetPassword);
+
   const form = useForm<PasswordResetFormData>({
     resolver: zodResolver(passwordResetSchema),
     defaultValues: {
@@ -57,30 +62,34 @@ export function AdminPasswordResetDialog({
     },
   });
 
-  const resetPasswordMutation = useMutation({
-    mutationFn: async (data: PasswordResetFormData) => {
+  const resetPasswordMutation = {
+    isPending,
+    mutate: async (data: PasswordResetFormData) => {
       if (!userId) throw new Error("No user selected");
-      const res = await apiRequest('POST', `/api/admin/reset-password/${userId}`, {
-        newPassword: data.newPassword,
-      });
-      return await res.json();
+      setIsPending(true);
+      try {
+        await adminResetPassword({
+          token: token!,
+          userId,
+          newPassword: data.newPassword,
+        });
+        toast({
+          title: "Password reset",
+          description: `Password for ${userName} has been reset successfully.`,
+        });
+        form.reset();
+        onOpenChange(false);
+      } catch (error: any) {
+        toast({
+          title: "Error",
+          description: error.message,
+          variant: "destructive",
+        });
+      } finally {
+        setIsPending(false);
+      }
     },
-    onSuccess: () => {
-      toast({
-        title: "Password reset",
-        description: `Password for ${userName} has been reset successfully.`,
-      });
-      form.reset();
-      onOpenChange(false);
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
-    },
-  });
+  };
 
   const onSubmit = (data: PasswordResetFormData) => {
     resetPasswordMutation.mutate(data);

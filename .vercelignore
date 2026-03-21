@@ -1,0 +1,6 @@
+convex/
+node_modules/
+.env
+.env.local
+*.md
+attached_assets/

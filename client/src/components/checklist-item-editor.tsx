@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useMutation } from "convex/react";
+import { api } from "../../../convex/_generated/api";
+import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -27,10 +28,28 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Loader2 } from "lucide-react";
-import { insertChecklistItemSchema, type ChecklistItem } from "@shared/schema";
+interface ChecklistItem {
+  id?: string;
+  _id?: string;
+  sectionId: string;
+  itemCode?: string | null;
+  content: string;
+  revisionNumber?: string | null;
+  date?: string | number | null;
+  rescinded?: boolean | null;
+  adminOnly?: boolean | null;
+  order: number;
+  [key: string]: any;
+}
 
-const itemFormSchema = insertChecklistItemSchema.omit({ sectionId: true }).extend({
-  date: z.string().optional(), // Date string in YYYY-MM-DD format for form input
+const itemFormSchema = z.object({
+  itemCode: z.string().optional(),
+  content: z.string().min(1, "Content is required"),
+  revisionNumber: z.string().optional(),
+  date: z.string().optional(),
+  rescinded: z.boolean().optional(),
+  adminOnly: z.boolean().optional(),
+  order: z.number().int().min(0).default(0),
 });
 
 type ItemFormValues = z.infer<typeof itemFormSchema>;
@@ -51,7 +70,12 @@ export function ChecklistItemEditor({
   checklistType,
 }: ChecklistItemEditorProps) {
   const { toast } = useToast();
+  const { token } = useAuth();
   const isEditing = !!item;
+  const [isPending, setIsPending] = useState(false);
+
+  const createItem = useMutation(api.checklists.createItem);
+  const updateItem = useMutation(api.checklists.updateItem);
 
   const form = useForm<ItemFormValues>({
     resolver: zodResolver(itemFormSchema),
@@ -66,65 +90,54 @@ export function ChecklistItemEditor({
     },
   });
 
-  const createMutation = useMutation({
-    mutationFn: async (data: ItemFormValues) => {
+  const createMutation = {
+    isPending,
+  };
+
+  const updateMutation = {
+    isPending,
+  };
+
+  const onSubmit = async (data: ItemFormValues) => {
+    setIsPending(true);
+    try {
       const payload = {
         ...data,
-        sectionId,
-        date: data.date ? new Date(data.date) : undefined,
+        date: data.date || undefined,
       };
-      return await apiRequest("POST", "/api/checklists/items", payload);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/checklists", checklistType] });
-      queryClient.invalidateQueries({ queryKey: ["/api/checklists/sections", sectionId, "items"] });
-      toast({
-        title: "Success",
-        description: "Item created successfully",
-      });
-      form.reset();
-      onOpenChange(false);
-    },
-    onError: (error: any) => {
+      if (isEditing) {
+        const itemId = (item as any)._id || item!.id;
+        await updateItem({
+          token: token!,
+          itemId,
+          ...payload,
+        });
+        toast({
+          title: "Success",
+          description: "Item updated successfully",
+        });
+        onOpenChange(false);
+      } else {
+        await createItem({
+          token: token!,
+          sectionId,
+          ...payload,
+        });
+        toast({
+          title: "Success",
+          description: "Item created successfully",
+        });
+        form.reset();
+        onOpenChange(false);
+      }
+    } catch (error: any) {
       toast({
         title: "Error",
-        description: error.message || "Failed to create item",
+        description: error.message || `Failed to ${isEditing ? "update" : "create"} item`,
         variant: "destructive",
       });
-    },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: async (data: ItemFormValues) => {
-      const payload = {
-        ...data,
-        date: data.date ? new Date(data.date) : undefined,
-      };
-      return await apiRequest("PATCH", `/api/checklists/items/${item!.id}`, payload);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/checklists", checklistType] });
-      queryClient.invalidateQueries({ queryKey: ["/api/checklists/sections", sectionId, "items"] });
-      toast({
-        title: "Success",
-        description: "Item updated successfully",
-      });
-      onOpenChange(false);
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to update item",
-        variant: "destructive",
-      });
-    },
-  });
-
-  const onSubmit = (data: ItemFormValues) => {
-    if (isEditing) {
-      updateMutation.mutate(data);
-    } else {
-      createMutation.mutate(data);
+    } finally {
+      setIsPending(false);
     }
   };
 

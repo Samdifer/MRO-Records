@@ -1,4 +1,6 @@
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useConvex } from "convex/react";
+import { api } from "../../../convex/_generated/api";
+import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -9,7 +11,6 @@ import { useState, useRef } from "react";
 import { useLocation } from "wouter";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest, queryClient } from "@/lib/queryClient";
 
 interface UserChecklistStats {
   userId: string;
@@ -35,23 +36,34 @@ function ChecklistDashboard({ checklistType, title, description, viewRoute }: Ch
   const [searchTerm, setSearchTerm] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+  const { token } = useAuth();
+  const convex = useConvex();
+  const uploadCsv = useMutation(api.checklists.uploadCsv);
+  const [uploadPending, setUploadPending] = useState(false);
 
-  const { data: stats = [], isLoading } = useQuery<UserChecklistStats[]>({
-    queryKey: ["/api/admin/checklists", checklistType, "all-stats"],
-    queryFn: async () => {
-      const res = await fetch(`/api/admin/checklists/${checklistType}/all-stats`);
-      if (!res.ok) throw new Error("Failed to fetch stats");
-      return res.json();
-    },
-  });
+  const statsRaw = useQuery(
+    api.checklists.getAllUsersStats,
+    token ? { token, checklistType: checklistType as "maintenance_pp" | "onboarding" | "repair_station" } : "skip"
+  );
+  const rawStats = statsRaw ?? [];
+  const isLoading = statsRaw === undefined;
 
-  // Download CSV template
+  // Map Convex response shape to component's expected shape
+  const stats: UserChecklistStats[] = rawStats.map((s: any) => ({
+    userId: s.userId,
+    userName: s.fullName,
+    userEmail: s.email,
+    totalItems: s.totalItems,
+    completedItems: s.completedItems,
+    percentComplete: s.percentage ?? (s.totalItems > 0 ? Math.round((s.completedItems / s.totalItems) * 100) : 0),
+    lastUpdated: null,
+  }));
+
   const handleDownloadTemplate = async () => {
     try {
-      const res = await fetch(`/api/admin/checklists/${checklistType}/template`);
-      if (!res.ok) throw new Error("Failed to download template");
-      
-      const blob = await res.blob();
+      if (!token) throw new Error("Not authenticated");
+      const csvString = await convex.query(api.checklists.downloadTemplate, { token, checklistType });
+      const blob = new Blob([csvString], { type: "text/csv" });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -60,7 +72,7 @@ function ChecklistDashboard({ checklistType, title, description, viewRoute }: Ch
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
-      
+
       toast({
         title: "Template downloaded",
         description: "CSV template downloaded successfully",
@@ -74,47 +86,35 @@ function ChecklistDashboard({ checklistType, title, description, viewRoute }: Ch
     }
   };
 
-  // Upload CSV mutation
-  const uploadMutation = useMutation({
-    mutationFn: async (csvData: string) => {
-      const res = await apiRequest("POST", `/api/admin/checklists/${checklistType}/upload`, {
-        csvData,
-      });
-      return res.json();
-    },
-    onSuccess: (data) => {
-      toast({
-        title: "Upload successful",
-        description: `Created ${data.tabsCreated} tabs, ${data.sectionsCreated} sections, and ${data.itemsCreated} items`,
-      });
-      // Invalidate queries to refresh data
-      queryClient.invalidateQueries({ queryKey: ["/api/admin/checklists", checklistType] });
-      queryClient.invalidateQueries({ queryKey: ["/api/checklists", checklistType] });
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Upload failed",
-        description: error.message || "Failed to upload CSV",
-        variant: "destructive",
-      });
-    },
-  });
-
-  // Handle file upload
-  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (e) => {
+    reader.onload = async (e) => {
       const csvData = e.target?.result as string;
       if (csvData) {
-        uploadMutation.mutate(csvData);
+        setUploadPending(true);
+        try {
+          if (!token) throw new Error("Not authenticated");
+          const data = await uploadCsv({ token, checklistType, csvData });
+          toast({
+            title: "Upload successful",
+            description: `Created ${data.tabsCreated} tabs, ${data.sectionsCreated} sections, and ${data.itemsCreated} items`,
+          });
+        } catch (error: any) {
+          toast({
+            title: "Upload failed",
+            description: error.message || "Failed to upload CSV",
+            variant: "destructive",
+          });
+        } finally {
+          setUploadPending(false);
+        }
       }
     };
     reader.readAsText(file);
 
-    // Reset file input
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -210,11 +210,11 @@ function ChecklistDashboard({ checklistType, title, description, viewRoute }: Ch
               onClick={() => fileInputRef.current?.click()}
               variant="outline"
               size="sm"
-              disabled={uploadMutation.isPending}
+              disabled={uploadPending}
               data-testid={`button-upload-csv-${checklistType}`}
             >
               <Upload className="h-4 w-4 mr-2" />
-              {uploadMutation.isPending ? "Uploading..." : "Upload CSV"}
+              {uploadPending ? "Uploading..." : "Upload CSV"}
             </Button>
             <input
               ref={fileInputRef}

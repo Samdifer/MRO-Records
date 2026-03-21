@@ -36,9 +36,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useAction } from "convex/react";
+import { api } from "../../../convex/_generated/api";
 import { useToast } from "@/hooks/use-toast";
-import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/use-auth";
 import { 
   Users, 
@@ -59,6 +59,7 @@ import { useLocation, Link } from "wouter";
 
 type User = {
   id: string;
+  _id?: string;
   fullName: string;
   email: string;
   role: "admin" | "user";
@@ -68,7 +69,8 @@ type User = {
   dateOfHire?: string | null;
   baseOfOperations?: string | null;
   billable?: boolean | null;
-  createdAt: string;
+  createdAt?: string;
+  _creationTime?: number;
 };
 
 type AiPrompt = {
@@ -83,6 +85,7 @@ type AiPrompt = {
 
 function AIPromptsSettings() {
   const { toast } = useToast();
+  const { token } = useAuth();
   const [resumeContent, setResumeContent] = useState("");
   const [trainingContent, setTrainingContent] = useState("");
   const [originalResumeContent, setOriginalResumeContent] = useState("");
@@ -90,11 +93,22 @@ function AIPromptsSettings() {
   const [isInitialized, setIsInitialized] = useState(false);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [resetType, setResetType] = useState<"resume" | "training" | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [prompts, setPrompts] = useState<AiPrompt[]>([]);
+  const [savePending, setSavePending] = useState(false);
 
-  // Fetch all prompts
-  const { data: prompts = [], isLoading } = useQuery<AiPrompt[]>({
-    queryKey: ["/api/admin/ai-prompts"],
-  });
+  const getAiPromptsAction = useAction((api.admin as any).getAiPrompts);
+  const updateAiPromptAction = useAction((api.admin as any).updateAiPrompt);
+
+  // Fetch prompts via action
+  useEffect(() => {
+    if (token) {
+      getAiPromptsAction({ token }).then((result: any) => {
+        setPrompts(result || []);
+        setIsLoading(false);
+      }).catch(() => setIsLoading(false));
+    }
+  }, [token]);
 
   // Set initial content when prompts load - store original values only once
   useEffect(() => {
@@ -113,32 +127,28 @@ function AIPromptsSettings() {
     }
   }, [prompts, isInitialized]);
 
-  // Update mutation
-  const updatePromptMutation = useMutation({
-    mutationFn: async ({ type, content }: { type: "resume" | "training"; content: string }) => {
-      return await apiRequest("PATCH", `/api/admin/ai-prompts/${type}`, {
-        promptContent: content,
-      });
-    },
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/admin/ai-prompts"] });
+  const handleSave = async (type: "resume" | "training") => {
+    if (!token) return;
+    const content = type === "resume" ? resumeContent : trainingContent;
+    setSavePending(true);
+    try {
+      await updateAiPromptAction({ token, promptType: type, promptContent: content });
       toast({
         title: "Success",
-        description: `${variables.type === "resume" ? "Resume" : "Training"} prompt updated successfully`,
+        description: `${type === "resume" ? "Resume" : "Training"} prompt updated successfully`,
       });
-    },
-    onError: (error: any) => {
+      // Refresh prompts
+      const result = await getAiPromptsAction({ token });
+      setPrompts(result || []);
+    } catch (error: any) {
       toast({
         title: "Error",
         description: error.message || "Failed to update prompt",
         variant: "destructive",
       });
-    },
-  });
-
-  const handleSave = (type: "resume" | "training") => {
-    const content = type === "resume" ? resumeContent : trainingContent;
-    updatePromptMutation.mutate({ type, content });
+    } finally {
+      setSavePending(false);
+    }
   };
 
   const handleReset = (type: "resume" | "training") => {
@@ -204,10 +214,10 @@ function AIPromptsSettings() {
             <div className="flex gap-2">
               <Button
                 onClick={() => handleSave("resume")}
-                disabled={updatePromptMutation.isPending}
+                disabled={savePending}
                 data-testid="button-save-resume-prompt"
               >
-                {updatePromptMutation.isPending ? "Saving..." : "Save Changes"}
+                {savePending ? "Saving..." : "Save Changes"}
               </Button>
               <Button
                 variant="outline"
@@ -249,10 +259,10 @@ function AIPromptsSettings() {
             <div className="flex gap-2">
               <Button
                 onClick={() => handleSave("training")}
-                disabled={updatePromptMutation.isPending}
+                disabled={savePending}
                 data-testid="button-save-training-prompt"
               >
-                {updatePromptMutation.isPending ? "Saving..." : "Save Changes"}
+                {savePending ? "Saving..." : "Save Changes"}
               </Button>
               <Button
                 variant="outline"
@@ -323,164 +333,62 @@ export default function AdminPage() {
     );
   }
 
-  // Fetch processing queue
-  const { data: processingQueue = [], isLoading: queueLoading } = useQuery<any[]>({
-    queryKey: ['/api/processing-queue'],
-    refetchInterval: 5000, // Auto-refresh every 5 seconds
-  });
+  // Admin actions
+  const listUsersAction = useAction((api.admin as any).listUsers);
+  const createUserAction = useAction((api.admin as any).createUser);
+  const updateUserAction = useAction((api.admin as any).updateUser);
+  const deleteUserAction = useAction((api.admin as any).deleteUser);
+  const bulkDeleteAction = useAction((api.admin as any).bulkDeleteUsers);
 
-  // Fetch users
-  const { data: users = [], isLoading: usersLoading } = useQuery<User[]>({
-    queryKey: ["/api/admin/users"],
-  });
+  // State for users list and processing queue
+  const [users, setUsers] = useState<User[]>([]);
+  const [usersLoading, setUsersLoading] = useState(true);
+  const [processingQueue, setProcessingQueue] = useState<any[]>([]);
+  const [queueLoading, setQueueLoading] = useState(true);
+  const [createPending, setCreatePending] = useState(false);
+  const [updatePending, setUpdatePending] = useState(false);
+  const [deletePending, setDeletePending] = useState(false);
+  const [bulkDeletePending, setBulkDeletePending] = useState(false);
+  const [bulkUpdatePending, setBulkUpdatePending] = useState(false);
+  const [processPending, setProcessPending] = useState(false);
 
-  // Process task mutation
-  const processMutation = useMutation({
-    mutationFn: async (taskId: string) => {
-      return apiRequest("POST", `/api/process/${taskId}`, undefined);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/processing-queue'] });
-      toast({
-        title: "Processing started",
-        description: "Document processing has been initiated",
-      });
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Processing failed",
-        description: error.message || "Failed to process document",
-        variant: "destructive",
-      });
-    },
-  });
+  const { token } = useAuth();
 
-  const createUserMutation = useMutation({
-    mutationFn: async (data: typeof formData) => {
-      return await apiRequest("POST", "/api/admin/users", data);
-    },
-    onSuccess: async () => {
-      await queryClient.refetchQueries({ queryKey: ["/api/admin/users"] });
-      setAddDialogOpen(false);
-      setFormData({ 
-        fullName: "", 
-        email: "", 
-        password: "", 
-        role: "user",
-        roleTitle: "",
-        technicianLevel: "",
-        employeeNumber: "",
-        dateOfHire: "",
-        baseOfOperations: ""
-      });
-      toast({
-        title: "User created",
-        description: "New user has been added successfully.",
-      });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
-    },
-  });
+  // Fetch users via action
+  const refreshUsers = async () => {
+    if (!token) return;
+    try {
+      const result = await listUsersAction({ token });
+      setUsers(((result || []) as any[]).map((u: any) => ({ ...u, id: u._id || u.id })) as User[]);
+    } catch { /* ignore */ }
+  };
 
-  const updateUserMutation = useMutation({
-    mutationFn: async (data: { id: string; updates: Partial<typeof formData> }) => {
-      return await apiRequest("PATCH", `/api/admin/users/${data.id}`, data.updates);
-    },
-    onSuccess: async () => {
-      await queryClient.refetchQueries({ queryKey: ["/api/admin/users"] });
-      await queryClient.refetchQueries({ queryKey: ["/api/user"] });
-      setEditDialogOpen(false);
-      setSelectedUser(null);
-      toast({
-        title: "User updated",
-        description: "User information has been updated successfully.",
-      });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
-    },
-  });
+  useEffect(() => {
+    if (token) {
+      setUsersLoading(true);
+      listUsersAction({ token }).then((result: any) => {
+        setUsers(((result || []) as any[]).map((u: any) => ({ ...u, id: u._id || u.id })) as User[]);
+        setUsersLoading(false);
+      }).catch(() => setUsersLoading(false));
+    }
+  }, [token]);
 
-  const deleteUserMutation = useMutation({
-    mutationFn: async (id: string) => {
-      return await apiRequest("DELETE", `/api/admin/users/${id}`, undefined);
-    },
-    onSuccess: async () => {
-      await queryClient.refetchQueries({ queryKey: ["/api/admin/users"] });
-      setDeleteDialogOpen(false);
-      setSelectedUser(null);
-      toast({
-        title: "User deleted",
-        description: "User has been removed successfully.",
-      });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
-    },
-  });
+  const getProcessingQueueAction = useAction((api.admin as any).getProcessingQueue);
+  const processTaskAction = useAction((api.admin as any).processTask);
 
-  // Bulk operations mutations
-  const bulkDeleteMutation = useMutation({
-    mutationFn: async (userIds: string[]) => {
-      return await apiRequest("POST", "/api/admin/users/bulk-delete", { userIds });
-    },
-    onSuccess: async (_, userIds) => {
-      await queryClient.refetchQueries({ queryKey: ["/api/admin/users"] });
-      setSelectedUserIds(new Set());
-      setBulkDeleteDialogOpen(false);
-      toast({
-        title: "Users deleted",
-        description: `Successfully deleted ${userIds.length} user(s).`,
-      });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
-    },
-  });
-
-  const bulkUpdateMutation = useMutation({
-    mutationFn: async (data: { userIds: string[]; updates: { roleTitle?: string; technicianLevel?: string; billable?: boolean } }) => {
-      return await apiRequest("POST", "/api/admin/users/bulk-update", data);
-    },
-    onSuccess: async (_, variables) => {
-      await queryClient.refetchQueries({ queryKey: ["/api/admin/users"] });
-      setSelectedUserIds(new Set());
-      setBulkJobTitleDialogOpen(false);
-      setBulkLevelDialogOpen(false);
-      setBulkBillableDialogOpen(false);
-      setBulkJobTitle("");
-      setBulkTechnicianLevel("");
-      setBulkBillable(true);
-      toast({
-        title: "Users updated",
-        description: `Successfully updated ${variables.userIds.length} user(s).`,
-      });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
-    },
-  });
+  useEffect(() => {
+    if (!token) return;
+    const fetchQueue = async () => {
+      try {
+        const data = await getProcessingQueueAction({ token });
+        setProcessingQueue(data || []);
+      } catch { /* ignore */ }
+      setQueueLoading(false);
+    };
+    fetchQueue();
+    const interval = setInterval(fetchQueue, 5000);
+    return () => clearInterval(interval);
+  }, [token]);
 
   const handleAddUser = () => {
     setFormData({ 
@@ -536,60 +444,103 @@ export default function AdminPage() {
   const handleToggleAll = (checked: boolean) => {
     if (checked) {
       // Select all users except the current user
-      const allUserIds = new Set(users.filter(u => u.id !== user?.id).map(u => u.id));
+      const allUserIds = new Set(users.filter(u => u.id !== user?._id).map(u => u.id));
       setSelectedUserIds(allUserIds);
     } else {
       setSelectedUserIds(new Set());
     }
   };
 
-  const handleBulkDelete = () => {
-    const userIds = Array.from(selectedUserIds);
-    bulkDeleteMutation.mutate(userIds);
+  const handleBulkDelete = async () => {
+    if (!token) return;
+    const userIds = Array.from(selectedUserIds) as any[];
+    setBulkDeletePending(true);
+    try {
+      await bulkDeleteAction({ token, userIds });
+      await refreshUsers();
+      setSelectedUserIds(new Set());
+      setBulkDeleteDialogOpen(false);
+      toast({
+        title: "Users deleted",
+        description: `Successfully deleted ${userIds.length} user(s).`,
+      });
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    } finally {
+      setBulkDeletePending(false);
+    }
   };
 
-  const handleBulkJobTitleChange = () => {
-    if (!bulkJobTitle || bulkJobTitle === "NONE") {
-      toast({
-        title: "Validation error",
-        description: "Please select a job title",
-        variant: "destructive",
-      });
+  // TODO: Migrate bulk update to Convex action when available (bulkUpdateUsers not yet in Convex)
+  const handleBulkJobTitleChange = async () => {
+    if (!bulkJobTitle || bulkJobTitle === "NONE" || !token) {
+      toast({ title: "Validation error", description: "Please select a job title", variant: "destructive" });
       return;
     }
-    const userIds = Array.from(selectedUserIds);
-    bulkUpdateMutation.mutate({ 
-      userIds, 
-      updates: { roleTitle: bulkJobTitle === "NONE" ? undefined : bulkJobTitle } 
-    });
+    const userIds = Array.from(selectedUserIds) as any[];
+    setBulkUpdatePending(true);
+    try {
+      // Update each user individually since no bulk update action exists
+      for (const userId of userIds) {
+        await updateUserAction({ token, id: userId, roleTitle: bulkJobTitle });
+      }
+      await refreshUsers();
+      setSelectedUserIds(new Set());
+      setBulkJobTitleDialogOpen(false);
+      setBulkJobTitle("");
+      toast({ title: "Users updated", description: `Successfully updated ${userIds.length} user(s).` });
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    } finally {
+      setBulkUpdatePending(false);
+    }
   };
 
-  const handleBulkLevelChange = () => {
-    if (!bulkTechnicianLevel || bulkTechnicianLevel === "NONE") {
-      toast({
-        title: "Validation error",
-        description: "Please select a technician level",
-        variant: "destructive",
-      });
+  const handleBulkLevelChange = async () => {
+    if (!bulkTechnicianLevel || bulkTechnicianLevel === "NONE" || !token) {
+      toast({ title: "Validation error", description: "Please select a technician level", variant: "destructive" });
       return;
     }
-    const userIds = Array.from(selectedUserIds);
-    bulkUpdateMutation.mutate({ 
-      userIds, 
-      updates: { technicianLevel: bulkTechnicianLevel === "NONE" ? undefined : bulkTechnicianLevel } 
-    });
+    const userIds = Array.from(selectedUserIds) as any[];
+    setBulkUpdatePending(true);
+    try {
+      for (const userId of userIds) {
+        await updateUserAction({ token, id: userId, technicianLevel: bulkTechnicianLevel });
+      }
+      await refreshUsers();
+      setSelectedUserIds(new Set());
+      setBulkLevelDialogOpen(false);
+      setBulkTechnicianLevel("");
+      toast({ title: "Users updated", description: `Successfully updated ${userIds.length} user(s).` });
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    } finally {
+      setBulkUpdatePending(false);
+    }
   };
 
-  const handleBulkBillableChange = () => {
-    const userIds = Array.from(selectedUserIds);
-    bulkUpdateMutation.mutate({ 
-      userIds, 
-      updates: { billable: bulkBillable } 
-    });
+  const handleBulkBillableChange = async () => {
+    if (!token) return;
+    const userIds = Array.from(selectedUserIds) as any[];
+    setBulkUpdatePending(true);
+    try {
+      for (const userId of userIds) {
+        await updateUserAction({ token, id: userId, billable: bulkBillable });
+      }
+      await refreshUsers();
+      setSelectedUserIds(new Set());
+      setBulkBillableDialogOpen(false);
+      setBulkBillable(true);
+      toast({ title: "Users updated", description: `Successfully updated ${userIds.length} user(s).` });
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    } finally {
+      setBulkUpdatePending(false);
+    }
   };
 
-  const handleCreateSubmit = () => {
-    if (!formData.fullName || !formData.email || !formData.password) {
+  const handleCreateSubmit = async () => {
+    if (!formData.fullName || !formData.email || !formData.password || !token) {
       toast({
         title: "Validation error",
         description: "Please fill in all required fields",
@@ -597,11 +548,52 @@ export default function AdminPage() {
       });
       return;
     }
-    createUserMutation.mutate(formData);
+    setCreatePending(true);
+    try {
+      await createUserAction({
+        token,
+        fullName: formData.fullName,
+        email: formData.email,
+        password: formData.password,
+        role: formData.role,
+        roleTitle: formData.roleTitle === "NONE" ? undefined : (formData.roleTitle || undefined),
+        technicianLevel: formData.technicianLevel === "NONE" ? undefined : (formData.technicianLevel || undefined),
+        employeeNumber: formData.employeeNumber || undefined,
+        dateOfHire: formData.dateOfHire || undefined,
+        baseOfOperations: formData.baseOfOperations === "NONE" ? undefined : (formData.baseOfOperations || undefined),
+        billable: formData.billable,
+      });
+      await refreshUsers();
+      setAddDialogOpen(false);
+      setFormData({
+        fullName: "",
+        email: "",
+        password: "",
+        role: "user",
+        roleTitle: "",
+        technicianLevel: "",
+        employeeNumber: "",
+        dateOfHire: "",
+        baseOfOperations: "",
+        billable: true,
+      });
+      toast({
+        title: "User created",
+        description: "New user has been added successfully.",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setCreatePending(false);
+    }
   };
 
-  const handleEditSubmit = () => {
-    if (!selectedUser || !formData.fullName || !formData.email) {
+  const handleEditSubmit = async () => {
+    if (!selectedUser || !formData.fullName || !formData.email || !token) {
       toast({
         title: "Validation error",
         description: "Please fill in all required fields",
@@ -609,21 +601,41 @@ export default function AdminPage() {
       });
       return;
     }
-    const updates: any = {
-      fullName: formData.fullName,
-      email: formData.email,
-      role: formData.role,
-      roleTitle: formData.roleTitle === "NONE" ? null : (formData.roleTitle || null),
-      technicianLevel: formData.technicianLevel === "NONE" ? null : (formData.technicianLevel || null),
-      employeeNumber: formData.employeeNumber || null,
-      dateOfHire: formData.dateOfHire || null,
-      baseOfOperations: formData.baseOfOperations === "NONE" ? null : (formData.baseOfOperations || null),
-      billable: formData.billable,
-    };
-    if (formData.password) {
-      updates.password = formData.password;
+    setUpdatePending(true);
+    try {
+      const args: any = {
+        token,
+        id: selectedUser.id as any,
+        fullName: formData.fullName,
+        email: formData.email,
+        role: formData.role,
+        roleTitle: formData.roleTitle === "NONE" ? undefined : (formData.roleTitle || undefined),
+        technicianLevel: formData.technicianLevel === "NONE" ? undefined : (formData.technicianLevel || undefined),
+        employeeNumber: formData.employeeNumber || undefined,
+        dateOfHire: formData.dateOfHire || undefined,
+        baseOfOperations: formData.baseOfOperations === "NONE" ? undefined : (formData.baseOfOperations || undefined),
+        billable: formData.billable,
+      };
+      if (formData.password) {
+        args.password = formData.password;
+      }
+      await updateUserAction(args);
+      await refreshUsers();
+      setEditDialogOpen(false);
+      setSelectedUser(null);
+      toast({
+        title: "User updated",
+        description: "User information has been updated successfully.",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setUpdatePending(false);
     }
-    updateUserMutation.mutate({ id: selectedUser.id, updates });
   };
 
   // Placeholder data for fuzzy matches
@@ -760,7 +772,7 @@ export default function AdminPage() {
                           <tr>
                             <th className="p-4 w-12">
                               <Checkbox
-                                checked={selectedUserIds.size > 0 && selectedUserIds.size === users.filter(u => u.id !== user?.id).length}
+                                checked={selectedUserIds.size > 0 && selectedUserIds.size === users.filter(u => u.id !== user?._id).length}
                                 onCheckedChange={handleToggleAll}
                                 data-testid="checkbox-select-all"
                               />
@@ -783,7 +795,7 @@ export default function AdminPage() {
                                 <Checkbox
                                   checked={selectedUserIds.has(u.id)}
                                   onCheckedChange={() => handleToggleUser(u.id)}
-                                  disabled={u.id === user?.id}
+                                  disabled={u.id === user?._id}
                                   data-testid={`checkbox-user-${u.id}`}
                                 />
                               </td>
@@ -858,7 +870,7 @@ export default function AdminPage() {
                                     size="sm"
                                     onClick={() => handleDeleteUser(u)}
                                     data-testid={`button-delete-user-${u.id}`}
-                                    disabled={u.id === user?.id}
+                                    disabled={u.id === user?._id}
                                   >
                                     <Trash2 className="h-4 w-4" />
                                   </Button>
@@ -928,10 +940,20 @@ export default function AdminPage() {
                               </td>
                               <td className="p-4">
                                 {task.status === 'queued' && (
-                                  <Button 
-                                    size="sm" 
-                                    onClick={() => processMutation.mutate(task.id)}
-                                    disabled={processMutation.isPending}
+                                  <Button
+                                    size="sm"
+                                    onClick={async () => {
+                                      setProcessPending(true);
+                                      try {
+                                        await processTaskAction({ token: token!, documentType: task.documentType, documentId: task.id });
+                                        toast({ title: "Processing started", description: "Document processing has been initiated" });
+                                      } catch (error: any) {
+                                        toast({ title: "Processing failed", description: error.message || "Failed to process document", variant: "destructive" });
+                                      } finally {
+                                        setProcessPending(false);
+                                      }
+                                    }}
+                                    disabled={processPending}
                                     data-testid={`button-process-${task.id}`}
                                   >
                                     <Play className="h-3 w-3 mr-1" />
@@ -1104,9 +1126,9 @@ export default function AdminPage() {
             <Button 
               onClick={handleCreateSubmit}
               data-testid="button-submit-add"
-              disabled={createUserMutation.isPending}
+              disabled={createPending}
             >
-              {createUserMutation.isPending ? "Creating..." : "Create User"}
+              {createPending ? "Creating..." : "Create User"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1281,9 +1303,9 @@ export default function AdminPage() {
             <Button 
               onClick={handleEditSubmit}
               data-testid="button-submit-edit"
-              disabled={updateUserMutation.isPending}
+              disabled={updatePending}
             >
-              {updateUserMutation.isPending ? "Updating..." : "Update User"}
+              {updatePending ? "Updating..." : "Update User"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1302,11 +1324,25 @@ export default function AdminPage() {
           <AlertDialogFooter>
             <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => selectedUser && deleteUserMutation.mutate(selectedUser.id)}
+              onClick={async () => {
+                if (!selectedUser || !token) return;
+                setDeletePending(true);
+                try {
+                  await deleteUserAction({ token, id: selectedUser.id as any });
+                  await refreshUsers();
+                  setDeleteDialogOpen(false);
+                  setSelectedUser(null);
+                  toast({ title: "User deleted", description: "User has been removed successfully." });
+                } catch (error: any) {
+                  toast({ title: "Error", description: error.message, variant: "destructive" });
+                } finally {
+                  setDeletePending(false);
+                }
+              }}
               data-testid="button-confirm-delete"
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {deleteUserMutation.isPending ? "Deleting..." : "Delete"}
+              {deletePending ? "Deleting..." : "Delete"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1317,7 +1353,7 @@ export default function AdminPage() {
         open={bulkUploadOpen}
         onOpenChange={setBulkUploadOpen}
         onSuccess={async () => {
-          await queryClient.refetchQueries({ queryKey: ["/api/admin/users"] });
+          await refreshUsers();
         }}
       />
 
@@ -1346,7 +1382,7 @@ export default function AdminPage() {
               data-testid="button-confirm-bulk-delete"
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {bulkDeleteMutation.isPending ? "Deleting..." : `Delete ${selectedUserIds.size} User(s)`}
+              {bulkDeletePending ? "Deleting..." : `Delete ${selectedUserIds.size} User(s)`}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1400,9 +1436,9 @@ export default function AdminPage() {
             <Button 
               onClick={handleBulkJobTitleChange}
               data-testid="button-submit-bulk-job-title"
-              disabled={bulkUpdateMutation.isPending}
+              disabled={bulkUpdatePending}
             >
-              {bulkUpdateMutation.isPending ? "Updating..." : `Update ${selectedUserIds.size} User(s)`}
+              {bulkUpdatePending ? "Updating..." : `Update ${selectedUserIds.size} User(s)`}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1448,9 +1484,9 @@ export default function AdminPage() {
             <Button 
               onClick={handleBulkLevelChange}
               data-testid="button-submit-bulk-level"
-              disabled={bulkUpdateMutation.isPending}
+              disabled={bulkUpdatePending}
             >
-              {bulkUpdateMutation.isPending ? "Updating..." : `Update ${selectedUserIds.size} User(s)`}
+              {bulkUpdatePending ? "Updating..." : `Update ${selectedUserIds.size} User(s)`}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1493,9 +1529,9 @@ export default function AdminPage() {
             <Button 
               onClick={handleBulkBillableChange}
               data-testid="button-submit-bulk-billable"
-              disabled={bulkUpdateMutation.isPending}
+              disabled={bulkUpdatePending}
             >
-              {bulkUpdateMutation.isPending ? "Updating..." : `Update ${selectedUserIds.size} User(s)`}
+              {bulkUpdatePending ? "Updating..." : `Update ${selectedUserIds.size} User(s)`}
             </Button>
           </DialogFooter>
         </DialogContent>

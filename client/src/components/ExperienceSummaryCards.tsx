@@ -1,5 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery } from "convex/react";
+import { api } from "../../../convex/_generated/api";
+import { useAuth } from "@/hooks/use-auth";
 import { Loader2, Plane, Cog, Radio } from "lucide-react";
 
 interface ExperienceSummary {
@@ -9,11 +11,10 @@ interface ExperienceSummary {
 }
 
 export function ExperienceSummaryCards() {
-  const { data: summary, isLoading } = useQuery<ExperienceSummary>({
-    queryKey: ["/api/experience-summary"],
-  });
+  const { token } = useAuth();
+  const summary = useQuery(api.dashboard.getExperienceSummary, token ? { token } : "skip");
 
-  if (isLoading) {
+  if (summary === undefined) {
     return (
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {[1, 2, 3].map((i) => (

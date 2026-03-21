@@ -3,7 +3,15 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { calculateDurationInMonths, formatDuration } from "@/lib/durationUtils";
-import type { EmploymentEntry, WorkHistoryForm } from "@shared/schema";
+interface EmploymentEntry {
+  id: string;
+  _id?: string;
+  companyName: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  countAsAviationExperience?: boolean | null;
+  [key: string]: any;
+}
 
 interface DurationCalculationProps {
   employmentEntries: EmploymentEntry[];

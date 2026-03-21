@@ -16,8 +16,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useQuery, useMutation, useConvex } from "convex/react";
+import { api } from "../../../convex/_generated/api";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, CheckCircle2, XCircle, AlertCircle, Edit, Trash2, Plus, Settings, Download, Upload } from "lucide-react";
@@ -27,41 +27,41 @@ import { ChecklistSectionEditor } from "@/components/checklist-section-editor";
 import { ChecklistItemEditor } from "@/components/checklist-item-editor";
 
 type ChecklistTab = {
-  id: string;
+  _id: string;
   checklistType: "maintenance_pp" | "onboarding" | "repair_station";
   name: string;
   description: string | null;
   order: number;
-  createdAt: Date;
+  _creationTime: number;
 };
 
 type ChecklistSection = {
-  id: string;
+  _id: string;
   tabId: string;
   name: string;
   description: string | null;
   order: number;
-  createdAt: Date;
+  _creationTime: number;
 };
 
 type ChecklistItem = {
-  id: string;
+  _id: string;
   sectionId: string;
   itemCode: string | null;
   content: string;
   revisionNumber: string | null;
-  date: Date | null;
+  date: number | null;
   rescinded: boolean | null;
   adminOnly: boolean | null;
   order: number;
-  createdAt: Date;
+  _creationTime: number;
 };
 
 type ChecklistItemWithCompletion = ChecklistItem & {
   completed: boolean;
-  completedAt?: Date | null;
+  completedAt?: number | null;
   completedByUserId?: string | null;
-  recurrentTrainingDue?: Date | null;
+  recurrentTrainingDue?: number | null;
 };
 
 type ChecklistSectionWithItems = ChecklistSection & {
@@ -75,12 +75,13 @@ type ChecklistTabWithSections = ChecklistTab & {
 type ChecklistStats = {
   totalItems: number;
   completedItems: number;
-  percentComplete: number;
 };
 
 export default function ChecklistsPage() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const { toast } = useToast();
+  const convex = useConvex();
+  const uploadCsv = useMutation(api.checklists.uploadCsv);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [editMode, setEditMode] = useState(false);
   const [sectionEditorOpen, setSectionEditorOpen] = useState(false);
@@ -91,97 +92,58 @@ export default function ChecklistsPage() {
   const [currentSectionId, setCurrentSectionId] = useState<string>("");
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ type: "section" | "item"; id: string; name: string } | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
+  const [togglePending, setTogglePending] = useState(false);
 
-  const { data: tabs = [], isLoading: tabsLoading } = useQuery<ChecklistTabWithSections[]>({
-    queryKey: ["/api/checklists", "maintenance_pp"],
-    queryFn: async () => {
-      const res = await fetch("/api/checklists?checklistType=maintenance_pp");
-      if (!res.ok) throw new Error("Failed to fetch checklists");
-      return res.json();
-    },
-  });
+  const tabsRaw = useQuery(api.checklists.getAll, token ? { token, checklistType: "maintenance_pp" as const } : "skip");
+  const tabs = tabsRaw ?? [];
+  const tabsLoading = tabsRaw === undefined;
 
-  const { data: stats, isLoading: statsLoading } = useQuery<ChecklistStats>({
-    queryKey: ["/api/checklists/maintenance_pp/stats"],
-    queryFn: async () => {
-      const res = await fetch("/api/checklists/maintenance_pp/stats");
-      if (!res.ok) throw new Error("Failed to fetch stats");
-      return res.json();
-    },
-  });
+  const statsRaw = useQuery(api.checklists.getStatsByType, token ? { token, checklistType: "maintenance_pp" as const } : "skip");
+  const stats = statsRaw ?? undefined;
+  const statsLoading = statsRaw === undefined;
 
-  const toggleCompletionMutation = useMutation({
-    mutationFn: async ({ itemId, completed }: { itemId: string; completed: boolean }) => {
-      const res = await apiRequest("POST", "/api/checklists/completions", {
-        itemId,
-        completed,
-      });
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/checklists", "maintenance_pp"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/checklists/maintenance_pp/stats"] });
-    },
-    onError: (error: Error) => {
+  const updateCompletion = useMutation(api.checklists.updateCompletion);
+  const deleteSectionFn = useMutation(api.checklists.deleteSection);
+  const deleteItemFn = useMutation(api.checklists.deleteItem);
+
+  const handleToggleCompletion = async (itemId: string, completed: boolean) => {
+    if (!token) return;
+    setTogglePending(true);
+    try {
+      await updateCompletion({ token, itemId: itemId as any, completed });
+    } catch (error: any) {
       toast({
         title: "Error",
         description: error.message || "Failed to update completion status",
         variant: "destructive",
       });
-    },
-  });
+    } finally {
+      setTogglePending(false);
+    }
+  };
 
-  const deleteSectionMutation = useMutation({
-    mutationFn: async (id: string) => {
-      return await apiRequest("DELETE", `/api/checklists/sections/${id}`);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/checklists", "maintenance_pp"] });
-      toast({
-        title: "Success",
-        description: "Section deleted successfully",
-      });
+  const handleDeleteConfirm = async () => {
+    if (!deleteTarget || !token) return;
+    setDeletePending(true);
+    try {
+      if (deleteTarget.type === "section") {
+        await deleteSectionFn({ token, id: deleteTarget.id as any });
+        toast({ title: "Success", description: "Section deleted successfully" });
+      } else {
+        await deleteItemFn({ token, id: deleteTarget.id as any });
+        toast({ title: "Success", description: "Item deleted successfully" });
+      }
       setDeleteDialogOpen(false);
       setDeleteTarget(null);
-    },
-    onError: (error: any) => {
+    } catch (error: any) {
       toast({
         title: "Error",
-        description: error.message || "Failed to delete section",
+        description: error.message || "Failed to delete",
         variant: "destructive",
       });
-    },
-  });
-
-  const deleteItemMutation = useMutation({
-    mutationFn: async (id: string) => {
-      return await apiRequest("DELETE", `/api/checklists/items/${id}`);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/checklists", "maintenance_pp"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/checklists/maintenance_pp/stats"] });
-      toast({
-        title: "Success",
-        description: "Item deleted successfully",
-      });
-      setDeleteDialogOpen(false);
-      setDeleteTarget(null);
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to delete item",
-        variant: "destructive",
-      });
-    },
-  });
-
-  const handleDeleteConfirm = () => {
-    if (!deleteTarget) return;
-    if (deleteTarget.type === "section") {
-      deleteSectionMutation.mutate(deleteTarget.id);
-    } else {
-      deleteItemMutation.mutate(deleteTarget.id);
+    } finally {
+      setDeletePending(false);
     }
   };
 
@@ -191,14 +153,14 @@ export default function ChecklistsPage() {
     setSectionEditorOpen(true);
   };
 
-  const handleEditSection = (section: ChecklistSection, tabId: string) => {
+  const handleEditSection = (section: any, tabId: string) => {
     setCurrentTabId(tabId);
     setEditingSection(section);
     setSectionEditorOpen(true);
   };
 
-  const handleDeleteSection = (section: ChecklistSection) => {
-    setDeleteTarget({ type: "section", id: section.id, name: section.name });
+  const handleDeleteSection = (section: any) => {
+    setDeleteTarget({ type: "section", id: section._id, name: section.name });
     setDeleteDialogOpen(true);
   };
 
@@ -208,24 +170,22 @@ export default function ChecklistsPage() {
     setItemEditorOpen(true);
   };
 
-  const handleEditItem = (item: ChecklistItem) => {
+  const handleEditItem = (item: any) => {
     setCurrentSectionId(item.sectionId);
     setEditingItem(item);
     setItemEditorOpen(true);
   };
 
-  const handleDeleteItem = (item: ChecklistItem) => {
-    setDeleteTarget({ type: "item", id: item.id, name: item.itemCode || item.content });
+  const handleDeleteItem = (item: any) => {
+    setDeleteTarget({ type: "item", id: item._id, name: item.itemCode || item.content });
     setDeleteDialogOpen(true);
   };
 
-  // CSV Download Template
   const handleDownloadTemplate = async () => {
     try {
-      const res = await fetch("/api/admin/checklists/maintenance_pp/template");
-      if (!res.ok) throw new Error("Failed to download template");
-      
-      const blob = await res.blob();
+      if (!token) throw new Error("Not authenticated");
+      const csvString = await convex.query(api.checklists.downloadTemplate, { token, checklistType: "maintenance_pp" });
+      const blob = new Blob([csvString], { type: "text/csv" });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -234,7 +194,7 @@ export default function ChecklistsPage() {
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
-      
+
       toast({
         title: "Template downloaded",
         description: "CSV template downloaded successfully",
@@ -248,41 +208,32 @@ export default function ChecklistsPage() {
     }
   };
 
-  // Upload CSV mutation
-  const uploadMutation = useMutation({
-    mutationFn: async (csvData: string) => {
-      const res = await apiRequest("POST", "/api/admin/checklists/maintenance_pp/upload", {
-        csvData,
-      });
-      return res.json();
-    },
-    onSuccess: (data) => {
-      toast({
-        title: "Upload successful",
-        description: `Created ${data.tabsCreated} tabs, ${data.sectionsCreated} sections, and ${data.itemsCreated} items`,
-      });
-      queryClient.invalidateQueries({ queryKey: ["/api/checklists", "maintenance_pp"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/checklists/maintenance_pp/stats"] });
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Upload failed",
-        description: error.message || "Failed to upload CSV",
-        variant: "destructive",
-      });
-    },
-  });
-
-  // Handle file upload
-  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const [uploadPending, setUploadPending] = useState(false);
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (e) => {
+    reader.onload = async (e) => {
       const csvData = e.target?.result as string;
       if (csvData) {
-        uploadMutation.mutate(csvData);
+        setUploadPending(true);
+        try {
+          if (!token) throw new Error("Not authenticated");
+          const data = await uploadCsv({ token, checklistType: "maintenance_pp", csvData });
+          toast({
+            title: "Upload successful",
+            description: `Created ${data.tabsCreated} tabs, ${data.sectionsCreated} sections, and ${data.itemsCreated} items`,
+          });
+        } catch (error: any) {
+          toast({
+            title: "Upload failed",
+            description: error.message || "Failed to upload CSV",
+            variant: "destructive",
+          });
+        } finally {
+          setUploadPending(false);
+        }
       }
     };
     reader.readAsText(file);
@@ -305,9 +256,9 @@ export default function ChecklistsPage() {
     );
   }
 
-  const percentComplete = stats?.percentComplete || 0;
   const completedItems = stats?.completedItems || 0;
   const totalItems = stats?.totalItems || 0;
+  const percentComplete = totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0;
 
   return (
     <div className="min-h-screen bg-background">
@@ -339,12 +290,12 @@ export default function ChecklistsPage() {
                   <Button
                     variant="outline"
                     onClick={() => fileInputRef.current?.click()}
-                    disabled={uploadMutation.isPending}
+                    disabled={uploadPending}
                     data-testid="button-upload-csv"
                     className="gap-2"
                   >
                     <Upload className="h-4 w-4" />
-                    {uploadMutation.isPending ? "Uploading..." : "Upload CSV"}
+                    {uploadPending ? "Uploading..." : "Upload CSV"}
                   </Button>
                   <input
                     ref={fileInputRef}
@@ -416,12 +367,12 @@ export default function ChecklistsPage() {
               </CardContent>
             </Card>
           ) : (
-            <Tabs defaultValue={tabs[0]?.id} className="space-y-6">
+            <Tabs defaultValue={tabs[0]?._id} className="space-y-6">
               <TabsList className="inline-flex" data-testid="tabs-checklist">
                 {tabs.map((tab) => (
-                  <TabsTrigger 
-                    key={tab.id} 
-                    value={tab.id}
+                  <TabsTrigger
+                    key={tab._id}
+                    value={tab._id}
                     data-testid={`tab-trigger-${tab.name.toLowerCase().replace(/\s+/g, '-')}`}
                   >
                     {tab.name}
@@ -430,7 +381,7 @@ export default function ChecklistsPage() {
               </TabsList>
 
               {tabs.map((tab) => (
-                <TabsContent key={tab.id} value={tab.id} className="space-y-6">
+                <TabsContent key={tab._id} value={tab._id} className="space-y-6">
                   {tab.description && (
                     <Card className="bg-muted/50 border-muted">
                       <CardContent className="pt-6">
@@ -440,7 +391,7 @@ export default function ChecklistsPage() {
                   )}
 
                   {tab.sections.map((section) => (
-                    <Card key={section.id}>
+                    <Card key={section._id}>
                       <CardHeader>
                         <div className="flex items-start justify-between gap-4">
                           <div className="flex-1">
@@ -456,8 +407,8 @@ export default function ChecklistsPage() {
                               <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={() => handleEditSection(section, tab.id)}
-                                data-testid={`button-edit-section-${section.id}`}
+                                onClick={() => handleEditSection(section, tab._id)}
+                                data-testid={`button-edit-section-${section._id}`}
                                 className="gap-2"
                               >
                                 <Edit className="h-4 w-4" />
@@ -467,7 +418,7 @@ export default function ChecklistsPage() {
                                 variant="outline"
                                 size="sm"
                                 onClick={() => handleDeleteSection(section)}
-                                data-testid={`button-delete-section-${section.id}`}
+                                data-testid={`button-delete-section-${section._id}`}
                                 className="gap-2"
                               >
                                 <Trash2 className="h-4 w-4" />
@@ -503,7 +454,7 @@ export default function ChecklistsPage() {
                                 </TableRow>
                               ) : (
                                 section.items.map((item) => (
-                                  <TableRow key={item.id} data-testid={`row-item-${item.itemCode}`}>
+                                  <TableRow key={item._id} data-testid={`row-item-${item.itemCode}`}>
                                     <TableCell className="font-medium">{item.itemCode}</TableCell>
                                     <TableCell>
                                       <div className="space-y-1">
@@ -527,12 +478,9 @@ export default function ChecklistsPage() {
                                     <TableCell className="text-center">
                                       <Checkbox
                                         checked={item.completed}
-                                        disabled={item.adminOnly || toggleCompletionMutation.isPending}
+                                        disabled={item.adminOnly || togglePending}
                                         onCheckedChange={(checked) => {
-                                          toggleCompletionMutation.mutate({
-                                            itemId: item.id,
-                                            completed: checked as boolean,
-                                          });
+                                          handleToggleCompletion(item._id, checked as boolean);
                                         }}
                                         data-testid={`checkbox-item-${item.itemCode}`}
                                       />
@@ -554,7 +502,7 @@ export default function ChecklistsPage() {
                                             variant="ghost"
                                             size="icon"
                                             onClick={() => handleEditItem(item)}
-                                            data-testid={`button-edit-item-${item.id}`}
+                                            data-testid={`button-edit-item-${item._id}`}
                                           >
                                             <Edit className="h-4 w-4" />
                                           </Button>
@@ -562,7 +510,7 @@ export default function ChecklistsPage() {
                                             variant="ghost"
                                             size="icon"
                                             onClick={() => handleDeleteItem(item)}
-                                            data-testid={`button-delete-item-${item.id}`}
+                                            data-testid={`button-delete-item-${item._id}`}
                                           >
                                             <Trash2 className="h-4 w-4" />
                                           </Button>
@@ -579,8 +527,8 @@ export default function ChecklistsPage() {
                           <div className="mt-4 pt-4 border-t">
                             <Button
                               variant="outline"
-                              onClick={() => handleAddItem(section.id)}
-                              data-testid={`button-add-item-${section.id}`}
+                              onClick={() => handleAddItem(section._id)}
+                              data-testid={`button-add-item-${section._id}`}
                               className="gap-2"
                             >
                               <Plus className="h-4 w-4" />
@@ -597,8 +545,8 @@ export default function ChecklistsPage() {
                       <CardContent className="pt-6">
                         <Button
                           variant="outline"
-                          onClick={() => handleAddSection(tab.id)}
-                          data-testid={`button-add-section-${tab.id}`}
+                          onClick={() => handleAddSection(tab._id)}
+                          data-testid={`button-add-section-${tab._id}`}
                           className="gap-2 w-full"
                         >
                           <Plus className="h-4 w-4" />
@@ -618,7 +566,7 @@ export default function ChecklistsPage() {
       <ChecklistSectionEditor
         open={sectionEditorOpen}
         onOpenChange={setSectionEditorOpen}
-        section={editingSection}
+        section={editingSection as any}
         tabId={currentTabId}
         checklistType="maintenance_pp"
       />
@@ -627,7 +575,7 @@ export default function ChecklistsPage() {
       <ChecklistItemEditor
         open={itemEditorOpen}
         onOpenChange={setItemEditorOpen}
-        item={editingItem}
+        item={editingItem as any}
         sectionId={currentSectionId}
         checklistType="maintenance_pp"
       />
@@ -653,7 +601,7 @@ export default function ChecklistsPage() {
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               data-testid="button-confirm-delete"
             >
-              {deleteSectionMutation.isPending || deleteItemMutation.isPending ? (
+              {deletePending ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   Deleting...

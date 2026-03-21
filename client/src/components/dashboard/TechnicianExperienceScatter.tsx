@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, useMemo, type WheelEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery } from "convex/react";
+import { api } from "../../../../convex/_generated/api";
+import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, ReferenceArea, LabelList } from "recharts";
 import { motion, AnimatePresence } from "framer-motion";
@@ -48,39 +50,22 @@ export function TechnicianExperienceScatter({ baseOfOperations, billableFilter }
   const [labelPositions, setLabelPositions] = useState<Map<string, { x: number; y: number; visible: boolean }>>(new Map());
   const [isShiftPressed, setIsShiftPressed] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const { token } = useAuth();
 
-  const { data, isLoading } = useQuery<TechnicianScatterData[]>({
-    queryKey: ["/api/team-dashboard/technician-scatter", baseOfOperations, billableFilter],
-    queryFn: async () => {
-      const params = new URLSearchParams();
-      if (baseOfOperations !== "ALL") {
-        params.set("baseOfOperations", baseOfOperations);
-      }
-      if (billableFilter === "BILLABLE") {
-        params.set("billable", "true");
-      } else if (billableFilter === "NON_BILLABLE") {
-        params.set("billable", "false");
-      }
-      const res = await fetch(`/api/team-dashboard/technician-scatter?${params}`);
-      if (!res.ok) throw new Error("Failed to fetch technician scatter data");
-      return res.json();
-    },
-    refetchOnMount: 'always',
-    staleTime: 0,
-  });
+  const scatterArgs = token ? {
+    token,
+    ...(baseOfOperations !== "ALL" ? { baseOfOperations } : {}),
+    ...(billableFilter === "BILLABLE" ? { billable: true } : billableFilter === "NON_BILLABLE" ? { billable: false } : {}),
+  } : "skip" as const;
 
-  const { data: technicianDetail, isLoading: detailLoading } = useQuery<TechnicianDetail | null>({
-    queryKey: ["/api/team-dashboard/technician-detail", selectedTechnician],
-    queryFn: async () => {
-      if (!selectedTechnician) return null;
-      const res = await fetch(`/api/team-dashboard/technician-detail/${selectedTechnician}`);
-      if (!res.ok) throw new Error("Failed to fetch technician detail");
-      return res.json();
-    },
-    enabled: !!selectedTechnician,
-    refetchOnMount: 'always',
-    staleTime: 0,
-  });
+  const data = useQuery(api.teamDashboard.getTechnicianScatter, scatterArgs);
+
+  const technicianDetail = useQuery(
+    api.teamDashboard.getTechnicianDetail,
+    token && selectedTechnician ? { token, userId: selectedTechnician } : "skip"
+  );
+  const detailLoading = selectedTechnician ? technicianDetail === undefined : false;
+  const isLoading = data === undefined;
 
   // Calculate domain bounds from data
   const dataBounds = useMemo(() => {

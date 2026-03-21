@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
+import { useAction } from "convex/react";
+import { api } from "../../../convex/_generated/api";
 import { ArrowLeft, Mail } from "lucide-react";
 
 export default function ForgotPasswordPage() {
@@ -13,9 +14,11 @@ export default function ForgotPasswordPage() {
   const [submitted, setSubmitted] = useState(false);
   const { toast } = useToast();
 
+  const requestPasswordReset = useAction(api.auth.requestPasswordReset);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!email) {
       toast({
         title: "Error",
@@ -28,8 +31,7 @@ export default function ForgotPasswordPage() {
     setIsLoading(true);
 
     try {
-      const res = await apiRequest("POST", "/api/request-reset", { email });
-      const response = await res.json() as { message: string };
+      const response = await requestPasswordReset({ email });
 
       setSubmitted(true);
       toast({
@@ -39,7 +41,7 @@ export default function ForgotPasswordPage() {
     } catch (error: any) {
       toast({
         title: "Error",
-        description: error.message || "Failed to send reset email. Please try again.",
+        description: error.data?.message || error.message || "Failed to send reset email. Please try again.",
         variant: "destructive",
       });
     } finally {

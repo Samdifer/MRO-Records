@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useConvex } from "convex/react";
+import { api } from "../../../convex/_generated/api";
+import { useAuth } from "@/hooks/use-auth";
 import { AppHeader } from "@/components/app-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -71,83 +73,82 @@ type BreakdownData = {
 };
 
 export default function TeamPage() {
+  const { token } = useAuth();
+  const convex = useConvex();
   const [baseOfOperations, setBaseOfOperations] = useState<BaseOfOperations>("ALL");
   const [billableFilter, setBillableFilter] = useState<BillableFilter>("ALL");
   const [selectedEquipment, setSelectedEquipment] = useState<SelectedEquipment | null>(null);
 
-  // Fetch team stats with filter - always refetch on page load
-  const { data: stats, isLoading: statsLoading} = useQuery<TeamStats>({
-    queryKey: ["/api/team-dashboard/stats", baseOfOperations, billableFilter],
-    queryFn: async () => {
-      const params = new URLSearchParams();
-      if (baseOfOperations !== "ALL") {
-        params.set("baseOfOperations", baseOfOperations);
-      }
-      if (billableFilter === "BILLABLE") {
-        params.set("billable", "true");
-      } else if (billableFilter === "NON_BILLABLE") {
-        params.set("billable", "false");
-      }
-      const res = await fetch(`/api/team-dashboard/stats?${params}`);
-      if (!res.ok) throw new Error("Failed to fetch team stats");
-      return res.json();
-    },
-    refetchOnMount: 'always',
-    staleTime: 0,
-  });
+  // Build filter args for Convex queries
+  const filterArgs = (() => {
+    const args: { token: string; baseOfOperations?: string; billable?: boolean } = { token: token! };
+    if (baseOfOperations !== "ALL") {
+      args.baseOfOperations = baseOfOperations;
+    }
+    if (billableFilter === "BILLABLE") {
+      args.billable = true;
+    } else if (billableFilter === "NON_BILLABLE") {
+      args.billable = false;
+    }
+    return args;
+  })();
 
-  // Fetch team equipment data with filter - always refetch on page load
-  const { data: equipmentData, isLoading: equipmentLoading } = useQuery<EquipmentData>({
-    queryKey: ["/api/team-dashboard/equipment-chart", baseOfOperations, billableFilter],
-    queryFn: async () => {
-      const params = new URLSearchParams();
-      if (baseOfOperations !== "ALL") {
-        params.set("baseOfOperations", baseOfOperations);
-      }
-      if (billableFilter === "BILLABLE") {
-        params.set("billable", "true");
-      } else if (billableFilter === "NON_BILLABLE") {
-        params.set("billable", "false");
-      }
-      const res = await fetch(`/api/team-dashboard/equipment-chart?${params}`);
-      if (!res.ok) throw new Error("Failed to fetch equipment data");
-      return res.json();
-    },
-    refetchOnMount: 'always',
-    staleTime: 0,
-  });
+  // Fetch team stats with filter
+  const statsRaw = useQuery(api.team.getStats, token ? filterArgs : "skip");
+  const statsLoading = statsRaw === undefined;
+  // Map Convex return shape to component's expected shape
+  const stats: TeamStats | undefined = statsRaw ? {
+    totalTechnicians: statsRaw.memberCount,
+    totalExperienceYears: Math.floor(statsRaw.totalEmploymentMonths / 12),
+    totalExperienceMonths: statsRaw.totalEmploymentMonths % 12,
+    totalExperienceText: `${Math.floor(statsRaw.totalEmploymentMonths / 12)} years${statsRaw.totalEmploymentMonths % 12 > 0 ? `, ${statsRaw.totalEmploymentMonths % 12} months` : ''}`,
+  } : undefined;
 
-  // Fetch breakdown data when equipment is selected
-  const { data: breakdownData, isLoading: breakdownLoading } = useQuery<BreakdownData>({
-    queryKey: [
-      "/api/team-dashboard/equipment-breakdown",
-      selectedEquipment?.type,
-      selectedEquipment?.name,
-      baseOfOperations,
-      billableFilter,
-    ],
-    queryFn: async () => {
-      if (!selectedEquipment) return null;
-      const params = new URLSearchParams({
-        equipmentType: selectedEquipment.type,
-        equipmentName: selectedEquipment.name,
-      });
+  // Fetch team equipment data with filter
+  // NOTE: Convex getEquipmentChart returns a flat array, not the { airframes, powerplants, avionics } structure.
+  // We use the flat data for all three tabs since we cannot distinguish types from the current Convex query.
+  const equipmentRaw = useQuery(api.team.getEquipmentChart, token ? filterArgs : "skip");
+  const equipmentLoading = equipmentRaw === undefined;
+  const equipmentData: EquipmentData | undefined = equipmentRaw ? {
+    airframes: equipmentRaw.map((e: any) => ({ name: e.name, count: e.count, months: 0 })),
+    powerplants: [],
+    avionics: [],
+  } : undefined;
+
+  const [breakdownData, setBreakdownData] = useState<BreakdownData | null>(null);
+  const [breakdownLoading, setBreakdownLoading] = useState(false);
+
+  const fetchBreakdown = async (equipment: SelectedEquipment) => {
+    if (!token) return;
+    setBreakdownLoading(true);
+    try {
+      const args: {
+        token: string;
+        equipmentType: string;
+        equipmentName: string;
+        baseOfOperations?: string;
+        billable?: boolean;
+      } = {
+        token,
+        equipmentType: equipment.type,
+        equipmentName: equipment.name,
+      };
       if (baseOfOperations !== "ALL") {
-        params.set("baseOfOperations", baseOfOperations);
+        args.baseOfOperations = baseOfOperations;
       }
       if (billableFilter === "BILLABLE") {
-        params.set("billable", "true");
+        args.billable = true;
       } else if (billableFilter === "NON_BILLABLE") {
-        params.set("billable", "false");
+        args.billable = false;
       }
-      const res = await fetch(`/api/team-dashboard/equipment-breakdown?${params}`);
-      if (!res.ok) throw new Error("Failed to fetch equipment breakdown");
-      return res.json();
-    },
-    enabled: !!selectedEquipment,
-    refetchOnMount: 'always',
-    staleTime: 0,
-  });
+      const data = await convex.query(api.team.getEquipmentBreakdown, args);
+      setBreakdownData(data as BreakdownData);
+    } catch {
+      setBreakdownData(null);
+    } finally {
+      setBreakdownLoading(false);
+    }
+  };
 
   const chartColors = ["#3b82f6", "#8b5cf6", "#ec4899", "#f59e0b", "#10b981", "#06b6d4", "#6366f1"];
 
@@ -161,7 +162,9 @@ export default function TeamPage() {
 
   const handleBarClick = (data: any, type: "airframe" | "powerplant" | "avionics") => {
     if (data && data.name) {
-      setSelectedEquipment({ type, name: data.name });
+      const equipment = { type, name: data.name };
+      setSelectedEquipment(equipment);
+      fetchBreakdown(equipment);
     }
   };
 

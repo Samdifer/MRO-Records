@@ -1,6 +1,6 @@
 import { useParams, useLocation } from "wouter";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useQuery, useMutation, useAction } from "convex/react";
+import { api } from "../../../convex/_generated/api";
 import { AppHeader } from "@/components/app-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,13 +24,87 @@ import { useState, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { DurationCalculation } from "@/components/DurationCalculation";
-import type { 
-  WorkHistoryForm, 
-  EmploymentEntry,
-  AirframeExperience,
-  PowerplantExperience,
-  AvionicsExperience
-} from "@shared/schema";
+interface WorkHistoryForm {
+  firstName?: string | null;
+  lastName?: string | null;
+  email?: string | null;
+  apCertificateNumber?: string | null;
+  iaStatus?: string | null;
+  employmentScope?: string | null;
+  additionalDuties?: string | null;
+  [key: string]: any;
+}
+
+interface EmploymentEntry {
+  id: string;
+  _id?: string;
+  entryNumber: number;
+  companyName: string | null;
+  positionTitle?: string | null;
+  operationCategory?: string | null;
+  workAddress?: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  responsibilities?: string | null;
+  countAsAviationExperience?: boolean | null;
+  [key: string]: any;
+}
+
+interface AirframeExperience {
+  id?: string;
+  _id?: string;
+  aircraftMake?: string | null;
+  aircraftModel?: string | null;
+  aircraftSeries?: string | null;
+  durationMonths?: number | null;
+  sheetMetalRepair?: boolean | null;
+  engineRuns?: boolean | null;
+  taxi?: boolean | null;
+  hasFactoryTraining?: boolean | null;
+  selectedEmploymentIds?: string[] | null;
+  includeCurrentEmployment?: boolean | null;
+  useManualDuration?: boolean | null;
+  manualYears?: number | null;
+  manualMonths?: number | null;
+  [key: string]: any;
+}
+
+interface PowerplantExperience {
+  id?: string;
+  _id?: string;
+  powerplantMake?: string | null;
+  powerplantModel?: string | null;
+  powerplantSeries?: string | null;
+  durationMonths?: number | null;
+  hotSectionInspection?: boolean | null;
+  hasFactoryTraining?: boolean | null;
+  selectedEmploymentIds?: string[] | null;
+  includeCurrentEmployment?: boolean | null;
+  useManualDuration?: boolean | null;
+  manualYears?: number | null;
+  manualMonths?: number | null;
+  [key: string]: any;
+}
+
+interface AvionicsExperience {
+  id?: string;
+  _id?: string;
+  avionicsMake?: string | null;
+  avionicsModel?: string | null;
+  avionicsSeries?: string | null;
+  durationMonths?: number | null;
+  far91Checks?: boolean | null;
+  rvsm?: boolean | null;
+  installer?: boolean | null;
+  lineMaintenance?: boolean | null;
+  hasFactoryTraining?: boolean | null;
+  selectedEmploymentIds?: string[] | null;
+  includeCurrentEmployment?: boolean | null;
+  useManualDuration?: boolean | null;
+  manualYears?: number | null;
+  manualMonths?: number | null;
+  [key: string]: any;
+}
 
 type AircraftExperienceEntry = AirframeExperience | PowerplantExperience | AvionicsExperience;
 
@@ -54,28 +128,29 @@ const AVIONICS_APPLICABLE_EXPERIENCE = {
   hasFactoryTraining: "Factory Training"
 };
 
-function AircraftExperienceSection({ 
-  formId, 
-  entries, 
+function AircraftExperienceSection({
+  formId,
+  entries,
   type,
-  apiEndpoint,
   form,
   employmentEntries,
   userHireDate
-}: { 
-  formId: string; 
+}: {
+  formId: string;
   entries: AircraftExperienceEntry[];
   type: "airframe" | "powerplant" | "avionics";
-  apiEndpoint: string;
   form: WorkHistoryForm;
   employmentEntries: EmploymentEntry[];
   userHireDate?: string | null;
 }) {
   const { toast } = useToast();
+  const { token } = useAuth();
   const [saveStatus, setSaveStatus] = useState<Record<string, "idle" | "saving" | "saved">>({});
   const [localEntries, setLocalEntries] = useState<Record<string, Partial<AircraftExperienceEntry>>>({});
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [entryToDelete, setEntryToDelete] = useState<string | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const fieldNames = {
     airframe: { make: "aircraftMake", model: "aircraftModel", series: "aircraftSeries" },
@@ -84,94 +159,80 @@ function AircraftExperienceSection({
   };
 
   const fields = fieldNames[type];
-  
-  const applicableExperience = type === "airframe" 
-    ? AIRFRAME_APPLICABLE_EXPERIENCE 
-    : type === "powerplant" 
-    ? POWERPLANT_APPLICABLE_EXPERIENCE 
+
+  const applicableExperience = type === "airframe"
+    ? AIRFRAME_APPLICABLE_EXPERIENCE
+    : type === "powerplant"
+    ? POWERPLANT_APPLICABLE_EXPERIENCE
     : AVIONICS_APPLICABLE_EXPERIENCE;
 
-  const createEntryMutation = useMutation({
-    mutationFn: async () => {
-      return await apiRequest("POST", apiEndpoint, {
-        formId,
+  const createEntryFn = useMutation(
+    type === "airframe" ? api.airframeExperience.create
+    : type === "powerplant" ? api.powerplantExperience.create
+    : api.avionicsExperience.create
+  );
+
+  const updateEntryFn = useMutation(
+    type === "airframe" ? api.airframeExperience.update
+    : type === "powerplant" ? api.powerplantExperience.update
+    : api.avionicsExperience.update
+  );
+
+  const deleteEntryFn = useMutation(
+    type === "airframe" ? api.airframeExperience.remove
+    : type === "powerplant" ? api.powerplantExperience.remove
+    : api.avionicsExperience.remove
+  );
+
+  const handleCreate = async () => {
+    if (!token) return;
+    setIsCreating(true);
+    try {
+      await createEntryFn({
+        token,
+        formId: formId as any,
         entryNumber: entries.length + 1,
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [apiEndpoint, formId] });
-      queryClient.invalidateQueries({ queryKey: ["/api/experience-summary"] });
-      queryClient.invalidateQueries({ predicate: (query) => 
-        Array.isArray(query.queryKey) && 
-        typeof query.queryKey[0] === "string" && 
-        (query.queryKey[0].startsWith("/api/dashboard") || 
-         query.queryKey[0].startsWith("/api/team-dashboard"))
       });
       toast({
         title: "Success",
         description: `${type.charAt(0).toUpperCase() + type.slice(1)} entry created`,
       });
-    },
-  });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to create entry",
+        variant: "destructive",
+      });
+    } finally {
+      setIsCreating(false);
+    }
+  };
 
-  const updateEntryMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: Partial<AircraftExperienceEntry> }) => {
-      const res = await apiRequest("PATCH", `${apiEndpoint}/${id}`, { ...data, formId });
-      return await res.json();
-    },
-    onSuccess: (updatedEntry: AircraftExperienceEntry, variables) => {
-      queryClient.setQueryData([apiEndpoint, formId], (old: AircraftExperienceEntry[] | undefined) => {
-        if (!old) return old;
-        return old.map(entry => 
-          entry.id === updatedEntry.id ? updatedEntry : entry
-        );
-      });
-      queryClient.invalidateQueries({ queryKey: ["/api/experience-summary"] });
-      queryClient.invalidateQueries({ predicate: (query) => 
-        Array.isArray(query.queryKey) && 
-        typeof query.queryKey[0] === "string" && 
-        (query.queryKey[0].startsWith("/api/dashboard") || 
-         query.queryKey[0].startsWith("/api/team-dashboard"))
-      });
-      // Don't clear local state - let it persist for smooth typing
-      setSaveStatus((prev) => ({ ...prev, [variables.id]: "saved" }));
-      setTimeout(() => {
-        setSaveStatus((prev) => ({ ...prev, [variables.id]: "idle" }));
-      }, 2000);
-    },
-  });
-
-  const deleteEntryMutation = useMutation({
-    mutationFn: async (id: string) => {
-      return await apiRequest("DELETE", `${apiEndpoint}/${id}`);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [apiEndpoint, formId] });
-      queryClient.invalidateQueries({ queryKey: ["/api/experience-summary"] });
-      queryClient.invalidateQueries({ predicate: (query) => 
-        Array.isArray(query.queryKey) && 
-        typeof query.queryKey[0] === "string" && 
-        (query.queryKey[0].startsWith("/api/dashboard") || 
-         query.queryKey[0].startsWith("/api/team-dashboard"))
-      });
+  const handleDelete = async () => {
+    if (!entryToDelete || !token) return;
+    setIsDeleting(true);
+    try {
+      await deleteEntryFn({ token, id: entryToDelete as any });
       setDeleteDialogOpen(false);
       setEntryToDelete(null);
       toast({
         title: "Success",
         description: `${type.charAt(0).toUpperCase() + type.slice(1)} entry deleted`,
       });
-    },
-  });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to delete entry",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const handleDeleteClick = (id: string) => {
     setEntryToDelete(id);
     setDeleteDialogOpen(true);
-  };
-
-  const handleConfirmDelete = () => {
-    if (entryToDelete) {
-      deleteEntryMutation.mutate(entryToDelete);
-    }
   };
 
   const debouncedSave = useCallback(
@@ -182,34 +243,46 @@ function AircraftExperienceSection({
         if (timeouts[id]) clearTimeout(timeouts[id]);
         timeouts[id] = setTimeout(() => {
           setSaveStatus((prev) => ({ ...prev, [id]: "saving" }));
-          updateEntryMutation.mutate({ id, data });
+          if (!token) return;
+          updateEntryFn({ token, id: id as any, formId: formId as any, ...data } as any)
+            .then(() => {
+              setSaveStatus((prev) => ({ ...prev, [id]: "saved" }));
+              setTimeout(() => {
+                setSaveStatus((prev) => ({ ...prev, [id]: "idle" }));
+              }, 2000);
+            })
+            .catch(() => {
+              setSaveStatus((prev) => ({ ...prev, [id]: "idle" }));
+            });
         }, 300);
       };
     })(),
-    [updateEntryMutation]
+    [updateEntryFn, token, formId]
   );
 
   const getEffectiveEntry = (entry: AircraftExperienceEntry) => {
-    const local = localEntries[entry.id];
+    const entryId = (entry as any)._id || (entry as any).id;
+    const local = localEntries[entryId];
     return local ? { ...entry, ...local } : entry;
   };
 
   return (
     <div className="space-y-6">
       {entries.map((entry) => {
+        const entryId = (entry as any)._id || (entry as any).id;
         const effectiveEntry = getEffectiveEntry(entry);
         return (
-          <div key={entry.id} className="border rounded-md p-6 space-y-4">
+          <div key={entryId} className="border rounded-md p-6 space-y-4">
             <div className="flex items-center justify-between mb-4">
               <h4 className="font-medium">Entry #{entry.entryNumber}</h4>
               <div className="flex items-center gap-3">
-                {saveStatus[entry.id] === "saving" && (
+                {saveStatus[entryId] === "saving" && (
                   <span className="text-xs text-muted-foreground flex items-center gap-1">
                     <Loader2 className="h-3 w-3 animate-spin" />
                     Saving...
                   </span>
                 )}
-                {saveStatus[entry.id] === "saved" && (
+                {saveStatus[entryId] === "saved" && (
                   <span className="text-xs text-green-600 dark:text-green-400 flex items-center gap-1">
                     <Save className="h-3 w-3" />
                     Saved
@@ -218,9 +291,9 @@ function AircraftExperienceSection({
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => handleDeleteClick(entry.id)}
-                  disabled={deleteEntryMutation.isPending}
-                  data-testid={`button-delete-${entry.id}`}
+                  onClick={() => handleDeleteClick(entryId)}
+                  disabled={isDeleting}
+                  data-testid={`button-delete-${entryId}`}
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
@@ -232,9 +305,9 @@ function AircraftExperienceSection({
                 <Label>Make</Label>
                 <Input
                   value={(effectiveEntry as any)[fields.make] || ""}
-                  onChange={(e) => debouncedSave(entry.id, { [fields.make]: e.target.value } as any)}
+                  onChange={(e) => debouncedSave(entryId, { [fields.make]: e.target.value } as any)}
                   placeholder={`Enter ${type} make`}
-                  data-testid={`input-make-${entry.id}`}
+                  data-testid={`input-make-${entryId}`}
                 />
               </div>
 
@@ -242,9 +315,9 @@ function AircraftExperienceSection({
                 <Label>Model</Label>
                 <Input
                   value={(effectiveEntry as any)[fields.model] || ""}
-                  onChange={(e) => debouncedSave(entry.id, { [fields.model]: e.target.value } as any)}
+                  onChange={(e) => debouncedSave(entryId, { [fields.model]: e.target.value } as any)}
                   placeholder={`Enter ${type} model`}
-                  data-testid={`input-model-${entry.id}`}
+                  data-testid={`input-model-${entryId}`}
                 />
               </div>
 
@@ -252,9 +325,9 @@ function AircraftExperienceSection({
                 <Label>Series</Label>
                 <Input
                   value={(effectiveEntry as any)[fields.series] || ""}
-                  onChange={(e) => debouncedSave(entry.id, { [fields.series]: e.target.value } as any)}
+                  onChange={(e) => debouncedSave(entryId, { [fields.series]: e.target.value } as any)}
                   placeholder={`Enter ${type} series`}
-                  data-testid={`input-series-${entry.id}`}
+                  data-testid={`input-series-${entryId}`}
                 />
               </div>
 
@@ -265,8 +338,8 @@ function AircraftExperienceSection({
                     <Label key={key} className="flex items-center space-x-2 cursor-pointer">
                       <Checkbox
                         checked={(effectiveEntry as any)[key] || false}
-                        onCheckedChange={(checked) => debouncedSave(entry.id, { [key]: checked as boolean } as any)}
-                        data-testid={`checkbox-${key}-${entry.id}`}
+                        onCheckedChange={(checked) => debouncedSave(entryId, { [key]: checked as boolean } as any)}
+                        data-testid={`checkbox-${key}-${entryId}`}
                       />
                       <span className="text-sm">
                         {label}
@@ -285,7 +358,7 @@ function AircraftExperienceSection({
               useManualDuration={effectiveEntry.useManualDuration || false}
               manualYears={effectiveEntry.manualYears || 0}
               manualMonths={effectiveEntry.manualMonths || 0}
-              onDurationChange={(data) => debouncedSave(entry.id, data as any)}
+              onDurationChange={(data) => debouncedSave(entryId, data as any)}
             />
           </div>
         );
@@ -293,8 +366,8 @@ function AircraftExperienceSection({
 
       <Button
         variant="outline"
-        onClick={() => createEntryMutation.mutate()}
-        disabled={createEntryMutation.isPending}
+        onClick={handleCreate}
+        disabled={isCreating}
         data-testid={`button-add-${type}`}
         className="w-full"
       >
@@ -313,7 +386,7 @@ function AircraftExperienceSection({
           <AlertDialogFooter>
             <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleConfirmDelete}
+              onClick={handleDelete}
               data-testid="button-confirm-delete"
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
@@ -328,92 +401,67 @@ function AircraftExperienceSection({
 
 function EmploymentHistorySection({ formId, entries }: { formId: string; entries: EmploymentEntry[] }) {
   const { toast } = useToast();
+  const { token } = useAuth();
   const [saveStatus, setSaveStatus] = useState<Record<string, "idle" | "saving" | "saved">>({});
   const [localEntries, setLocalEntries] = useState<Record<string, Partial<EmploymentEntry>>>({});
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [entryToDelete, setEntryToDelete] = useState<string | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
-  const createEntryMutation = useMutation({
-    mutationFn: async () => {
-      return await apiRequest("POST", "/api/employment-entries", {
-        formId,
+  const createEntryFn = useMutation(api.employment.create);
+  const updateEntryFn = useMutation(api.employment.update);
+  const deleteEntryFn = useMutation(api.employment.remove);
+
+  const handleCreate = async () => {
+    if (!token) return;
+    setIsCreating(true);
+    try {
+      await createEntryFn({
+        token,
+        formId: formId as any,
         entryNumber: entries.length + 1,
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/employment-entries", formId] });
-      queryClient.invalidateQueries({ queryKey: ["/api/experience-summary"] });
-      queryClient.invalidateQueries({ predicate: (query) => 
-        Array.isArray(query.queryKey) && 
-        typeof query.queryKey[0] === "string" && 
-        (query.queryKey[0].startsWith("/api/dashboard") || 
-         query.queryKey[0].startsWith("/api/team-dashboard"))
       });
       toast({
         title: "Success",
         description: "Employment entry created",
       });
-    },
-  });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to create entry",
+        variant: "destructive",
+      });
+    } finally {
+      setIsCreating(false);
+    }
+  };
 
-  const updateEntryMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: Partial<EmploymentEntry> }) => {
-      const res = await apiRequest("PATCH", `/api/employment-entries/${id}`, { ...data, formId });
-      return await res.json();
-    },
-    onSuccess: (updatedEntry: EmploymentEntry, variables) => {
-      queryClient.setQueryData(["/api/employment-entries", formId], (old: EmploymentEntry[] | undefined) => {
-        if (!old) return old;
-        return old.map(entry => 
-          entry.id === updatedEntry.id ? updatedEntry : entry
-        );
-      });
-      queryClient.invalidateQueries({ queryKey: ["/api/experience-summary"] });
-      queryClient.invalidateQueries({ predicate: (query) => 
-        Array.isArray(query.queryKey) && 
-        typeof query.queryKey[0] === "string" && 
-        (query.queryKey[0].startsWith("/api/dashboard") || 
-         query.queryKey[0].startsWith("/api/team-dashboard"))
-      });
-      // Don't clear local state - let it persist for smooth typing
-      setSaveStatus((prev) => ({ ...prev, [variables.id]: "saved" }));
-      setTimeout(() => {
-        setSaveStatus((prev) => ({ ...prev, [variables.id]: "idle" }));
-      }, 2000);
-    },
-  });
-
-  const deleteEntryMutation = useMutation({
-    mutationFn: async (id: string) => {
-      return await apiRequest("DELETE", `/api/employment-entries/${id}`);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/employment-entries", formId] });
-      queryClient.invalidateQueries({ queryKey: ["/api/experience-summary"] });
-      queryClient.invalidateQueries({ predicate: (query) => 
-        Array.isArray(query.queryKey) && 
-        typeof query.queryKey[0] === "string" && 
-        (query.queryKey[0].startsWith("/api/dashboard") || 
-         query.queryKey[0].startsWith("/api/team-dashboard"))
-      });
+  const handleDelete = async () => {
+    if (!entryToDelete || !token) return;
+    setIsDeleting(true);
+    try {
+      await deleteEntryFn({ token, id: entryToDelete as any });
       setDeleteDialogOpen(false);
       setEntryToDelete(null);
       toast({
         title: "Success",
         description: "Employment entry deleted",
       });
-    },
-  });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to delete entry",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const handleDeleteClick = (id: string) => {
     setEntryToDelete(id);
     setDeleteDialogOpen(true);
-  };
-
-  const handleConfirmDelete = () => {
-    if (entryToDelete) {
-      deleteEntryMutation.mutate(entryToDelete);
-    }
   };
 
   const debouncedSave = useCallback(
@@ -424,15 +472,26 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
         if (timeouts[id]) clearTimeout(timeouts[id]);
         timeouts[id] = setTimeout(() => {
           setSaveStatus((prev) => ({ ...prev, [id]: "saving" }));
-          updateEntryMutation.mutate({ id, data });
+          if (!token) return;
+          updateEntryFn({ token, id: id as any, formId: formId as any, ...data } as any)
+            .then(() => {
+              setSaveStatus((prev) => ({ ...prev, [id]: "saved" }));
+              setTimeout(() => {
+                setSaveStatus((prev) => ({ ...prev, [id]: "idle" }));
+              }, 2000);
+            })
+            .catch(() => {
+              setSaveStatus((prev) => ({ ...prev, [id]: "idle" }));
+            });
         }, 300);
       };
     })(),
-    [updateEntryMutation]
+    [updateEntryFn, token, formId]
   );
 
   const getEffectiveEntry = (entry: EmploymentEntry) => {
-    const local = localEntries[entry.id];
+    const entryId = (entry as any)._id || (entry as any).id;
+    const local = localEntries[entryId];
     return local ? { ...entry, ...local } : entry;
   };
 
@@ -451,19 +510,20 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
   return (
     <div className="space-y-6">
       {entries.map((entry, index) => {
+        const entryId = (entry as any)._id || (entry as any).id;
         const effectiveEntry = getEffectiveEntry(entry);
         return (
-          <div key={entry.id} className="border rounded-md p-6 space-y-4 relative">
+          <div key={entryId} className="border rounded-md p-6 space-y-4 relative">
             <div className="flex items-center justify-between mb-4">
               <h4 className="font-medium">Entry #{entry.entryNumber}</h4>
               <div className="flex items-center gap-3">
-                {saveStatus[entry.id] === "saving" && (
+                {saveStatus[entryId] === "saving" && (
                   <span className="text-xs text-muted-foreground flex items-center gap-1">
                     <Loader2 className="h-3 w-3 animate-spin" />
                     Saving...
                   </span>
                 )}
-                {saveStatus[entry.id] === "saved" && (
+                {saveStatus[entryId] === "saved" && (
                   <span className="text-xs text-green-600 dark:text-green-400 flex items-center gap-1">
                     <Save className="h-3 w-3" />
                     Saved
@@ -472,8 +532,8 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => handleDeleteClick(entry.id)}
-                  data-testid={`button-delete-entry-${entry.id}`}
+                  onClick={() => handleDeleteClick(entryId)}
+                  data-testid={`button-delete-entry-${entryId}`}
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
@@ -485,9 +545,9 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
                 <Label>Company Name</Label>
                 <Input
                   value={effectiveEntry.companyName || ""}
-                  onChange={(e) => debouncedSave(entry.id, { companyName: e.target.value })}
+                  onChange={(e) => debouncedSave(entryId, { companyName: e.target.value })}
                   placeholder="Enter company name"
-                  data-testid={`input-company-${entry.id}`}
+                  data-testid={`input-company-${entryId}`}
                 />
               </div>
 
@@ -495,9 +555,9 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
                 <Label>Position Title</Label>
                 <Input
                   value={effectiveEntry.positionTitle || ""}
-                  onChange={(e) => debouncedSave(entry.id, { positionTitle: e.target.value })}
+                  onChange={(e) => debouncedSave(entryId, { positionTitle: e.target.value })}
                   placeholder="Enter position title"
-                  data-testid={`input-position-${entry.id}`}
+                  data-testid={`input-position-${entryId}`}
                 />
               </div>
 
@@ -505,9 +565,9 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
                 <Label>Operation Category</Label>
                 <Select
                   value={effectiveEntry.operationCategory || undefined}
-                  onValueChange={(value) => debouncedSave(entry.id, { operationCategory: value as any })}
+                  onValueChange={(value) => debouncedSave(entryId, { operationCategory: value as any })}
                 >
-                  <SelectTrigger data-testid={`select-operation-${entry.id}`}>
+                  <SelectTrigger data-testid={`select-operation-${entryId}`}>
                     <SelectValue placeholder="Select operation category" />
                   </SelectTrigger>
                   <SelectContent>
@@ -526,9 +586,9 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
                 <Label>Work Address</Label>
                 <Input
                   value={effectiveEntry.workAddress || ""}
-                  onChange={(e) => debouncedSave(entry.id, { workAddress: e.target.value })}
+                  onChange={(e) => debouncedSave(entryId, { workAddress: e.target.value })}
                   placeholder="Enter work address"
-                  data-testid={`input-address-${entry.id}`}
+                  data-testid={`input-address-${entryId}`}
                 />
               </div>
 
@@ -537,8 +597,8 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
                 <Input
                   type="date"
                   value={effectiveEntry.startDate || ""}
-                  onChange={(e) => debouncedSave(entry.id, { startDate: e.target.value })}
-                  data-testid={`input-start-date-${entry.id}`}
+                  onChange={(e) => debouncedSave(entryId, { startDate: e.target.value })}
+                  data-testid={`input-start-date-${entryId}`}
                 />
               </div>
 
@@ -547,8 +607,8 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
                 <Input
                   type="date"
                   value={effectiveEntry.endDate || ""}
-                  onChange={(e) => debouncedSave(entry.id, { endDate: e.target.value })}
-                  data-testid={`input-end-date-${entry.id}`}
+                  onChange={(e) => debouncedSave(entryId, { endDate: e.target.value })}
+                  data-testid={`input-end-date-${entryId}`}
                 />
               </div>
 
@@ -556,7 +616,7 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
                 <div className="space-y-2 flex items-end">
                   <div className="text-sm">
                     <span className="text-muted-foreground">Duration: </span>
-                    <span className="font-medium" data-testid={`text-duration-${entry.id}`}>
+                    <span className="font-medium" data-testid={`text-duration-${entryId}`}>
                       {calculateDuration(effectiveEntry.startDate, effectiveEntry.endDate)}
                     </span>
                   </div>
@@ -567,10 +627,10 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
                 <Label>Responsibilities</Label>
                 <Textarea
                   value={effectiveEntry.responsibilities || ""}
-                  onChange={(e) => debouncedSave(entry.id, { responsibilities: e.target.value })}
+                  onChange={(e) => debouncedSave(entryId, { responsibilities: e.target.value })}
                   placeholder="Describe your responsibilities..."
                   rows={3}
-                  data-testid={`textarea-responsibilities-${entry.id}`}
+                  data-testid={`textarea-responsibilities-${entryId}`}
                 />
               </div>
             </div>
@@ -578,10 +638,10 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
             <Label className="flex items-center space-x-2 pt-4 border-t cursor-pointer">
               <Checkbox
                 checked={effectiveEntry.countAsAviationExperience ?? true}
-                onCheckedChange={(checked) => 
-                  debouncedSave(entry.id, { countAsAviationExperience: checked === true })
+                onCheckedChange={(checked) =>
+                  debouncedSave(entryId, { countAsAviationExperience: checked === true })
                 }
-                data-testid={`checkbox-aviation-exp-${entry.id}`}
+                data-testid={`checkbox-aviation-exp-${entryId}`}
               />
               <span className="text-sm font-normal">
                 Count experience as aviation experience
@@ -593,8 +653,8 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
 
       <Button
         variant="outline"
-        onClick={() => createEntryMutation.mutate()}
-        disabled={createEntryMutation.isPending}
+        onClick={handleCreate}
+        disabled={isCreating}
         data-testid="button-add-employment"
         className="w-full"
       >
@@ -613,7 +673,7 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
           <AlertDialogFooter>
             <AlertDialogCancel data-testid="button-cancel-delete-employment">Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleConfirmDelete}
+              onClick={handleDelete}
               data-testid="button-confirm-delete-employment"
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
@@ -630,54 +690,21 @@ export default function FormEditPage() {
   const { id } = useParams();
   const [, navigate] = useLocation();
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
   const [isDownloading, setIsDownloading] = useState(false);
 
-  const { data: form, isLoading: formLoading } = useQuery<WorkHistoryForm>({
-    queryKey: ["/api/forms", id],
-    enabled: !!id,
-  });
+  const form = useQuery(api.forms.getById, token && id ? { token, id: id as any } : "skip");
+  const employmentEntries = useQuery(api.employment.listByForm, token && id ? { token, formId: id as any } : "skip");
+  const airframeEntries = useQuery(api.airframeExperience.listByForm, token && id ? { token, formId: id as any } : "skip");
+  const powerplantEntries = useQuery(api.powerplantExperience.listByForm, token && id ? { token, formId: id as any } : "skip");
+  const avionicsEntries = useQuery(api.avionicsExperience.listByForm, token && id ? { token, formId: id as any } : "skip");
 
-  const { data: employmentEntries = [], isLoading: employmentLoading } = useQuery<EmploymentEntry[]>({
-    queryKey: ["/api/employment-entries", id],
-    enabled: !!id,
-  });
+  const updateFormFn = useMutation(api.forms.update);
+  const generatePdf = useAction(api.pdfExport.generateFormPdf);
 
-  const { data: airframeEntries = [] } = useQuery<AirframeExperience[]>({
-    queryKey: ["/api/airframe-experience", id],
-    enabled: !!id,
-  });
-
-  const { data: powerplantEntries = [] } = useQuery<PowerplantExperience[]>({
-    queryKey: ["/api/powerplant-experience", id],
-    enabled: !!id,
-  });
-
-  const { data: avionicsEntries = [] } = useQuery<AvionicsExperience[]>({
-    queryKey: ["/api/avionics-experience", id],
-    enabled: !!id,
-  });
-
-  const updateFormMutation = useMutation({
-    mutationFn: async (data: Partial<WorkHistoryForm>) => {
-      const res = await apiRequest("PATCH", `/api/forms/${id}`, data);
-      return await res.json();
-    },
-    onSuccess: (updatedForm: WorkHistoryForm) => {
-      queryClient.setQueryData(["/api/forms", id], updatedForm);
-      setSaveStatus("saved");
-      setTimeout(() => setSaveStatus("idle"), 2000);
-    },
-    onError: () => {
-      toast({
-        title: "Error",
-        description: "Failed to save changes",
-        variant: "destructive",
-      });
-      setSaveStatus("idle");
-    },
-  });
+  const formLoading = form === undefined;
+  const employmentLoading = employmentEntries === undefined;
 
   const debouncedSave = useCallback(
     (() => {
@@ -686,11 +713,24 @@ export default function FormEditPage() {
         clearTimeout(timeout);
         timeout = setTimeout(() => {
           setSaveStatus("saving");
-          updateFormMutation.mutate(data);
+          if (!token || !id) return;
+          updateFormFn({ token, id: id as any, ...data } as any)
+            .then(() => {
+              setSaveStatus("saved");
+              setTimeout(() => setSaveStatus("idle"), 2000);
+            })
+            .catch(() => {
+              toast({
+                title: "Error",
+                description: "Failed to save changes",
+                variant: "destructive",
+              });
+              setSaveStatus("idle");
+            });
         }, 300);
       };
     })(),
-    [updateFormMutation]
+    [updateFormFn, token, id]
   );
 
   const handleFieldChange = (field: keyof WorkHistoryForm, value: any) => {
@@ -698,38 +738,28 @@ export default function FormEditPage() {
   };
 
   const handleDownloadPDF = async () => {
-    if (!id) return;
-    
+    if (!id || !token) return;
+
     setIsDownloading(true);
     try {
-      const response = await fetch(`/api/forms/${id}/download-pdf`, {
-        credentials: 'include',
-      });
+      const result = await generatePdf({ token, formId: id as any });
 
-      if (!response.ok) {
-        throw new Error('Failed to download PDF');
+      // The action returns a URL to the generated PDF
+      if (result && typeof result === "string") {
+        const link = document.createElement('a');
+        link.href = result;
+        link.download = 'work-history.pdf';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      } else if (result && typeof result === "object" && (result as any).url) {
+        const link = document.createElement('a');
+        link.href = (result as any).url;
+        link.download = 'work-history.pdf';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
       }
-
-      // Get filename from Content-Disposition header or use default
-      const contentDisposition = response.headers.get('Content-Disposition');
-      let filename = 'work-history.pdf';
-      if (contentDisposition) {
-        const filenameMatch = contentDisposition.match(/filename="(.+)"/);
-        if (filenameMatch) {
-          filename = filenameMatch[1];
-        }
-      }
-
-      // Download the PDF
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
 
       toast({
         title: "Success",
@@ -780,7 +810,7 @@ export default function FormEditPage() {
   return (
     <div className="min-h-screen bg-background">
       <AppHeader />
-      
+
       <main className="py-8 px-4 md:px-6 lg:px-8">
         <div className="max-w-5xl mx-auto space-y-6">
           <div className="flex items-center justify-between">
@@ -864,7 +894,7 @@ export default function FormEditPage() {
                       data-testid="input-email"
                     />
                   </div>
-                  
+
                   {/* Admin-managed employee data (read-only) */}
                   <div className="space-y-2">
                     <Label>Job Title</Label>
@@ -955,12 +985,12 @@ export default function FormEditPage() {
                   </div>
                   <span className="text-lg font-medium">Employment History</span>
                   <span className="text-sm text-muted-foreground">
-                    ({employmentEntries.length} entries)
+                    ({(employmentEntries || []).length} entries)
                   </span>
                 </div>
               </AccordionTrigger>
               <AccordionContent className="pt-4 pb-6">
-                <EmploymentHistorySection formId={id!} entries={employmentEntries} />
+                <EmploymentHistorySection formId={id!} entries={employmentEntries || []} />
               </AccordionContent>
             </AccordionItem>
 
@@ -972,18 +1002,17 @@ export default function FormEditPage() {
                   </div>
                   <span className="text-lg font-medium">Airframe Experience</span>
                   <span className="text-sm text-muted-foreground">
-                    ({airframeEntries.length} entries)
+                    ({(airframeEntries || []).length} entries)
                   </span>
                 </div>
               </AccordionTrigger>
               <AccordionContent className="pt-4 pb-6">
-                <AircraftExperienceSection 
-                  formId={id!} 
-                  entries={airframeEntries}
+                <AircraftExperienceSection
+                  formId={id!}
+                  entries={airframeEntries || []}
                   type="airframe"
-                  apiEndpoint="/api/airframe-experience"
                   form={form!}
-                  employmentEntries={employmentEntries}
+                  employmentEntries={employmentEntries || []}
                   userHireDate={user?.dateOfHire}
                 />
               </AccordionContent>
@@ -997,18 +1026,17 @@ export default function FormEditPage() {
                   </div>
                   <span className="text-lg font-medium">Powerplant Experience</span>
                   <span className="text-sm text-muted-foreground">
-                    ({powerplantEntries.length} entries)
+                    ({(powerplantEntries || []).length} entries)
                   </span>
                 </div>
               </AccordionTrigger>
               <AccordionContent className="pt-4 pb-6">
-                <AircraftExperienceSection 
-                  formId={id!} 
-                  entries={powerplantEntries}
+                <AircraftExperienceSection
+                  formId={id!}
+                  entries={powerplantEntries || []}
                   type="powerplant"
-                  apiEndpoint="/api/powerplant-experience"
                   form={form!}
-                  employmentEntries={employmentEntries}
+                  employmentEntries={employmentEntries || []}
                   userHireDate={user?.dateOfHire}
                 />
               </AccordionContent>
@@ -1022,18 +1050,17 @@ export default function FormEditPage() {
                   </div>
                   <span className="text-lg font-medium">Avionics Experience</span>
                   <span className="text-sm text-muted-foreground">
-                    ({avionicsEntries.length} entries)
+                    ({(avionicsEntries || []).length} entries)
                   </span>
                 </div>
               </AccordionTrigger>
               <AccordionContent className="pt-4 pb-6">
-                <AircraftExperienceSection 
-                  formId={id!} 
-                  entries={avionicsEntries}
+                <AircraftExperienceSection
+                  formId={id!}
+                  entries={avionicsEntries || []}
                   type="avionics"
-                  apiEndpoint="/api/avionics-experience"
                   form={form!}
-                  employmentEntries={employmentEntries}
+                  employmentEntries={employmentEntries || []}
                   userHireDate={user?.dateOfHire}
                 />
               </AccordionContent>

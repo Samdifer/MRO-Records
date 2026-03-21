@@ -1,38 +1,30 @@
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation } from "convex/react";
+import { api } from "../../../convex/_generated/api";
 import { Loader2 } from "lucide-react";
 import { useLocation } from "wouter";
-import type { WorkHistoryForm } from "@shared/schema";
-import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/use-auth";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 export default function FormsPage() {
   const [, navigate] = useLocation();
-  const { user } = useAuth();
-  const { data: forms = [], isLoading } = useQuery<WorkHistoryForm[]>({
-    queryKey: ["/api/forms"],
-  });
+  const { user, token } = useAuth();
+  const forms = useQuery(api.forms.listByUser, token ? { token } : "skip");
+  const createForm = useMutation(api.forms.create);
+  const hasCreated = useRef(false);
 
-  const createFormMutation = useMutation({
-    mutationFn: async (): Promise<WorkHistoryForm> => {
-      const response = await apiRequest("POST", "/api/forms", {
-        userId: user?.id,
-        status: "draft",
-      });
-      return response.json();
-    },
-    onSuccess: (data: WorkHistoryForm) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/forms"] });
-      navigate(`/forms/${data.id}`);
-    },
-  });
+  const isLoading = forms === undefined;
 
   useEffect(() => {
     if (!isLoading) {
       if (forms.length > 0) {
-        navigate(`/forms/${forms[0].id}`);
-      } else if (!createFormMutation.isPending) {
-        createFormMutation.mutate();
+        navigate(`/forms/${forms[0]._id}`);
+      } else if (!hasCreated.current) {
+        hasCreated.current = true;
+        createForm({ token: token!, status: "draft" }).then((data) => {
+          if (data) {
+            navigate(`/forms/${data._id}`);
+          }
+        });
       }
     }
   }, [forms, isLoading, navigate]);

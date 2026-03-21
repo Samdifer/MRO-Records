@@ -1,6 +1,7 @@
 import { AppHeader } from "@/components/app-header";
 import { useAuth } from "@/hooks/use-auth";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery } from "convex/react";
+import { api } from "../../../convex/_generated/api";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
@@ -8,44 +9,41 @@ import { ExperienceSummaryCards } from "@/components/ExperienceSummaryCards";
 import { EquipmentExperienceChart } from "@/components/dashboard/EquipmentExperienceChart";
 import { SkillsExperienceChart } from "@/components/dashboard/SkillsExperienceChart";
 import { calculateDurationInMonths, formatDuration } from "@/lib/durationUtils";
-import { 
-  Award, 
-  GraduationCap, 
+import {
+  Award,
+  GraduationCap,
   FileCheck,
   TrendingUp,
   Clock
 } from "lucide-react";
 
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
 
-  // Fetch dashboard stats - always refetch on page load
-  const { data: stats = {
-    totalCertifications: 0,
-    activeCertifications: 0,
-    experienceYears: 0,
-    experienceText: "0 years",
-    trainingCompletion: 0,
-    formsCompleted: 0,
-    totalForms: 0,
-  }, isLoading } = useQuery<{
-    totalCertifications: number;
-    activeCertifications: number;
-    experienceYears: number;
-    experienceText: string;
-    trainingCompletion: number;
-    formsCompleted: number;
-    totalForms: number;
-  }>({
-    queryKey: ["/api/dashboard/stats"],
-    refetchOnMount: 'always',
-    staleTime: 0,
-  });
+  // Fetch dashboard stats via Convex
+  const rawStats = useQuery(api.dashboard.getStats, token ? { token } : "skip");
+
+  const stats = rawStats ?? {
+    totalAviationMonths: 0,
+    airframeMonths: 0,
+    powerplantMonths: 0,
+    avionicsMonths: 0,
+    equipmentCount: 0,
+    employmentCount: 0,
+    formCount: 0,
+  };
+
+  // Compute derived stats for the UI
+  const experienceYears = Math.floor(stats.totalAviationMonths / 12);
+  const experienceRemainingMonths = stats.totalAviationMonths % 12;
+  const experienceText = experienceRemainingMonths > 0
+    ? `${experienceYears} yr ${experienceRemainingMonths} mo`
+    : `${experienceYears} years`;
 
   return (
     <div className="min-h-screen bg-background">
       <AppHeader />
-      
+
       <main className="py-8 px-4 md:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto space-y-6">
           {/* Hero Section */}
@@ -66,16 +64,16 @@ export default function DashboardPage() {
                   </CardDescription>
                 </div>
                 <div className="flex flex-col gap-2">
-                  <Badge 
-                    variant="secondary" 
+                  <Badge
+                    variant="secondary"
                     className="bg-primary-foreground/10 text-primary-foreground border-primary-foreground/20 text-base px-4 py-2"
                     data-testid="badge-experience"
                   >
-                    {stats.experienceText} Experience
+                    {experienceText} Experience
                   </Badge>
                   {user?.dateOfHire && (
-                    <Badge 
-                      variant="secondary" 
+                    <Badge
+                      variant="secondary"
                       className="bg-primary-foreground/10 text-primary-foreground border-primary-foreground/20 text-base px-4 py-2 flex items-center gap-2"
                       data-testid="badge-time-employed"
                     >
@@ -83,8 +81,8 @@ export default function DashboardPage() {
                       {formatDuration(calculateDurationInMonths(user.dateOfHire, null))} at Elevate MRO
                     </Badge>
                   )}
-                  <Badge 
-                    variant="secondary" 
+                  <Badge
+                    variant="secondary"
                     className="bg-primary-foreground/10 text-primary-foreground border-primary-foreground/20 text-base px-4 py-2"
                     data-testid="badge-billing-status"
                   >
@@ -145,9 +143,9 @@ export default function DashboardPage() {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm font-medium">Overall</span>
-                  <span className="text-sm text-muted-foreground">{stats.trainingCompletion}%</span>
+                  <span className="text-sm text-muted-foreground">0%</span>
                 </div>
-                <Progress value={stats.trainingCompletion} className="h-2" />
+                <Progress value={0} className="h-2" />
               </div>
               <div className="pt-4 border-t">
                 <p className="text-sm text-muted-foreground mb-3">Next up</p>

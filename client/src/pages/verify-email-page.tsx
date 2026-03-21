@@ -6,8 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { AlertCircle, CheckCircle2, Mail, RefreshCw } from "lucide-react";
-import { apiRequest, queryClient } from "@/lib/queryClient";
-import { useMutation } from "@tanstack/react-query";
+import { useAction } from "convex/react";
+import { api } from "../../../convex/_generated/api";
 
 export default function VerifyEmailPage() {
   const [, setLocation] = useLocation();
@@ -31,72 +31,60 @@ export default function VerifyEmailPage() {
     }
   }, []);
 
-  const verifyMutation = useMutation({
-    mutationFn: async () => {
-      const response = await fetch("/api/verify-email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, code }),
-      });
+  const verifyEmailAction = useAction(api.auth.verifyEmail);
+  const resendVerificationAction = useAction(api.auth.resendVerification);
+  const [verifyPending, setVerifyPending] = useState(false);
+  const [resendPending, setResendPending] = useState(false);
 
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || "Verification failed");
+  const verifyMutation = {
+    isPending: verifyPending,
+    mutate: async () => {
+      setVerifyPending(true);
+      try {
+        const data = await verifyEmailAction({ email, code });
+        setIsVerified(true);
+        localStorage.removeItem("pendingVerificationEmail");
+        toast({
+          title: "Email verified!",
+          description: data.message || "You can now log in to your account.",
+        });
+        setTimeout(() => {
+          setLocation("/auth");
+        }, 2000);
+      } catch (e: any) {
+        toast({
+          variant: "destructive",
+          title: "Verification failed",
+          description: e.data?.message || e.message || "Verification failed",
+        });
+      } finally {
+        setVerifyPending(false);
       }
-
-      return response.json();
     },
-    onSuccess: (data) => {
-      setIsVerified(true);
-      localStorage.removeItem("pendingVerificationEmail");
-      toast({
-        title: "Email verified!",
-        description: data.message || "You can now log in to your account.",
-      });
-      // Redirect to login after 2 seconds
-      setTimeout(() => {
-        setLocation("/auth");
-      }, 2000);
-    },
-    onError: (error: Error) => {
-      toast({
-        variant: "destructive",
-        title: "Verification failed",
-        description: error.message,
-      });
-    },
-  });
+  };
 
-  const resendMutation = useMutation({
-    mutationFn: async () => {
-      const response = await fetch("/api/resend-verification", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || "Failed to resend code");
+  const resendMutation = {
+    isPending: resendPending,
+    mutate: async () => {
+      setResendPending(true);
+      try {
+        const data = await resendVerificationAction({ email });
+        toast({
+          title: "Code sent!",
+          description: data.message || "Please check your email for a new verification code.",
+        });
+        setCode("");
+      } catch (e: any) {
+        toast({
+          variant: "destructive",
+          title: "Failed to resend",
+          description: e.data?.message || e.message || "Failed to resend code",
+        });
+      } finally {
+        setResendPending(false);
       }
-
-      return response.json();
     },
-    onSuccess: (data) => {
-      toast({
-        title: "Code sent!",
-        description: data.message || "Please check your email for a new verification code.",
-      });
-      setCode(""); // Clear the code input
-    },
-    onError: (error: Error) => {
-      toast({
-        variant: "destructive",
-        title: "Failed to resend",
-        description: error.message,
-      });
-    },
-  });
+  };
 
   const handleVerify = (e: React.FormEvent) => {
     e.preventDefault();

@@ -1,7 +1,7 @@
 import { createContext, useState, useContext, useCallback, ReactNode, useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { useMutation } from "@tanstack/react-query";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useMutation } from "convex/react";
+import { api } from "../../../convex/_generated/api";
 import { useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 
@@ -93,7 +93,7 @@ type ProductTourContextType = {
 const ProductTourContext = createContext<ProductTourContextType | null>(null);
 
 export function ProductTourProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const { toast } = useToast();
   const [location, setLocation] = useLocation();
   const [isActive, setIsActive] = useState(false);
@@ -102,37 +102,25 @@ export function ProductTourProvider({ children }: { children: ReactNode }) {
   // Session-level guard to prevent tour from reopening after skip/close
   const skipSessionRef = useRef(false);
 
-  const updateOnboardingMutation = useMutation({
-    mutationFn: async (data: { onboardingCompleted?: boolean; skipOnboardingTour?: boolean }) => {
-      const res = await apiRequest("PATCH", "/api/user/onboarding", data);
-      return await res.json();
+  const updateOnboardingFn = useMutation(api.forms.updateOnboarding);
+  const [isPendingOnboarding, setIsPendingOnboarding] = useState(false);
+
+  const updateOnboardingMutation = {
+    isPending: isPendingOnboarding,
+    mutate: (data: { onboardingCompleted?: boolean; skipOnboardingTour?: boolean }) => {
+      if (!token) return;
+      setIsPendingOnboarding(true);
+      updateOnboardingFn({ token, ...data })
+        .catch(() => {
+          toast({
+            title: "Connection Error",
+            description: "Could not save your tour preference. The tour will remain closed for now, but may appear again next time you log in.",
+            variant: "destructive",
+          });
+        })
+        .finally(() => setIsPendingOnboarding(false));
     },
-    onMutate: async (data) => {
-      // Optimistically update cache to prevent race condition
-      const previousUser = queryClient.getQueryData(["/api/user"]);
-      queryClient.setQueryData(["/api/user"], (old: any) => {
-        if (!old) return old;
-        return { ...old, ...data };
-      });
-      return { previousUser };
-    },
-    onSuccess: (updatedUser) => {
-      // Update the user in the query cache with server response
-      queryClient.setQueryData(["/api/user"], updatedUser);
-    },
-    onError: (_error, _variables, context) => {
-      // Rollback on error
-      if (context?.previousUser) {
-        queryClient.setQueryData(["/api/user"], context.previousUser);
-      }
-      // Keep tour closed for this session despite error, and notify user
-      toast({
-        title: "Connection Error",
-        description: "Could not save your tour preference. The tour will remain closed for now, but may appear again next time you log in.",
-        variant: "destructive",
-      });
-    },
-  });
+  };
 
   const currentStepData = TOUR_STEPS[currentStep] || null;
 

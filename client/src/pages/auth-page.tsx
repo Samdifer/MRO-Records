@@ -9,13 +9,19 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertUserSchema } from "@shared/schema";
 import { z } from "zod";
 import { Plane, Shield, BarChart3, CheckCircle2, Mail, AlertCircle } from "lucide-react";
 
 const loginSchema = z.object({
   email: z.string().email("Valid email is required"),
   password: z.string().min(1, "Password is required"),
+});
+
+const insertUserSchema = z.object({
+  fullName: z.string().min(1, "Full name is required"),
+  email: z.string().email("Valid email is required"),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+  role: z.string().optional(),
 });
 
 const registerSchema = insertUserSchema.extend({
@@ -61,30 +67,30 @@ export default function AuthPage() {
     return <Redirect to="/" />;
   }
 
-  const onLogin = (data: LoginFormData) => {
+  const onLogin = async (data: LoginFormData) => {
     setUnverifiedEmail(null); // Clear any previous unverified email state
-    loginMutation.mutate(data, {
-      onError: (error: Error) => {
-        // Check if the error is about unverified email
-        if (error.message.toLowerCase().includes("email") && 
-            (error.message.toLowerCase().includes("not verified") || 
-             error.message.toLowerCase().includes("verify"))) {
-          setUnverifiedEmail(data.email);
-        }
-      },
-    });
+    try {
+      await loginMutation.mutateAsync(data);
+    } catch (error: any) {
+      // Check if the error is about unverified email
+      const message = error.message?.toLowerCase() || "";
+      if (message.includes("verify") || message.includes("not verified")) {
+        setUnverifiedEmail(data.email);
+      }
+    }
   };
 
-  const onRegister = (data: RegisterFormData) => {
+  const onRegister = async (data: RegisterFormData) => {
     const { confirmPassword, ...registerData } = data;
-    registerMutation.mutate(registerData, {
-      onSuccess: (response: any) => {
-        // Store email in localStorage for verification page
-        localStorage.setItem("pendingVerificationEmail", registerData.email);
-        // Redirect to verification page
-        setLocation(`/verify-email?email=${encodeURIComponent(registerData.email)}`);
-      },
-    });
+    try {
+      await registerMutation.mutateAsync(registerData);
+      // Store email in localStorage for verification page
+      localStorage.setItem("pendingVerificationEmail", registerData.email);
+      // Redirect to verification page
+      setLocation(`/verify-email?email=${encodeURIComponent(registerData.email)}`);
+    } catch {
+      // Error handled by the mutation state
+    }
   };
 
   return (

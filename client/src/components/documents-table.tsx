@@ -21,19 +21,23 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { FileText, BookOpen, Trash2, Play } from "lucide-react";
-import { useMutation } from "@tanstack/react-query";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useMutation } from "convex/react";
+import { api } from "../../../convex/_generated/api";
+import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 
 interface DocumentUpload {
-  id: string;
+  _id?: string;
+  id?: string;
   filename: string;
   fileSize: number;
-  uploadedAt: string;
+  _creationTime?: number;
+  uploadedAt?: string;
   processingStatus: "queued" | "processing" | "completed" | "failed";
   documentType: "resume" | "training";
   errorMessage?: string | null;
+  processingProgress?: number;
   task?: {
     id: string;
     status: string;
@@ -51,71 +55,80 @@ interface DocumentsTableProps {
 export function DocumentsTable({ documents, onDocumentDeleted, onProcessingStarted }: DocumentsTableProps) {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [documentToDelete, setDocumentToDelete] = useState<DocumentUpload | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const { token } = useAuth();
   const { toast } = useToast();
 
-  const deleteMutation = useMutation({
-    mutationFn: async (doc: DocumentUpload) => {
-      await apiRequest("DELETE", `/api/uploads/${doc.documentType}/${doc.id}`, {});
-    },
-    onSuccess: () => {
-      toast({
-        title: "Document deleted",
-        description: "The document has been removed successfully.",
-      });
-      queryClient.invalidateQueries({ queryKey: ["/api/uploads"] });
-      onDocumentDeleted?.();
-      setDeleteDialogOpen(false);
-      setDocumentToDelete(null);
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Delete failed",
-        description: error.message || "Failed to delete document",
-        variant: "destructive",
-      });
-    },
-  });
+  const removeResume = useMutation(api.uploads.removeResume);
+  const removeTraining = useMutation(api.uploads.removeTraining);
+  const reprocessResume = useMutation(api.uploads.reprocessResume);
+  const reprocessTraining = useMutation(api.uploads.reprocessTraining);
 
-  const processMutation = useMutation({
-    mutationFn: async (doc: DocumentUpload) => {
-      const response = await apiRequest("POST", `/api/uploads/${doc.documentType}/${doc.id}/process`, {});
-      return response.json();
-    },
-    onSuccess: () => {
-      toast({
-        title: "Processing started",
-        description: "The document has been queued for AI processing.",
-      });
-      queryClient.invalidateQueries({ queryKey: ["/api/uploads"] });
-      onProcessingStarted?.();
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Processing failed",
-        description: error.message || "Failed to start processing",
-        variant: "destructive",
-      });
-    },
-  });
+  const getDocId = (doc: DocumentUpload) => doc._id || doc.id || "";
 
   const handleDeleteClick = (doc: DocumentUpload) => {
     setDocumentToDelete(doc);
     setDeleteDialogOpen(true);
   };
 
-  const handleDeleteConfirm = () => {
-    if (documentToDelete) {
-      deleteMutation.mutate(documentToDelete);
+  const handleDeleteConfirm = async () => {
+    if (!documentToDelete || !token) return;
+    setIsDeleting(true);
+    try {
+      const docId = getDocId(documentToDelete);
+      if (documentToDelete.documentType === "resume") {
+        await removeResume({ token, id: docId as any });
+      } else {
+        await removeTraining({ token, id: docId as any });
+      }
+      toast({
+        title: "Document deleted",
+        description: "The document has been removed successfully.",
+      });
+      onDocumentDeleted?.();
+      setDeleteDialogOpen(false);
+      setDocumentToDelete(null);
+    } catch (error: any) {
+      toast({
+        title: "Delete failed",
+        description: error.message || "Failed to delete document",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDeleting(false);
     }
   };
 
-  const handleProcessClick = (doc: DocumentUpload) => {
-    processMutation.mutate(doc);
+  const handleProcessClick = async (doc: DocumentUpload) => {
+    if (!token) return;
+    setIsProcessing(true);
+    try {
+      const docId = getDocId(doc);
+      if (doc.documentType === "resume") {
+        await reprocessResume({ token, id: docId as any });
+      } else {
+        await reprocessTraining({ token, id: docId as any });
+      }
+      toast({
+        title: "Processing started",
+        description: "The document has been queued for AI processing.",
+      });
+      onProcessingStarted?.();
+    } catch (error: any) {
+      toast({
+        title: "Processing failed",
+        description: error.message || "Failed to start processing",
+        variant: "destructive",
+      });
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const getStatusBadge = (doc: DocumentUpload) => {
     const status = doc.task?.status || doc.processingStatus;
-    
+
     if (status === "completed") {
       return <Badge variant="default" className="bg-success text-success-foreground">Completed</Badge>;
     } else if (status === "processing") {
@@ -136,7 +149,7 @@ export function DocumentsTable({ documents, onDocumentDeleted, onProcessingStart
 
   const canProcess = (doc: DocumentUpload) => {
     const status = doc.task?.status || doc.processingStatus;
-    return status === "failed" || !doc.task;
+    return status === "failed";
   };
 
   if (documents.length === 0) {
@@ -163,72 +176,84 @@ export function DocumentsTable({ documents, onDocumentDeleted, onProcessingStart
             </TableRow>
           </TableHeader>
           <TableBody>
-            {documents.map((doc) => (
-              <TableRow key={doc.id} data-testid={`row-document-${doc.id}`}>
-                <TableCell>
-                  <div className="flex items-center gap-2">
-                    {doc.documentType === "resume" ? (
-                      <FileText className="h-4 w-4 text-primary" />
-                    ) : (
-                      <BookOpen className="h-4 w-4 text-chart-3" />
-                    )}
-                    <span className="text-sm capitalize">{doc.documentType}</span>
-                  </div>
-                </TableCell>
-                <TableCell className="font-medium max-w-xs truncate" data-testid={`text-filename-${doc.id}`}>
-                  {doc.filename}
-                </TableCell>
-                <TableCell className="text-sm text-muted-foreground">
-                  {formatFileSize(doc.fileSize)}
-                </TableCell>
-                <TableCell className="text-sm text-muted-foreground">
-                  {format(new Date(doc.uploadedAt), "MMM d, yyyy")}
-                </TableCell>
-                <TableCell data-testid={`status-${doc.id}`}>
-                  {getStatusBadge(doc)}
-                </TableCell>
-                <TableCell>
-                  {doc.task && doc.task.status === "processing" && (
-                    <div className="flex items-center gap-2 min-w-32">
-                      <Progress value={doc.task.progress} className="h-2 progress-processing" data-testid={`progress-${doc.id}`} />
-                      <span className="text-xs text-muted-foreground whitespace-nowrap">
-                        {doc.task.progress}%
-                      </span>
+            {documents.map((doc) => {
+              const docId = getDocId(doc);
+              const uploadDate = doc._creationTime
+                ? new Date(doc._creationTime)
+                : doc.uploadedAt
+                ? new Date(doc.uploadedAt)
+                : new Date();
+              const progress = doc.task?.progress ?? doc.processingProgress ?? 0;
+              const status = doc.task?.status || doc.processingStatus;
+              const errorMsg = doc.task?.errorMessage || doc.errorMessage;
+
+              return (
+                <TableRow key={docId} data-testid={`row-document-${docId}`}>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      {doc.documentType === "resume" ? (
+                        <FileText className="h-4 w-4 text-primary" />
+                      ) : (
+                        <BookOpen className="h-4 w-4 text-chart-3" />
+                      )}
+                      <span className="text-sm capitalize">{doc.documentType}</span>
                     </div>
-                  )}
-                  {doc.task?.status === "failed" && doc.task.errorMessage && (
-                    <span className="text-xs text-destructive" title={doc.task.errorMessage}>
-                      Error
-                    </span>
-                  )}
-                </TableCell>
-                <TableCell className="text-right">
-                  <div className="flex items-center justify-end gap-2">
-                    {canProcess(doc) && (
+                  </TableCell>
+                  <TableCell className="font-medium max-w-xs truncate" data-testid={`text-filename-${docId}`}>
+                    {doc.filename}
+                  </TableCell>
+                  <TableCell className="text-sm text-muted-foreground">
+                    {formatFileSize(doc.fileSize)}
+                  </TableCell>
+                  <TableCell className="text-sm text-muted-foreground">
+                    {format(uploadDate, "MMM d, yyyy")}
+                  </TableCell>
+                  <TableCell data-testid={`status-${docId}`}>
+                    {getStatusBadge(doc)}
+                  </TableCell>
+                  <TableCell>
+                    {status === "processing" && (
+                      <div className="flex items-center gap-2 min-w-32">
+                        <Progress value={progress} className="h-2 progress-processing" data-testid={`progress-${docId}`} />
+                        <span className="text-xs text-muted-foreground whitespace-nowrap">
+                          {progress}%
+                        </span>
+                      </div>
+                    )}
+                    {status === "failed" && errorMsg && (
+                      <span className="text-xs text-destructive" title={errorMsg}>
+                        Error
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-2">
+                      {canProcess(doc) && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleProcessClick(doc)}
+                          disabled={isProcessing}
+                          data-testid={`button-process-${docId}`}
+                        >
+                          <Play className="h-3 w-3 mr-1" />
+                          Process
+                        </Button>
+                      )}
                       <Button
                         size="sm"
-                        variant="outline"
-                        onClick={() => handleProcessClick(doc)}
-                        disabled={processMutation.isPending}
-                        data-testid={`button-process-${doc.id}`}
+                        variant="ghost"
+                        onClick={() => handleDeleteClick(doc)}
+                        disabled={isDeleting}
+                        data-testid={`button-delete-${docId}`}
                       >
-                        <Play className="h-3 w-3 mr-1" />
-                        Process
+                        <Trash2 className="h-3 w-3" />
                       </Button>
-                    )}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => handleDeleteClick(doc)}
-                      disabled={deleteMutation.isPending}
-                      data-testid={`button-delete-${doc.id}`}
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </div>

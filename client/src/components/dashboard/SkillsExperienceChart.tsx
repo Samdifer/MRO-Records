@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery } from "convex/react";
+import { api } from "../../../../convex/_generated/api";
+import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
@@ -14,14 +16,11 @@ interface SkillsData {
 
 export function SkillsExperienceChart() {
   const [activeTab, setActiveTab] = useState("airframe");
+  const { token } = useAuth();
 
-  const { data, isLoading } = useQuery<SkillsData>({
-    queryKey: ["/api/dashboard/skills-chart"],
-    refetchOnMount: 'always',
-    staleTime: 0,
-  });
+  const data = useQuery(api.dashboard.getSkillsChart, token ? { token } : "skip");
 
-  if (isLoading) {
+  if (data === undefined) {
     return (
       <Card data-testid="card-skills-chart">
         <CardHeader>

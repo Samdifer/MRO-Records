@@ -36,15 +36,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import type { User } from "@shared/schema";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useQuery, useMutation, useAction } from "convex/react";
+import { api } from "../../../convex/_generated/api";
 import { PasswordChangeDialog } from "@/components/PasswordChangeDialog";
 
 export function AppHeader() {
-  const { user, logoutMutation } = useAuth();
+  const { user, token, logoutMutation } = useAuth();
   const [location, setLocation] = useLocation();
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
+  const [impersonating, setImpersonating] = useState(false);
 
   const getInitials = (name: string) => {
     return name
@@ -59,59 +59,37 @@ export function AppHeader() {
   const isRealAdmin = isImpersonating || user?.role === "admin";
 
   // Fetch all users for admin impersonation (only fetch if real admin)
-  const { data: allUsers = [] } = useQuery<Omit<User, 'password'>[]>({
-    queryKey: ['/api/admin/users'],
-    enabled: isRealAdmin,
-  });
+  const allUsers = useQuery(api.admin.listUsers, isRealAdmin && token ? { token } : "skip") ?? [];
 
   // Impersonation mutations
-  const impersonateMutation = useMutation({
-    mutationFn: async (userId: string) => {
-      const res = await apiRequest('POST', `/api/admin/impersonate/${userId}`, undefined);
-      return await res.json();
-    },
-    onSuccess: (impersonatedUser) => {
-      queryClient.setQueryData(['/api/user'], impersonatedUser);
-      // Invalidate all data queries to ensure clean state for impersonated user
-      queryClient.invalidateQueries({ queryKey: ['/api/forms'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/uploads'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/skills-chart'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/equipment-chart'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/experience-summary'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/employment-entries'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/airframe-experience'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/powerplant-experience'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/avionics-experience'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/processing-queue'] });
-      // Navigate to home page to avoid showing stale data
-      setLocation('/');
-    },
-  });
+  const impersonateAction = useAction(api.admin.impersonateUser);
+  const stopImpersonationAction = useAction(api.admin.stopImpersonation);
 
-  const stopImpersonationMutation = useMutation({
-    mutationFn: async () => {
-      const res = await apiRequest('POST', '/api/admin/stop-impersonation', undefined);
-      return await res.json();
+  const impersonateMutation = {
+    isPending: impersonating,
+    mutate: async (userId: string) => {
+      setImpersonating(true);
+      try {
+        await impersonateAction({ token: token!, userId });
+        setLocation('/');
+      } finally {
+        setImpersonating(false);
+      }
     },
-    onSuccess: (adminUser) => {
-      queryClient.setQueryData(['/api/user'], adminUser);
-      // Invalidate all data queries to ensure clean state when returning to admin
-      queryClient.invalidateQueries({ queryKey: ['/api/forms'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/uploads'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/skills-chart'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/equipment-chart'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/experience-summary'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/employment-entries'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/airframe-experience'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/powerplant-experience'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/avionics-experience'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/processing-queue'] });
-      // Navigate to home page to avoid showing stale data
-      setLocation('/');
+  };
+
+  const stopImpersonationMutation = {
+    isPending: impersonating,
+    mutate: async () => {
+      setImpersonating(true);
+      try {
+        await stopImpersonationAction({ token: token! });
+        setLocation('/');
+      } finally {
+        setImpersonating(false);
+      }
     },
-  });
+  };
 
   const handleImpersonation = (userId: string) => {
     if (userId === 'stop') {
@@ -262,7 +240,7 @@ export function AppHeader() {
           {isRealAdmin && user && (
             <div className="ml-4 flex items-center gap-2">
               <Select
-                value={isImpersonating ? user.id : 'none'}
+                value={isImpersonating ? (user as any)._id : 'none'}
                 onValueChange={handleImpersonation}
                 disabled={impersonateMutation.isPending || stopImpersonationMutation.isPending}
               >
@@ -286,10 +264,10 @@ export function AppHeader() {
                     .filter(u => u.role !== 'admin')
                     .sort((a, b) => a.fullName.localeCompare(b.fullName))
                     .map((u) => (
-                      <SelectItem 
-                        key={u.id} 
-                        value={u.id}
-                        data-testid={`option-impersonate-${u.id}`}
+                      <SelectItem
+                        key={u._id}
+                        value={u._id}
+                        data-testid={`option-impersonate-${u._id}`}
                       >
                         {u.fullName} ({u.email})
                       </SelectItem>

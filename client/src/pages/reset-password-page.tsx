@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
+import { useAction } from "convex/react";
+import { api } from "../../../convex/_generated/api";
 import { CheckCircle2, Eye, EyeOff, Lock } from "lucide-react";
 
 export default function ResetPasswordPage() {
@@ -16,6 +17,8 @@ export default function ResetPasswordPage() {
   const [resetSuccessful, setResetSuccessful] = useState(false);
   const [, navigate] = useLocation();
   const { toast } = useToast();
+
+  const resetPasswordAction = useAction(api.auth.resetPassword);
 
   // Extract token from URL query parameter
   const urlParams = new URLSearchParams(window.location.search);
@@ -63,8 +66,7 @@ export default function ResetPasswordPage() {
     setIsLoading(true);
 
     try {
-      const res = await apiRequest("POST", "/api/reset-password", { token, newPassword });
-      const response = await res.json() as { message: string };
+      const response = await resetPasswordAction({ token, newPassword });
 
       setResetSuccessful(true);
       toast({
@@ -74,7 +76,7 @@ export default function ResetPasswordPage() {
     } catch (error: any) {
       toast({
         title: "Error",
-        description: error.message || "Failed to reset password. The link may have expired.",
+        description: error.data?.message || error.message || "Failed to reset password. The link may have expired.",
         variant: "destructive",
       });
     } finally {

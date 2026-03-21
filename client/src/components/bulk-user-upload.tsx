@@ -11,7 +11,9 @@ import {
 } from "@/components/ui/dialog";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
+import { useAction } from "convex/react";
+import { api } from "../../../convex/_generated/api";
+import { useAuth } from "@/hooks/use-auth";
 import { Download, Upload, CheckCircle2, XCircle, AlertCircle } from "lucide-react";
 import Papa from "papaparse";
 import * as XLSX from "xlsx";
@@ -55,6 +57,8 @@ export function BulkUserUpload({ open, onOpenChange, onSuccess }: {
   onSuccess: () => void;
 }) {
   const { toast } = useToast();
+  const { token } = useAuth();
+  const createUser = useAction(api.admin.createUser);
   const [file, setFile] = useState<File | null>(null);
   const [parsedData, setParsedData] = useState<ParsedUser[]>([]);
   const [validationErrors, setValidationErrors] = useState<ValidationError[]>([]);
@@ -163,12 +167,13 @@ export function BulkUserUpload({ open, onOpenChange, onSuccess }: {
     return errors;
   };
 
+  const getUserTemplateAction = useAction(api.admin.getUserTemplate);
+
   const handleDownloadTemplate = async () => {
     try {
-      const response = await fetch("/api/admin/users/template", {
-        credentials: "include",
-      });
-      const blob = await response.blob();
+      if (!token) throw new Error("Not authenticated");
+      const csvString = await getUserTemplateAction({ token });
+      const blob = new Blob([csvString], { type: "text/csv" });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -177,7 +182,7 @@ export function BulkUserUpload({ open, onOpenChange, onSuccess }: {
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
-      
+
       toast({
         title: "Template Downloaded",
         description: "Fill in the template with your user data and upload it back.",
@@ -292,10 +297,10 @@ export function BulkUserUpload({ open, onOpenChange, onSuccess }: {
     try {
       // Transform data to match API expectations
       const users = parsedData.map((row) => ({
-        email: row.Email || row.email,
-        password: row.Password || row.password,
-        fullName: row["Full Name"] || row.fullName,
-        role: (row.Role || row.role)?.toLowerCase() || "user",
+        email: (row.Email || row.email) as string,
+        password: (row.Password || row.password) as string,
+        fullName: (row["Full Name"] || row.fullName) as string,
+        role: ((row.Role || row.role)?.toLowerCase() || "user") as string,
         roleTitle: row["Job Title"] || row.jobTitle || null,
         technicianLevel: row["Technician Level"] || row.technicianLevel || null,
         employeeNumber: row["Employee Number"] || row.employeeNumber || null,
@@ -303,26 +308,35 @@ export function BulkUserUpload({ open, onOpenChange, onSuccess }: {
         baseOfOperations: row["Base of Operations"] || row.baseOfOperations || null,
       }));
 
-      const response = await apiRequest("POST", "/api/admin/users/bulk-upload", {
-        users,
-      });
+      const successful: UploadResult["successful"] = [];
+      const failed: UploadResult["failed"] = [];
 
-      const result = await response.json() as UploadResult;
-
-      // Ensure result has the expected structure with proper defaults
-      if (!result || typeof result !== 'object') {
-        throw new Error("Invalid response from server");
+      // Create each user individually via Convex action
+      for (let i = 0; i < users.length; i++) {
+        const user = users[i];
+        try {
+          await createUser({
+            token: token!,
+            email: user.email,
+            password: user.password,
+            fullName: user.fullName,
+            role: user.role,
+            roleTitle: user.roleTitle || undefined,
+            technicianLevel: user.technicianLevel || undefined,
+            employeeNumber: user.employeeNumber || undefined,
+            dateOfHire: user.dateOfHire || undefined,
+            baseOfOperations: user.baseOfOperations || undefined,
+          });
+          successful.push({ row: i + 2, email: user.email, fullName: user.fullName });
+        } catch (err: any) {
+          failed.push({ row: i + 2, email: user.email, error: err.message || "Failed to create user" });
+        }
       }
 
-      // Normalize result to always have arrays
-      const normalizedResult: UploadResult = {
-        successful: Array.isArray(result.successful) ? result.successful : [],
-        failed: Array.isArray(result.failed) ? result.failed : [],
-      };
-
+      const normalizedResult: UploadResult = { successful, failed };
       setUploadResult(normalizedResult);
 
-      // Invalidate query to refresh user list
+      // Convex is reactive, but call onSuccess to signal completion
       onSuccess();
 
       if (normalizedResult.successful.length > 0) {
@@ -342,7 +356,6 @@ export function BulkUserUpload({ open, onOpenChange, onSuccess }: {
         });
       }
 
-      // If no users were processed at all (shouldn't happen but handle it)
       if (normalizedResult.successful.length === 0 && normalizedResult.failed.length === 0) {
         toast({
           title: "No Results",

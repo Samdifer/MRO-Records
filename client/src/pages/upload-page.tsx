@@ -8,9 +8,10 @@ import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Upload, FileText, BookOpen, AlertCircle, CheckCircle, XCircle } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "convex/react";
+import { api } from "../../../convex/_generated/api";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useAuth } from "@/hooks/use-auth";
 import { DocumentsTable } from "@/components/documents-table";
 import { useLocation } from "wouter";
 import {
@@ -34,6 +35,7 @@ import {
 import { ProcessingModal } from "@/components/ProcessingModal";
 
 export default function UploadPage() {
+  const { token } = useAuth();
   const [documentType, setDocumentType] = useState<"resume" | "training">("resume");
   const [dragActive, setDragActive] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -53,90 +55,51 @@ export default function UploadPage() {
   const { toast } = useToast();
   const [, navigate] = useLocation();
   const previousDocumentsRef = useRef<any[]>([]);
-  const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Fetch uploaded documents
-  const { data: documents = [], isLoading: documentsLoading } = useQuery<any[]>({
-    queryKey: ["/api/uploads"],
-    refetchInterval: (query) => {
-      // Poll every 2 seconds if there are processing documents
-      const hasProcessing = query.state.data?.some((doc: any) => 
-        doc.task?.status === "processing" || doc.task?.status === "queued"
-      );
-      return hasProcessing ? 2000 : false;
-    },
-  });
+  // Fetch uploaded documents via Convex (reactive -- no polling needed!)
+  const uploadsData = useQuery(api.uploads.listByUser, token ? { token } : "skip");
+  const documentsLoading = uploadsData === undefined;
+
+  // Combine resumes and training uploads into a single documents array
+  const documents = uploadsData
+    ? [
+        ...(uploadsData.resumes || []).map((r: any) => ({ ...r, documentType: "resume" })),
+        ...(uploadsData.training || []).map((t: any) => ({ ...t, documentType: "training" })),
+      ]
+    : [];
 
   // Check if user has an active work history form
-  const { data: activeForm } = useQuery<any>({
-    queryKey: ["/api/work-history/active"],
-  });
+  const activeForm = useQuery(api.forms.getActive, token ? { token } : "skip");
 
-  // Poll for processing status
+  // Reactive processing status query (replaces polling!)
+  const processingStatusData = useQuery(
+    api.uploads.getProcessingStatus,
+    token && processingDocumentId && processingDocumentType
+      ? { token, documentType: processingDocumentType, documentId: processingDocumentId }
+      : "skip"
+  );
+
+  // Watch processing status reactively
   useEffect(() => {
-    if (!processingDocumentId || !processingDocumentType) {
-      return;
+    if (!processingStatusData || !processingDocumentId) return;
+
+    setProcessingProgress(processingStatusData.processingProgress || 0);
+
+    if (processingStatusData.processingStatus === "completed") {
+      setProcessingStatus("completed");
+      setProcessingProgress(100);
+      // Redirect to forms page after 2 seconds
+      setTimeout(() => {
+        setShowProcessingModal(false);
+        setProcessingDocumentId(null);
+        setProcessingDocumentType(null);
+        navigate("/forms");
+      }, 2000);
+    } else if (processingStatusData.processingStatus === "failed") {
+      setProcessingStatus("failed");
+      setProcessingError(processingStatusData.errorMessage || "Processing failed");
     }
-
-    // Initial poll
-    const pollStatus = async () => {
-      try {
-        const response = await fetch(`/api/processing/status/${processingDocumentType}/${processingDocumentId}`, {
-          credentials: 'include',
-        });
-        
-        if (!response.ok) {
-          // Task not found or error
-          return;
-        }
-        
-        const data = await response.json();
-        setProcessingProgress(data.progress || 0);
-        
-        if (data.status === "completed") {
-          setProcessingStatus("completed");
-          setProcessingProgress(100); // Force to 100% for consistent UX
-          // Clear polling
-          if (pollingIntervalRef.current) {
-            clearInterval(pollingIntervalRef.current);
-            pollingIntervalRef.current = null;
-          }
-          // Redirect to forms page after 2 seconds
-          setTimeout(() => {
-            setShowProcessingModal(false);
-            setProcessingDocumentId(null);
-            setProcessingDocumentType(null);
-            navigate("/forms");
-            queryClient.invalidateQueries({ queryKey: ["/api/work-history/active"] });
-            queryClient.invalidateQueries({ queryKey: ["/api/uploads"] });
-          }, 2000);
-        } else if (data.status === "failed") {
-          setProcessingStatus("failed");
-          setProcessingError(data.errorMessage || "Processing failed");
-          // Clear polling
-          if (pollingIntervalRef.current) {
-            clearInterval(pollingIntervalRef.current);
-            pollingIntervalRef.current = null;
-          }
-        }
-      } catch (error) {
-        console.error("Error polling status:", error);
-      }
-    };
-
-    // Poll immediately
-    pollStatus();
-    
-    // Then poll every 2 seconds
-    pollingIntervalRef.current = setInterval(pollStatus, 2000);
-    
-    return () => {
-      if (pollingIntervalRef.current) {
-        clearInterval(pollingIntervalRef.current);
-        pollingIntervalRef.current = null;
-      }
-    };
-  }, [processingDocumentId, processingDocumentType, navigate]);
+  }, [processingStatusData, processingDocumentId, navigate]);
 
   // Watch for processing completion (only when not using processing modal)
   useEffect(() => {
@@ -144,7 +107,7 @@ export default function UploadPage() {
     if (showProcessingModal || processingDocumentId) {
       return;
     }
-    
+
     if (!documents || documents.length === 0) {
       previousDocumentsRef.current = [];
       return;
@@ -152,13 +115,14 @@ export default function UploadPage() {
 
     // Check if any document just completed processing
     documents.forEach((doc: any) => {
-      const previousDoc = previousDocumentsRef.current.find((d: any) => d.id === doc.id);
-      
+      const docId = doc._id || doc.id;
+      const previousDoc = previousDocumentsRef.current.find((d: any) => (d._id || d.id) === docId);
+
       // Check if this is a resume that just completed
       if (
         doc.documentType === "resume" &&
-        doc.task?.status === "completed" &&
-        previousDoc?.task?.status === "processing"
+        doc.processingStatus === "completed" &&
+        previousDoc?.processingStatus === "processing"
       ) {
         setShowSuccessDialog(true);
       }
@@ -173,101 +137,71 @@ export default function UploadPage() {
     const allowedExtensions = ['.pdf', '.doc', '.docx', '.rtf', '.txt'];
     const fileName = file.name.toLowerCase();
     const fileExtension = '.' + fileName.split('.').pop();
-    
+
     if (!allowedExtensions.includes(fileExtension)) {
       const isLegacyDoc = fileExtension === '.doc';
       return {
         valid: false,
         error: {
           title: "Unsupported File Type",
-          description: isLegacyDoc 
+          description: isLegacyDoc
             ? `The file "${file.name}" appears to be a legacy Word document. While .doc files are supported, please ensure it's a valid Microsoft Word 97-2003 document. If you continue to experience issues, try converting it to .docx or PDF format.`
             : `The file "${file.name}" has an unsupported file type (${fileExtension}). Please upload one of the following formats: PDF (.pdf), Word (.doc, .docx), RTF (.rtf), or plain text (.txt).`
         }
       };
     }
-    
+
     return { valid: true };
   };
 
-  const uploadMutation = useMutation({
-    mutationFn: async (file: File) => {
-      setUploading(true);
-      setUploadProgress(0);
-      setUploadStatus("uploading");
+  // Convex upload mutations
+  const generateUploadUrl = useMutation(api.uploads.generateUploadUrl);
+  const completeResumeUpload = useMutation(api.uploads.completeResumeUpload);
+  const completeTrainingUpload = useMutation(api.uploads.completeTrainingUpload);
 
-      try {
-        // Step 1: Get presigned URL
-        setUploadProgress(10);
-        const response = await apiRequest("POST", "/api/upload/presigned-url", {
-          filename: file.name,
-          contentType: file.type,
-        });
-        const { url, objectPath } = await response.json();
+  const handleUpload = async (file: File) => {
+    if (!token) return;
 
-        // Step 2: Upload to object storage
-        setUploadProgress(30);
-        const uploadResponse = await fetch(url, {
-          method: "PUT",
-          headers: { "Content-Type": file.type },
-          body: file,
-        });
+    setUploading(true);
+    setUploadProgress(0);
+    setUploadStatus("uploading");
 
-        if (!uploadResponse.ok) {
-          throw new Error("Failed to upload file to storage");
-        }
+    try {
+      // Step 1: Get Convex upload URL
+      setUploadProgress(10);
+      const uploadUrl = await generateUploadUrl({ token });
 
-        setUploadProgress(70);
+      // Step 2: Upload file to Convex storage
+      setUploadProgress(30);
+      const uploadResponse = await fetch(uploadUrl, {
+        method: "POST",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
 
-        // Step 3: Complete upload and create processing task
-        const completeResponse = await apiRequest("POST", "/api/upload/complete", {
-          objectPath,
-          filename: file.name,
-          fileSize: file.size,
-          mimeType: file.type,
-          documentType,
-        });
-        const result = await completeResponse.json();
-
-        setUploadProgress(100);
-        setUploadStatus("success");
-        return result;
-      } catch (error: any) {
-        setUploadStatus("error");
-        
-        // Check if this is a file type mismatch error
-        if (error.message && error.message.includes('File type mismatch')) {
-          // Extract the detailed message from the error
-          try {
-            const errorData = JSON.parse(error.message.split('400: ')[1] || '{}');
-            if (errorData.message) {
-              setErrorMessage({
-                title: "File Type Mismatch",
-                description: errorData.message
-              });
-              setShowErrorDialog(true);
-            }
-          } catch (parseError) {
-            // Fallback if parsing fails
-            setErrorMessage({
-              title: "File Type Mismatch",
-              description: "The uploaded file's actual content doesn't match its file extension. Please ensure the file has the correct extension or re-save it in the proper format."
-            });
-            setShowErrorDialog(true);
-          }
-        }
-        
-        throw error;
-      } finally {
-        setUploading(false);
+      if (!uploadResponse.ok) {
+        throw new Error("Failed to upload file to storage");
       }
-    },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/uploads"] });
-      
+
+      const { storageId } = await uploadResponse.json();
+      setUploadProgress(70);
+
+      // Step 3: Complete upload and create processing task
+      const completeFn = documentType === "resume" ? completeResumeUpload : completeTrainingUpload;
+      const result = await completeFn({
+        token,
+        storageId,
+        filename: file.name,
+        fileSize: file.size,
+        mimeType: file.type,
+      });
+
+      setUploadProgress(100);
+      setUploadStatus("success");
+
       // For resume uploads, show processing modal
-      if (documentType === "resume" && data.id) {
-        setProcessingDocumentId(data.id);
+      if (documentType === "resume" && result && result._id) {
+        setProcessingDocumentId(result._id);
         setProcessingDocumentType("resume");
         setProcessingProgress(10);
         setProcessingStatus("processing");
@@ -280,27 +214,48 @@ export default function UploadPage() {
           description: `Your ${documentType === "training" ? "training document" : "document"} has been queued for processing.`,
         });
       }
-      
+
       setTimeout(() => {
         setUploadStatus("idle");
         setUploadProgress(0);
       }, 3000);
-    },
-    onError: (error: any) => {
-      // Only show toast if we didn't already show the error dialog
-      if (!error.message || !error.message.includes('File type mismatch')) {
+    } catch (error: any) {
+      setUploadStatus("error");
+
+      // Check if this is a file type mismatch error
+      if (error.message && error.message.includes('File type mismatch')) {
+        try {
+          const errorData = JSON.parse(error.message.split('400: ')[1] || '{}');
+          if (errorData.message) {
+            setErrorMessage({
+              title: "File Type Mismatch",
+              description: errorData.message
+            });
+            setShowErrorDialog(true);
+          }
+        } catch (parseError) {
+          setErrorMessage({
+            title: "File Type Mismatch",
+            description: "The uploaded file's actual content doesn't match its file extension. Please ensure the file has the correct extension or re-save it in the proper format."
+          });
+          setShowErrorDialog(true);
+        }
+      } else {
         toast({
           title: "Upload failed",
           description: error.message || "Failed to upload document",
           variant: "destructive",
         });
       }
+
       setTimeout(() => {
         setUploadStatus("idle");
         setUploadProgress(0);
       }, 3000);
-    },
-  });
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const handleDrag = (e: React.DragEvent) => {
     e.preventDefault();
@@ -316,10 +271,10 @@ export default function UploadPage() {
     e.preventDefault();
     e.stopPropagation();
     setDragActive(false);
-    
+
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       const file = e.dataTransfer.files[0];
-      
+
       // Validate file type first
       const validation = validateFileType(file);
       if (!validation.valid && validation.error) {
@@ -327,7 +282,7 @@ export default function UploadPage() {
         setShowErrorDialog(true);
         return;
       }
-      
+
       if (file.size > 10 * 1024 * 1024) {
         setErrorMessage({
           title: "File Too Large",
@@ -336,13 +291,13 @@ export default function UploadPage() {
         setShowErrorDialog(true);
         return;
       }
-      
+
       // For resume uploads, show confirmation if there's an active form
       if (documentType === "resume" && activeForm) {
         setPendingFile(file);
         setShowConfirmDialog(true);
       } else {
-        uploadMutation.mutate(file);
+        handleUpload(file);
       }
     }
   };
@@ -350,7 +305,7 @@ export default function UploadPage() {
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
-      
+
       // Validate file type first
       const validation = validateFileType(file);
       if (!validation.valid && validation.error) {
@@ -359,7 +314,7 @@ export default function UploadPage() {
         e.target.value = '';
         return;
       }
-      
+
       if (file.size > 10 * 1024 * 1024) {
         setErrorMessage({
           title: "File Too Large",
@@ -369,13 +324,13 @@ export default function UploadPage() {
         e.target.value = '';
         return;
       }
-      
+
       // For resume uploads, show confirmation if there's an active form
       if (documentType === "resume" && activeForm) {
         setPendingFile(file);
         setShowConfirmDialog(true);
       } else {
-        uploadMutation.mutate(file);
+        handleUpload(file);
       }
     }
     // Reset file input
@@ -384,7 +339,7 @@ export default function UploadPage() {
 
   const handleConfirmUpload = () => {
     if (pendingFile) {
-      uploadMutation.mutate(pendingFile);
+      handleUpload(pendingFile);
       setPendingFile(null);
     }
     setShowConfirmDialog(false);
@@ -405,7 +360,7 @@ export default function UploadPage() {
   return (
     <div className="min-h-screen bg-background">
       <AppHeader />
-      
+
       <main className="py-8 px-4 md:px-6 lg:px-8">
         <div className="max-w-4xl mx-auto space-y-6">
           <div>
@@ -460,8 +415,8 @@ export default function UploadPage() {
                     className="flex flex-col items-center justify-between rounded-lg border-2 border-muted bg-card p-6 hover-elevate active-elevate-2 cursor-pointer peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/5 transition-all"
                     data-testid="radio-training"
                   >
-                    <Badge 
-                      variant="secondary" 
+                    <Badge
+                      variant="secondary"
                       className="mb-3 text-sm px-4 py-1"
                       data-testid="badge-under-construction"
                     >
@@ -534,7 +489,7 @@ export default function UploadPage() {
                 <Alert>
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription className="text-sm">
-                    <strong>File Naming Tip:</strong> Ensure your file has the correct extension. 
+                    <strong>File Naming Tip:</strong> Ensure your file has the correct extension.
                     Our system validates actual file content to prevent processing errors from misnamed files.
                   </AlertDescription>
                 </Alert>
@@ -585,9 +540,9 @@ export default function UploadPage() {
                       Supports PDF, Word (DOC/DOCX), RTF, and TXT files (max 10MB)
                     </p>
                   </div>
-                  <Button 
-                    type="button" 
-                    disabled={uploading} 
+                  <Button
+                    type="button"
+                    disabled={uploading}
                     onClick={handleBrowseClick}
                     data-testid="button-browse-files"
                   >
@@ -655,10 +610,10 @@ export default function UploadPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <DocumentsTable 
+              <DocumentsTable
                 documents={documents}
-                onDocumentDeleted={() => queryClient.invalidateQueries({ queryKey: ["/api/uploads"] })}
-                onProcessingStarted={() => queryClient.invalidateQueries({ queryKey: ["/api/uploads"] })}
+                onDocumentDeleted={() => {/* Convex queries auto-update */}}
+                onProcessingStarted={() => {/* Convex queries auto-update */}}
               />
             </CardContent>
           </Card>
@@ -693,15 +648,15 @@ export default function UploadPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Overwrite Existing Work History?</AlertDialogTitle>
             <AlertDialogDescription>
-              Processing this document will replace your current work history form and all associated data 
+              Processing this document will replace your current work history form and all associated data
               (employment entries, aircraft experience, etc.). This action cannot be undone.
             </AlertDialogDescription>
             {activeForm && (
               <div className="mt-3 p-3 bg-muted rounded-md">
                 <p className="text-sm font-medium">Current active form:</p>
                 <p className="text-sm text-muted-foreground mt-1">
-                  {activeForm.firstName} {activeForm.lastName}
-                  {activeForm.dateOfHire && ` • Hired: ${new Date(activeForm.dateOfHire).toLocaleDateString()}`}
+                  {(activeForm as any).firstName} {(activeForm as any).lastName}
+                  {(activeForm as any).dateOfHire && ` • Hired: ${new Date((activeForm as any).dateOfHire).toLocaleDateString()}`}
                 </p>
               </div>
             )}
@@ -717,7 +672,6 @@ export default function UploadPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Processing Complete Dialog */}
       {/* Processing Modal - Material Design */}
       <ProcessingModal
         isOpen={showProcessingModal}
@@ -745,7 +699,7 @@ export default function UploadPage() {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="sm:justify-center">
-            <Button 
+            <Button
               onClick={() => {
                 setShowSuccessDialog(false);
                 navigate("/forms");
@@ -773,7 +727,7 @@ export default function UploadPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="sm:justify-center">
-            <AlertDialogAction 
+            <AlertDialogAction
               onClick={() => setShowErrorDialog(false)}
               data-testid="button-close-error"
             >

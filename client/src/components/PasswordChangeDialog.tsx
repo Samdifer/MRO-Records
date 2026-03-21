@@ -2,7 +2,9 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useMutation } from "@tanstack/react-query";
+import { useAction } from "convex/react";
+import { api } from "../../../convex/_generated/api";
+import { useAuth } from "@/hooks/use-auth";
 import {
   Dialog,
   DialogContent,
@@ -22,7 +24,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
 import { Loader2 } from "lucide-react";
 
 const passwordChangeSchema = z.object({
@@ -43,7 +44,10 @@ interface PasswordChangeDialogProps {
 
 export function PasswordChangeDialog({ open, onOpenChange }: PasswordChangeDialogProps) {
   const { toast } = useToast();
-  
+  const { token } = useAuth();
+  const [isPending, setIsPending] = useState(false);
+  const changePassword = useAction(api.auth.changePassword);
+
   const form = useForm<PasswordChangeFormData>({
     resolver: zodResolver(passwordChangeSchema),
     defaultValues: {
@@ -53,30 +57,33 @@ export function PasswordChangeDialog({ open, onOpenChange }: PasswordChangeDialo
     },
   });
 
-  const changePasswordMutation = useMutation({
-    mutationFn: async (data: PasswordChangeFormData) => {
-      const res = await apiRequest('POST', '/api/change-password', {
-        currentPassword: data.currentPassword,
-        newPassword: data.newPassword,
-      });
-      return await res.json();
+  const changePasswordMutation = {
+    isPending,
+    mutate: async (data: PasswordChangeFormData) => {
+      setIsPending(true);
+      try {
+        await changePassword({
+          token: token!,
+          currentPassword: data.currentPassword,
+          newPassword: data.newPassword,
+        });
+        toast({
+          title: "Password changed",
+          description: "Your password has been updated successfully.",
+        });
+        form.reset();
+        onOpenChange(false);
+      } catch (error: any) {
+        toast({
+          title: "Error",
+          description: error.message,
+          variant: "destructive",
+        });
+      } finally {
+        setIsPending(false);
+      }
     },
-    onSuccess: () => {
-      toast({
-        title: "Password changed",
-        description: "Your password has been updated successfully.",
-      });
-      form.reset();
-      onOpenChange(false);
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
-    },
-  });
+  };
 
   const onSubmit = (data: PasswordChangeFormData) => {
     changePasswordMutation.mutate(data);
