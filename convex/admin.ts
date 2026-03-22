@@ -160,7 +160,7 @@ export const getAiPrompts = action({
 export const updateAiPrompt = action({
   args: {
     token: v.string(),
-    promptType: v.union(v.literal("resume"), v.literal("training")),
+    promptType: v.union(v.literal("resume"), v.literal("training"), v.literal("company_research"), v.literal("company_enrichment")),
     promptContent: v.string(),
   },
   handler: async (ctx, { token, promptType, promptContent }) => {
