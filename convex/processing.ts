@@ -77,6 +77,142 @@ export const processResume = internalAction({
 
         await ctx.runMutation(internal.uploads.updateResumeStatus, {
           uploadId,
+          processingStatus: "processing",
+          processingProgress: 60,
+        });
+
+        // ===== Company Research Phase =====
+        try {
+          const employmentHistory = extractionResult.employmentHistory;
+          if (employmentHistory && Array.isArray(employmentHistory) && employmentHistory.length > 0) {
+            const companies = employmentHistory.map((emp: any) => ({
+              company: emp.company || "",
+              jobTitle: emp.position || "",
+            })).filter((c: any) => c.company);
+
+            if (companies.length > 0) {
+              // Step 2: Research via Claude
+              await ctx.runMutation(internal.uploads.updateResumeStatus, {
+                uploadId,
+                processingStatus: "processing",
+                processingProgress: 65,
+              });
+
+              const researchPrompt = await ctx.runQuery(
+                internal.processingQueries.getAiPrompt,
+                { promptType: "company_research" }
+              );
+
+              const claudeResults = await researchCompanyAircraft(
+                companies,
+                researchPrompt?.promptContent
+              );
+
+              await ctx.runMutation(internal.uploads.updateResumeStatus, {
+                uploadId,
+                processingStatus: "processing",
+                processingProgress: 75,
+              });
+
+              // Step 3: Firecrawl enrichment for low-confidence companies
+              const enrichmentPrompt = await ctx.runQuery(
+                internal.processingQueries.getAiPrompt,
+                { promptType: "company_enrichment" }
+              );
+
+              const lowConfidence = claudeResults.filter(
+                (r) => r.confidence === "low" || r.aircraft.length === 0
+              );
+              const enrichedResults: CompanyResearchResult[] = [];
+              let firecrawlCount = 0;
+              const researchStartTime = Date.now();
+              const MAX_RESEARCH_MS = 8 * 60 * 1000; // 8 minutes — bail before 10min Convex timeout
+
+              for (const company of lowConfidence) {
+                if (firecrawlCount >= 5) break; // Max 5 Firecrawl searches
+                if (Date.now() - researchStartTime > MAX_RESEARCH_MS) {
+                  console.warn("Company research approaching timeout, skipping remaining Firecrawl calls");
+                  break;
+                }
+                const originalCompany = companies.find(
+                  (c: any) => c.company.toLowerCase() === company.companyName.toLowerCase()
+                );
+                const enriched = await enrichWithFirecrawl(
+                  company.companyName,
+                  originalCompany?.jobTitle || "",
+                  enrichmentPrompt?.promptContent
+                );
+                if (enriched) {
+                  enrichedResults.push(enriched);
+                }
+                firecrawlCount++;
+              }
+
+              await ctx.runMutation(internal.uploads.updateResumeStatus, {
+                uploadId,
+                processingStatus: "processing",
+                processingProgress: 80,
+              });
+
+              // Step 4: Build research results for storage
+              const allResearchResults = [];
+
+              // Add Claude results (for companies NOT enriched by Firecrawl)
+              const enrichedCompanyNames = new Set(
+                enrichedResults.map((r) => r.companyName.toLowerCase())
+              );
+              for (const r of claudeResults) {
+                if (!enrichedCompanyNames.has(r.companyName.toLowerCase())) {
+                  allResearchResults.push({
+                    companyName: r.companyName,
+                    researchSource: "claude" as const,
+                    rawResponse: JSON.stringify(r),
+                    aircraft: r.aircraft.map((a) => ({
+                      make: a.make,
+                      model: a.model,
+                      category: a.category,
+                      confidence: r.confidence,
+                    })),
+                  });
+                }
+              }
+
+              // Add Firecrawl-enriched results
+              for (const r of enrichedResults) {
+                allResearchResults.push({
+                  companyName: r.companyName,
+                  researchSource: "firecrawl" as const,
+                  rawResponse: JSON.stringify(r),
+                  aircraft: r.aircraft.map((a) => ({
+                    make: a.make,
+                    model: a.model,
+                    category: a.category,
+                    confidence: r.confidence,
+                  })),
+                });
+              }
+
+              if (allResearchResults.length > 0) {
+                await ctx.runMutation(
+                  internal.processingMutations.createSuggestedExperience,
+                  { formId, researchResults: allResearchResults }
+                );
+              }
+            }
+          }
+        } catch (researchError: any) {
+          // Research failure is non-fatal — log and continue
+          console.error("Company research failed (non-fatal):", researchError);
+        }
+
+        await ctx.runMutation(internal.uploads.updateResumeStatus, {
+          uploadId,
+          processingStatus: "processing",
+          processingProgress: 90,
+        });
+
+        await ctx.runMutation(internal.uploads.updateResumeStatus, {
+          uploadId,
           processingStatus: "completed",
           processingProgress: 100,
           matchStatus: "exact",
