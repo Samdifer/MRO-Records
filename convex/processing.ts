@@ -3,10 +3,10 @@
 import { v } from "convex/values";
 import { internalAction } from "./_generated/server";
 import { internal } from "./_generated/api";
-import OpenAI from "openai";
+import Anthropic from "@anthropic-ai/sdk";
 
-function getOpenAI() {
-  return new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+function getAnthropic() {
+  return new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 }
 
 // ===== Resume Processing =====
@@ -52,7 +52,7 @@ export const processResume = internalAction({
         { promptType: "resume" }
       );
 
-      // Call OpenAI for extraction
+      // Call Claude for extraction
       const extractionResult = await extractResumeData(
         extractedText,
         aiPrompt?.promptContent
@@ -74,6 +74,81 @@ export const processResume = internalAction({
             uploadId,
           }
         );
+
+        await ctx.runMutation(internal.uploads.updateResumeStatus, {
+          uploadId,
+          processingStatus: "processing",
+          processingProgress: 60,
+        });
+
+        // ===== Company Research Phase =====
+        try {
+          const employmentHistory = extractionResult.employmentHistory;
+          if (employmentHistory && Array.isArray(employmentHistory) && employmentHistory.length > 0) {
+            const companies = employmentHistory.map((emp: any) => ({
+              company: emp.company || "",
+              jobTitle: emp.position || "",
+            })).filter((c: any) => c.company);
+
+            if (companies.length > 0) {
+              // Step 2: Research via Claude
+              await ctx.runMutation(internal.uploads.updateResumeStatus, {
+                uploadId,
+                processingStatus: "processing",
+                processingProgress: 65,
+              });
+
+              const researchPrompt = await ctx.runQuery(
+                internal.processingQueries.getAiPrompt,
+                { promptType: "company_research" }
+              );
+
+              const claudeResults = await researchCompanyAircraft(
+                companies,
+                researchPrompt?.promptContent
+              );
+
+              await ctx.runMutation(internal.uploads.updateResumeStatus, {
+                uploadId,
+                processingStatus: "processing",
+                processingProgress: 80,
+              });
+
+              // Build research results for storage (Claude only — Firecrawl disabled for now)
+              const allResearchResults = [];
+
+              for (const r of claudeResults) {
+                allResearchResults.push({
+                  companyName: r.companyName,
+                  researchSource: "claude" as const,
+                  rawResponse: JSON.stringify(r),
+                  aircraft: r.aircraft.map((a) => ({
+                    make: a.make,
+                    model: a.model,
+                    category: a.category,
+                    confidence: r.confidence,
+                  })),
+                });
+              }
+
+              if (allResearchResults.length > 0) {
+                await ctx.runMutation(
+                  internal.processingMutations.createSuggestedExperience,
+                  { formId, researchResults: allResearchResults }
+                );
+              }
+            }
+          }
+        } catch (researchError: any) {
+          // Research failure is non-fatal — log and continue
+          console.error("Company research failed (non-fatal):", researchError);
+        }
+
+        await ctx.runMutation(internal.uploads.updateResumeStatus, {
+          uploadId,
+          processingStatus: "processing",
+          processingProgress: 90,
+        });
 
         await ctx.runMutation(internal.uploads.updateResumeStatus, {
           uploadId,
@@ -152,7 +227,7 @@ export const processTraining = internalAction({
         { promptType: "training" }
       );
 
-      // Call OpenAI for mapping
+      // Call Claude for mapping
       const mappings = await mapTrainingDocument(
         extractedText,
         checklistStructure,
@@ -239,30 +314,180 @@ async function extractTextFromDocument(
   throw new Error(`Unsupported file type: ${mimeType}`);
 }
 
-// ===== OpenAI Integration =====
+// ===== Claude AI Integration =====
 
 async function extractResumeData(
   text: string,
   customPrompt?: string
 ): Promise<any> {
-  const defaultPrompt = `Extract structured employment and aircraft experience data from this aviation maintenance resume. Return JSON with: personalInfo (fullName, email, phone, address), employmentHistory (array of: company, position, startDate YYYY-MM-DD, endDate, responsibilities, operationCategory, workAddress, isFullTime), aircraftExperience (array of: type airframe|powerplant|avionics, make, model, series, yearsExperience, monthsExperience, employmentReferences, capabilities), certifications, education, skills.`;
+  const defaultPrompt = `Extract structured employment and aircraft experience data from this aviation maintenance resume. Return JSON with: personalInfo (fullName, email, phone, address), employmentHistory (array of: company, position, startDate YYYY-MM-DD, endDate, responsibilities, operationCategory, workAddress, isFullTime), aircraftExperience (array of: type airframe|powerplant|avionics, make, model, series, yearsExperience, monthsExperience, employmentReferences, capabilities), certifications, education, skills. Respond with ONLY valid JSON, no other text.`;
 
   const prompt = customPrompt || defaultPrompt;
 
-  const response = await getOpenAI().chat.completions.create({
-    model: "gpt-4-turbo",
+  const response = await getAnthropic().messages.create({
+    model: "claude-sonnet-4-20250514",
+    max_tokens: 4096,
+    system: prompt,
     messages: [
-      { role: "system", content: prompt },
       { role: "user", content: text },
+      { role: "assistant", content: "{" },
     ],
-    response_format: { type: "json_object" },
     temperature: 0.1,
   });
 
-  const content = response.choices[0]?.message?.content;
-  if (!content) throw new Error("No response from OpenAI");
+  const content = response.content[0];
+  if (content.type !== "text") throw new Error("No text response from Claude");
 
-  return JSON.parse(content);
+  // Prepend the "{" we used as prefill
+  const jsonStr = "{" + content.text;
+  return JSON.parse(jsonStr);
+}
+
+// ===== Company Research =====
+
+interface CompanyResearchResult {
+  companyName: string;
+  confidence: "high" | "medium" | "low";
+  aircraft: Array<{
+    make: string;
+    model: string;
+    category: "airframe" | "powerplant" | "avionics";
+    reasoning: string;
+  }>;
+}
+
+async function researchCompanyAircraft(
+  companies: Array<{ company: string; jobTitle: string }>,
+  customPrompt?: string
+): Promise<CompanyResearchResult[]> {
+  const defaultPrompt = `You are an aviation industry expert. Given the following employment history from an aircraft maintenance technician's resume, identify the aircraft (make and model) each company is known to work on.
+
+For each company, consider:
+- The company's known fleet, MRO capabilities, and service offerings
+- The employee's job title to determine if their experience is airframe, powerplant, or avionics focused
+
+Return JSON: {
+  "companies": [{
+    "companyName": "string",
+    "confidence": "high" | "medium" | "low",
+    "aircraft": [{
+      "make": "string",
+      "model": "string",
+      "category": "airframe" | "powerplant" | "avionics",
+      "reasoning": "brief explanation"
+    }]
+  }]
+}
+
+Employment history:`;
+
+  const prompt = customPrompt || defaultPrompt;
+  const companiesText = companies
+    .map((c) => `- ${c.company} (Role: ${c.jobTitle})`)
+    .join("\n");
+
+  const response = await getAnthropic().messages.create({
+    model: "claude-sonnet-4-20250514",
+    max_tokens: 4096,
+    system: prompt,
+    messages: [
+      { role: "user", content: companiesText },
+      { role: "assistant", content: "{" },
+    ],
+    temperature: 0.1,
+  });
+
+  const content = response.content[0];
+  if (content.type !== "text") throw new Error("No text response from Claude");
+
+  const jsonStr = "{" + content.text;
+  const result = JSON.parse(jsonStr);
+  return result.companies || [];
+}
+
+async function enrichWithFirecrawl(
+  company: string,
+  jobTitle: string,
+  customPrompt?: string
+): Promise<CompanyResearchResult | null> {
+  const apiKey = process.env.FIRECRAWL_API_KEY;
+  if (!apiKey) {
+    console.warn("FIRECRAWL_API_KEY not set, skipping web enrichment");
+    return null;
+  }
+
+  try {
+    const searchResponse = await fetch("https://api.firecrawl.dev/v1/search", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        query: `${company} aviation MRO aircraft fleet maintenance capabilities`,
+        limit: 3,
+      }),
+    });
+
+    if (!searchResponse.ok) {
+      console.error(`Firecrawl search failed: ${searchResponse.status}`);
+      return null;
+    }
+
+    const searchData = await searchResponse.json();
+    const markdownResults = (searchData.data || [])
+      .map((r: any) => r.markdown || r.content || "")
+      .filter(Boolean)
+      .join("\n\n---\n\n");
+
+    if (!markdownResults) return null;
+
+    const defaultEnrichPrompt = `Given the following web research about an aviation company, extract the aircraft (make and model) this company is known to maintain, repair, or overhaul. Categorize each as airframe, powerplant, or avionics.
+
+The employee's job title was: ${jobTitle}
+
+Return JSON: {
+  "companyName": "string",
+  "confidence": "high" | "medium" | "low",
+  "aircraft": [{
+    "make": "string",
+    "model": "string",
+    "category": "airframe" | "powerplant" | "avionics",
+    "reasoning": "brief explanation"
+  }]
+}
+
+Web research results:`;
+
+    const prompt = customPrompt
+      ? customPrompt.replace("{jobTitle}", jobTitle)
+      : defaultEnrichPrompt;
+
+    const response = await getAnthropic().messages.create({
+      model: "claude-sonnet-4-20250514",
+      max_tokens: 4096,
+      system: prompt,
+      messages: [
+        { role: "user", content: markdownResults },
+        { role: "assistant", content: "{" },
+      ],
+      temperature: 0.1,
+    });
+
+    const content = response.content[0];
+    if (content.type !== "text") return null;
+
+    const jsonStr = "{" + content.text;
+    const result = JSON.parse(jsonStr);
+    return {
+      companyName: result.companyName || company,
+      confidence: result.confidence || "medium",
+      aircraft: result.aircraft || [],
+    };
+  } catch (error) {
+    console.error(`Firecrawl enrichment failed for ${company}:`, error);
+    return null;
+  }
 }
 
 async function mapTrainingDocument(
@@ -270,28 +495,30 @@ async function mapTrainingDocument(
   checklistStructure: any[],
   customPrompt?: string
 ): Promise<Array<{ tabId: string; sectionId: string; itemIds: string[] }>> {
-  const defaultPrompt = `Given this training document and checklist structure, identify which checklist items are covered by the training. Return a JSON array of objects with tabId, sectionId, and itemIds fields.`;
+  const defaultPrompt = `Given this training document and checklist structure, identify which checklist items are covered by the training. Return a JSON object with a "mappings" key containing an array of objects with tabId, sectionId, and itemIds fields. Respond with ONLY valid JSON, no other text.`;
 
   const prompt = customPrompt || defaultPrompt;
 
   const structureStr = JSON.stringify(checklistStructure);
 
-  const response = await getOpenAI().chat.completions.create({
-    model: "gpt-4-turbo",
+  const response = await getAnthropic().messages.create({
+    model: "claude-sonnet-4-20250514",
+    max_tokens: 4096,
+    system: prompt,
     messages: [
-      { role: "system", content: prompt },
       {
         role: "user",
         content: `TRAINING DOCUMENT:\n${text}\n\nCHECKLIST STRUCTURE:\n${structureStr}`,
       },
+      { role: "assistant", content: "{" },
     ],
-    response_format: { type: "json_object" },
     temperature: 0.1,
   });
 
-  const content = response.choices[0]?.message?.content;
-  if (!content) throw new Error("No response from OpenAI");
+  const content = response.content[0];
+  if (content.type !== "text") throw new Error("No text response from Claude");
 
-  const result = JSON.parse(content);
+  const jsonStr = "{" + content.text;
+  const result = JSON.parse(jsonStr);
   return result.mappings || result.items || [];
 }

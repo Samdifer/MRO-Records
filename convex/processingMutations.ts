@@ -183,6 +183,135 @@ export const autoCompleteChecklistItems = internalMutation({
   },
 });
 
+export const createSuggestedExperience = internalMutation({
+  args: {
+    formId: v.id("workHistoryForms"),
+    researchResults: v.array(v.object({
+      companyName: v.string(),
+      researchSource: v.union(v.literal("claude"), v.literal("firecrawl")),
+      rawResponse: v.optional(v.string()),
+      aircraft: v.array(v.object({
+        make: v.string(),
+        model: v.string(),
+        category: v.union(v.literal("airframe"), v.literal("powerplant"), v.literal("avionics")),
+        confidence: v.union(v.literal("high"), v.literal("medium"), v.literal("low")),
+      })),
+    })),
+  },
+  handler: async (ctx, { formId, researchResults }) => {
+    const now = Date.now();
+
+    // Get existing experience entries for deduplication
+    const existingAirframe = await ctx.db
+      .query("airframeExperience")
+      .withIndex("by_formId", (q) => q.eq("formId", formId))
+      .collect();
+    const existingPowerplant = await ctx.db
+      .query("powerplantExperience")
+      .withIndex("by_formId", (q) => q.eq("formId", formId))
+      .collect();
+    const existingAvionics = await ctx.db
+      .query("avionicsExperience")
+      .withIndex("by_formId", (q) => q.eq("formId", formId))
+      .collect();
+
+    // Build dedup sets (lowercase make+model)
+    const existingSet = new Set<string>();
+    for (const e of existingAirframe) {
+      existingSet.add(`airframe:${(e.aircraftMake || "").toLowerCase().trim()}:${(e.aircraftModel || "").toLowerCase().trim()}`);
+    }
+    for (const e of existingPowerplant) {
+      existingSet.add(`powerplant:${(e.powerplantMake || "").toLowerCase().trim()}:${(e.powerplantModel || "").toLowerCase().trim()}`);
+    }
+    for (const e of existingAvionics) {
+      existingSet.add(`avionics:${(e.avionicsMake || "").toLowerCase().trim()}:${(e.avionicsModel || "").toLowerCase().trim()}`);
+    }
+
+    // Track current max entry numbers
+    let airframeMax = existingAirframe.reduce((max, e) => Math.max(max, e.entryNumber), 0);
+    let powerplantMax = existingPowerplant.reduce((max, e) => Math.max(max, e.entryNumber), 0);
+    let avionicsMax = existingAvionics.reduce((max, e) => Math.max(max, e.entryNumber), 0);
+
+    for (const result of researchResults) {
+      // Store company research audit record
+      await ctx.db.insert("companyResearch", {
+        formId,
+        companyName: result.companyName,
+        researchSource: result.researchSource,
+        rawResponse: result.rawResponse,
+        aircraftFound: result.aircraft,
+        researchedAt: now,
+        updatedAt: now,
+      });
+
+      // Create suggested experience entries
+      for (const aircraft of result.aircraft) {
+        const dedupKey = `${aircraft.category}:${aircraft.make.toLowerCase().trim()}:${aircraft.model.toLowerCase().trim()}`;
+        if (existingSet.has(dedupKey)) continue;
+        existingSet.add(dedupKey); // prevent duplicates across companies
+
+        if (aircraft.category === "airframe") {
+          airframeMax++;
+          await ctx.db.insert("airframeExperience", {
+            formId,
+            entryNumber: airframeMax,
+            aircraftMake: aircraft.make,
+            aircraftModel: aircraft.model,
+            aircraftSeries: "",
+            yearsExperience: 0,
+            monthsExperience: 0,
+            sheetMetalRepair: false,
+            engineRuns: false,
+            taxi: false,
+            hasFactoryTraining: false,
+            isSuggested: true,
+            suggestionStatus: "pending",
+            suggestedFromCompany: result.companyName,
+            updatedAt: now,
+          });
+        } else if (aircraft.category === "powerplant") {
+          powerplantMax++;
+          await ctx.db.insert("powerplantExperience", {
+            formId,
+            entryNumber: powerplantMax,
+            powerplantMake: aircraft.make,
+            powerplantModel: aircraft.model,
+            powerplantSeries: "",
+            yearsExperience: 0,
+            monthsExperience: 0,
+            hotSectionInspection: false,
+            hasFactoryTraining: false,
+            isSuggested: true,
+            suggestionStatus: "pending",
+            suggestedFromCompany: result.companyName,
+            updatedAt: now,
+          });
+        } else if (aircraft.category === "avionics") {
+          avionicsMax++;
+          await ctx.db.insert("avionicsExperience", {
+            formId,
+            entryNumber: avionicsMax,
+            avionicsMake: aircraft.make,
+            avionicsModel: aircraft.model,
+            avionicsSeries: "",
+            yearsExperience: 0,
+            monthsExperience: 0,
+            far91Checks: false,
+            rvsm: false,
+            installer: false,
+            lineMaintenance: false,
+            hasFactoryTraining: false,
+            isSuggested: true,
+            suggestionStatus: "pending",
+            suggestedFromCompany: result.companyName,
+            updatedAt: now,
+          });
+        }
+      }
+    }
+  },
+});
+
 // ===== Helpers =====
 
 function normalizeDateForStorage(date: string | undefined): string | undefined {

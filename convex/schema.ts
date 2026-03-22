@@ -39,7 +39,7 @@ export const operationCategory = v.union(
   v.literal("other")
 );
 
-export const promptType = v.union(v.literal("resume"), v.literal("training"));
+export const promptType = v.union(v.literal("resume"), v.literal("training"), v.literal("company_research"), v.literal("company_enrichment"));
 
 export const checklistType = v.union(
   v.literal("maintenance_pp"),
@@ -166,6 +166,13 @@ export default defineSchema({
     manualYears: v.optional(v.number()),
     manualMonths: v.optional(v.number()),
     calculatedDurationMonths: v.optional(v.number()),
+    isSuggested: v.optional(v.boolean()),
+    suggestedFromCompany: v.optional(v.string()),
+    suggestionStatus: v.optional(v.union(
+      v.literal("pending"),
+      v.literal("accepted"),
+      v.literal("dismissed")
+    )),
     updatedAt: v.number(),
   })
     .index("by_formId", ["formId"]),
@@ -187,6 +194,13 @@ export default defineSchema({
     manualYears: v.optional(v.number()),
     manualMonths: v.optional(v.number()),
     calculatedDurationMonths: v.optional(v.number()),
+    isSuggested: v.optional(v.boolean()),
+    suggestedFromCompany: v.optional(v.string()),
+    suggestionStatus: v.optional(v.union(
+      v.literal("pending"),
+      v.literal("accepted"),
+      v.literal("dismissed")
+    )),
     updatedAt: v.number(),
   })
     .index("by_formId", ["formId"]),
@@ -211,6 +225,13 @@ export default defineSchema({
     manualYears: v.optional(v.number()),
     manualMonths: v.optional(v.number()),
     calculatedDurationMonths: v.optional(v.number()),
+    isSuggested: v.optional(v.boolean()),
+    suggestedFromCompany: v.optional(v.string()),
+    suggestionStatus: v.optional(v.union(
+      v.literal("pending"),
+      v.literal("accepted"),
+      v.literal("dismissed")
+    )),
     updatedAt: v.number(),
   })
     .index("by_formId", ["formId"]),
@@ -304,4 +325,30 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_promptType", ["promptType"]),
+
+  // Company research results (audit trail)
+  companyResearch: defineTable({
+    formId: v.id("workHistoryForms"),
+    companyName: v.string(),
+    researchSource: v.union(v.literal("claude"), v.literal("firecrawl")),
+    rawResponse: v.optional(v.string()),
+    aircraftFound: v.array(v.object({
+      make: v.string(),
+      model: v.string(),
+      category: v.union(
+        v.literal("airframe"),
+        v.literal("powerplant"),
+        v.literal("avionics")
+      ),
+      confidence: v.union(
+        v.literal("high"),
+        v.literal("medium"),
+        v.literal("low")
+      ),
+    })),
+    researchedAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_formId", ["formId"])
+    .index("by_companyName", ["companyName"]),
 });

@@ -19,7 +19,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Loader2, Save, ArrowLeft, Plus, Trash2, Download } from "lucide-react";
+import { Loader2, Save, ArrowLeft, Plus, Trash2, Download, Check, X, Sparkles } from "lucide-react";
 import { useState, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
@@ -66,6 +66,9 @@ interface AirframeExperience {
   useManualDuration?: boolean | null;
   manualYears?: number | null;
   manualMonths?: number | null;
+  isSuggested?: boolean | null;
+  suggestedFromCompany?: string | null;
+  suggestionStatus?: "pending" | "accepted" | "dismissed" | null;
   [key: string]: any;
 }
 
@@ -83,6 +86,9 @@ interface PowerplantExperience {
   useManualDuration?: boolean | null;
   manualYears?: number | null;
   manualMonths?: number | null;
+  isSuggested?: boolean | null;
+  suggestedFromCompany?: string | null;
+  suggestionStatus?: "pending" | "accepted" | "dismissed" | null;
   [key: string]: any;
 }
 
@@ -103,6 +109,9 @@ interface AvionicsExperience {
   useManualDuration?: boolean | null;
   manualYears?: number | null;
   manualMonths?: number | null;
+  isSuggested?: boolean | null;
+  suggestedFromCompany?: string | null;
+  suggestionStatus?: "pending" | "accepted" | "dismissed" | null;
   [key: string]: any;
 }
 
@@ -184,6 +193,28 @@ function AircraftExperienceSection({
     : api.avionicsExperience.remove
   );
 
+  const confirmSuggestionFn = useMutation(
+    type === "airframe" ? api.airframeExperience.confirmSuggestion
+    : type === "powerplant" ? api.powerplantExperience.confirmSuggestion
+    : api.avionicsExperience.confirmSuggestion
+  );
+  const dismissSuggestionFn = useMutation(
+    type === "airframe" ? api.airframeExperience.dismissSuggestion
+    : type === "powerplant" ? api.powerplantExperience.dismissSuggestion
+    : api.avionicsExperience.dismissSuggestion
+  );
+  const [showDismissed, setShowDismissed] = useState(false);
+
+  const confirmedEntries = entries.filter(
+    (e) => !e.isSuggested || e.suggestionStatus === "accepted"
+  );
+  const pendingSuggestions = entries.filter(
+    (e) => e.isSuggested && e.suggestionStatus === "pending"
+  );
+  const dismissedSuggestions = entries.filter(
+    (e) => e.isSuggested && e.suggestionStatus === "dismissed"
+  );
+
   const handleCreate = async () => {
     if (!token) return;
     setIsCreating(true);
@@ -244,7 +275,7 @@ function AircraftExperienceSection({
         timeouts[id] = setTimeout(() => {
           setSaveStatus((prev) => ({ ...prev, [id]: "saving" }));
           if (!token) return;
-          updateEntryFn({ token, id: id as any, formId: formId as any, ...data } as any)
+          updateEntryFn({ token, id: id as any, ...data } as any)
             .then(() => {
               setSaveStatus((prev) => ({ ...prev, [id]: "saved" }));
               setTimeout(() => {
@@ -266,9 +297,40 @@ function AircraftExperienceSection({
     return local ? { ...entry, ...local } : entry;
   };
 
+  const handleConfirmSuggestion = async (entryId: string) => {
+    if (!token) return;
+    try {
+      await confirmSuggestionFn({ token, id: entryId as any });
+      toast({ title: "Experience confirmed", description: "You can now edit the details." });
+    } catch {
+      toast({ title: "Error", description: "Failed to confirm suggestion", variant: "destructive" });
+    }
+  };
+
+  const handleDismissSuggestion = async (entryId: string) => {
+    if (!token) return;
+    try {
+      await dismissSuggestionFn({ token, id: entryId as any });
+    } catch {
+      toast({ title: "Error", description: "Failed to dismiss suggestion", variant: "destructive" });
+    }
+  };
+
+  const handleConfirmAll = async () => {
+    await Promise.all(
+      pendingSuggestions.filter((e) => e._id).map((e) => handleConfirmSuggestion(e._id!))
+    );
+  };
+
+  const handleDismissAll = async () => {
+    await Promise.all(
+      pendingSuggestions.filter((e) => e._id).map((e) => handleDismissSuggestion(e._id!))
+    );
+  };
+
   return (
     <div className="space-y-6">
-      {entries.map((entry) => {
+      {confirmedEntries.map((entry) => {
         const entryId = (entry as any)._id || (entry as any).id;
         const effectiveEntry = getEffectiveEntry(entry);
         return (
@@ -363,6 +425,87 @@ function AircraftExperienceSection({
           </div>
         );
       })}
+
+      {/* Suggested Experience Section */}
+      {pendingSuggestions.length > 0 && (
+        <div className="mt-6 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-blue-500" />
+              <h4 className="text-sm font-medium text-muted-foreground">
+                Suggested from Company Research
+              </h4>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={handleConfirmAll}>
+                <Check className="h-3 w-3 mr-1" /> Confirm All
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleDismissAll}>
+                <X className="h-3 w-3 mr-1" /> Dismiss All
+              </Button>
+            </div>
+          </div>
+          {pendingSuggestions.map((entry) => (
+            <div
+              key={entry._id}
+              className="rounded-lg border border-blue-200 bg-blue-50/50 dark:bg-blue-950/20 p-4"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium">
+                      {entry[fields.make as keyof typeof entry] || "Unknown"}{" "}
+                      {entry[fields.model as keyof typeof entry] || ""}
+                    </span>
+                    <span className="text-xs bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300 px-2 py-0.5 rounded-full">
+                      Suggested
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Based on your employment at {entry.suggestedFromCompany}
+                  </p>
+                </div>
+                <div className="flex gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 text-green-600 hover:text-green-700 hover:bg-green-50"
+                    onClick={() => entry._id && handleConfirmSuggestion(entry._id)}
+                  >
+                    <Check className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 text-red-500 hover:text-red-600 hover:bg-red-50"
+                    onClick={() => entry._id && handleDismissSuggestion(entry._id)}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Dismissed suggestions toggle */}
+      {dismissedSuggestions.length > 0 && (
+        <button
+          className="mt-2 text-xs text-muted-foreground hover:underline"
+          onClick={() => setShowDismissed(!showDismissed)}
+        >
+          {showDismissed ? "Hide" : "Show"} {dismissedSuggestions.length} dismissed suggestion{dismissedSuggestions.length > 1 ? "s" : ""}
+        </button>
+      )}
+      {showDismissed && dismissedSuggestions.map((entry) => (
+        <div key={entry._id} className="rounded-lg border border-dashed border-muted p-3 opacity-50 mt-2">
+          <span className="text-sm">
+            {entry[fields.make as keyof typeof entry]} {entry[fields.model as keyof typeof entry]}
+          </span>
+          <span className="text-xs text-muted-foreground ml-2">(dismissed)</span>
+        </div>
+      ))}
 
       <Button
         variant="outline"
@@ -473,7 +616,7 @@ function EmploymentHistorySection({ formId, entries }: { formId: string; entries
         timeouts[id] = setTimeout(() => {
           setSaveStatus((prev) => ({ ...prev, [id]: "saving" }));
           if (!token) return;
-          updateEntryFn({ token, id: id as any, formId: formId as any, ...data } as any)
+          updateEntryFn({ token, id: id as any, ...data } as any)
             .then(() => {
               setSaveStatus((prev) => ({ ...prev, [id]: "saved" }));
               setTimeout(() => {
@@ -744,29 +887,30 @@ export default function FormEditPage() {
     try {
       const result = await generatePdf({ token, formId: id as any });
 
-      // The action returns a URL to the generated PDF
-      if (result && typeof result === "string") {
-        const link = document.createElement('a');
-        link.href = result;
-        link.download = 'work-history.pdf';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-      } else if (result && typeof result === "object" && (result as any).url) {
-        const link = document.createElement('a');
-        link.href = (result as any).url;
-        link.download = 'work-history.pdf';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+      const pdfUrl = typeof result === "string" ? result : result?.url;
+      if (!pdfUrl) {
+        throw new Error("No PDF URL returned");
       }
+
+      // Fetch as blob to bypass cross-origin download restrictions
+      const response = await fetch(pdfUrl);
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      link.download = (typeof result === "object" && result?.filename) || "work-history.pdf";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(blobUrl);
 
       toast({
         title: "Success",
         description: "PDF downloaded successfully",
       });
     } catch (error) {
-      console.error('PDF download error:', error);
+      console.error("PDF download error:", error);
       toast({
         title: "Error",
         description: "Failed to download PDF. Please try again.",

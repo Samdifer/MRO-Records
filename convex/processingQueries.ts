@@ -16,7 +16,7 @@ export const getTrainingUpload = internalQuery({
 });
 
 export const getAiPrompt = internalQuery({
-  args: { promptType: v.union(v.literal("resume"), v.literal("training")) },
+  args: { promptType: v.union(v.literal("resume"), v.literal("training"), v.literal("company_research"), v.literal("company_enrichment")) },
   handler: async (ctx, { promptType }) => {
     return await ctx.db
       .query("aiPrompts")

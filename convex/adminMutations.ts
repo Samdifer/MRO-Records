@@ -137,7 +137,7 @@ export const deleteUser = internalMutation({
 
 export const upsertAiPrompt = internalMutation({
   args: {
-    promptType: v.union(v.literal("resume"), v.literal("training")),
+    promptType: v.union(v.literal("resume"), v.literal("training"), v.literal("company_research"), v.literal("company_enrichment")),
     promptContent: v.string(),
     createdBy: v.id("users"),
   },

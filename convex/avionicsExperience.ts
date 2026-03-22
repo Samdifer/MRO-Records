@@ -41,6 +41,9 @@ export const create = mutation({
     manualYears: v.optional(v.number()),
     manualMonths: v.optional(v.number()),
     calculatedDurationMonths: v.optional(v.number()),
+    isSuggested: v.optional(v.boolean()),
+    suggestedFromCompany: v.optional(v.string()),
+    suggestionStatus: v.optional(v.union(v.literal("pending"), v.literal("accepted"), v.literal("dismissed"))),
   },
   handler: async (ctx, { token, ...data }) => {
     const { user, effectiveUser, isImpersonating } = await getEffectiveUser(ctx, token);
@@ -79,6 +82,9 @@ export const update = mutation({
     manualYears: v.optional(v.number()),
     manualMonths: v.optional(v.number()),
     calculatedDurationMonths: v.optional(v.number()),
+    isSuggested: v.optional(v.boolean()),
+    suggestedFromCompany: v.optional(v.string()),
+    suggestionStatus: v.optional(v.union(v.literal("pending"), v.literal("accepted"), v.literal("dismissed"))),
   },
   handler: async (ctx, { token, id, ...updates }) => {
     const { user, effectiveUser, isImpersonating } = await getEffectiveUser(ctx, token);
@@ -114,5 +120,44 @@ export const remove = mutation({
 
     await ctx.db.delete(id);
     return { success: true };
+  },
+});
+
+export const confirmSuggestion = mutation({
+  args: { token: v.string(), id: v.id("avionicsExperience") },
+  handler: async (ctx, { token, id }) => {
+    const { user, effectiveUser, isImpersonating } = await getEffectiveUser(ctx, token);
+    const entry = await ctx.db.get(id);
+    if (!entry) throw new ConvexError("Entry not found");
+    const form = await ctx.db.get(entry.formId);
+    if (!form) throw new ConvexError("Form not found");
+    if (!canAccessForm(form, effectiveUser._id, user, isImpersonating)) {
+      throw new ConvexError("Access denied");
+    }
+    await ctx.db.patch(id, {
+      isSuggested: false,
+      suggestionStatus: "accepted",
+      updatedAt: Date.now(),
+    });
+    return await ctx.db.get(id);
+  },
+});
+
+export const dismissSuggestion = mutation({
+  args: { token: v.string(), id: v.id("avionicsExperience") },
+  handler: async (ctx, { token, id }) => {
+    const { user, effectiveUser, isImpersonating } = await getEffectiveUser(ctx, token);
+    const entry = await ctx.db.get(id);
+    if (!entry) throw new ConvexError("Entry not found");
+    const form = await ctx.db.get(entry.formId);
+    if (!form) throw new ConvexError("Form not found");
+    if (!canAccessForm(form, effectiveUser._id, user, isImpersonating)) {
+      throw new ConvexError("Access denied");
+    }
+    await ctx.db.patch(id, {
+      suggestionStatus: "dismissed",
+      updatedAt: Date.now(),
+    });
+    return await ctx.db.get(id);
   },
 });
